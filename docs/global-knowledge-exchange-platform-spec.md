@@ -445,3 +445,86 @@ For each article, book, author profile and public publication page, provide rele
 - SEO checks provide guidance without keyword stuffing or guaranteeing rankings.
 - Search performance reports clearly identify their source and distinguish impressions, clicks, ranking metrics and actual platform visits.
 - Search integrations continue to work safely if an API is unavailable or credentials expire; public publishing must not be disrupted.
+
+
+## Social Media and Distribution Centre
+
+### Purpose
+Provide an integrated social publishing workspace so authors and publishers can promote their own public content through social networks from the Global Knowledge Exchange dashboard. Social sharing and distribution should increase discovery and return visits to the platform; it must not require users to surrender ownership of their social accounts.
+
+### Supported networks
+Design provider adapters for:
+- Facebook Pages
+- Instagram professional accounts (Business and Creator, subject to Meta's current API permissions)
+- Threads
+- LinkedIn member profiles and eligible organisation Pages
+- YouTube channels, including eligible video and Shorts publishing
+- TikTok accounts, subject to Content Posting API permissions and audit requirements
+- X
+- Pinterest
+- Telegram channels/bots
+- WhatsApp sharing and eligible business messaging features, subject to WhatsApp's rules and consent requirements
+- Bluesky
+- Mastodon
+- Reddit, only where current API access and commercial-use terms permit it
+- Other networks may be added through the same adapter architecture after technical and policy review.
+
+Do not claim every network supports identical publishing, scheduling, analytics, comments or messaging functions. Each network has its own account types, permissions, formats, quotas, app review and commercial terms. Verify current official developer documentation before implementation.
+
+### Author and publisher features
+- Connect and disconnect a social account through the network's official OAuth or approved authorisation flow. Never ask users to provide social passwords.
+- Show connected account name, network, account type, permission status, token expiry/renewal status and last successful sync.
+- Create a social post from an article, book, publication, event or author profile.
+- Generate editable platform-specific copy, headline, excerpt, hashtags, image/video crop and link preview. The author must be able to review and approve before publication.
+- Allow different captions and media for each network instead of blindly duplicating identical posts.
+- Schedule posts using the user's time zone, with a calendar, queue, draft status and cancellation/edit controls.
+- Support immediate publishing where the network API and account permissions allow it.
+- Provide a manual share/copy/download fallback where automated publishing is unavailable.
+- Show a clear per-network status: Draft; Awaiting approval; Scheduled; Publishing; Published; Failed; Re-authorisation required; Unsupported format.
+- Include retry controls for recoverable errors, while preventing duplicate posts after uncertain API responses.
+- Preserve a link back to the canonical Global Knowledge Exchange article or product, using appropriate campaign tracking parameters that do not expose personal data.
+- Let authors decide whether a post is public, private, unlisted or not shared, according to the destination network's available options.
+
+### Social calendar and campaign management
+- Provide a unified calendar for scheduled and published posts across connected networks.
+- Allow authors and publisher teams to plan campaigns around new articles, book launches, newsletters, courses and events.
+- Support approval workflows for teams: author drafts, editor/manager approves, authorised account publishes.
+- Support reusable campaign templates, saved hashtag groups and brand voice settings.
+- Provide a link-in-bio / public creator profile page with selected links, publications, books and subscription offers.
+- Allow bulk scheduling only with rate limits, policy compliance and safeguards against repetitive spam.
+
+### Analytics and audience reporting
+- Where supported by each platform's official API, show post reach, impressions, engagements, clicks, video views and follower changes.
+- Distinguish native-network metrics from Global Knowledge Exchange website analytics and attributed conversions.
+- Provide per-post and per-network reporting, date filters and exportable summaries.
+- Use campaign tags and privacy-respecting analytics to measure visits, registrations, subscriptions and purchases referred from social posts.
+- Do not scrape private social data or claim metrics that the connected API does not provide.
+- Explain reporting delays, metric definitions and API limitations.
+
+### Social integrations as a platform capability
+- The Founder can enable or disable each network integration globally and configure approved application credentials securely.
+- Individual users connect their own accounts and grant only the permissions required for the features they choose.
+- Store access and refresh tokens encrypted server-side, restrict access by tenant and user, rotate/revoke tokens safely and never expose tokens in browser code, logs or GitHub.
+- Maintain a provider adapter architecture so a change in one social network does not break publishing on other networks.
+- Where direct native API integration is too expensive or operationally burdensome, evaluate an optional third-party unified publishing provider. Do not make the platform dependent on a paid vendor without Founder approval; disclose vendor costs and provide an exit/migration strategy.
+- Respect each network's API terms, branding rules, rate limits, app review, content policies, music/media rights and commercial-use restrictions.
+- Do not promise automated publishing on any network until the app has the required approval and the relevant account type is eligible.
+
+### Social monetisation and platform policy
+- Social networks are distribution channels, not a source of guaranteed platform income.
+- Do not sell fake followers, engagement, likes, comments or automated interactions.
+- Do not automatically post unsolicited promotional messages or scrape contact lists.
+- Paid partnerships and sponsored posts must be clearly disclosed under applicable law and network policies.
+- Social traffic campaigns may promote subscriptions, books, paid research and events, but the destination must accurately describe the offer and price.
+- Authors retain control of their connected accounts and can disconnect them at any time. Disconnecting must revoke or delete stored credentials where possible without deleting their Global Knowledge Exchange content.
+
+### Social Media Centre acceptance tests
+- A user can connect a supported social account through its official authorisation process without sharing a password.
+- The user can create platform-specific captions, preview the post and approve it before publishing.
+- Scheduled posts use the correct time zone and show a reliable status.
+- Failed or expired-token posts display a useful error and do not silently duplicate content.
+- Unsupported features fall back to manual sharing with clear explanation.
+- The user can disconnect an account and revoke stored credentials.
+- Analytics show only metrics actually available through the connected network's approved API.
+- One network's outage or API change does not interrupt core article publishing or other network integrations.
+- Founder-level controls and audit logs cover platform integration settings without granting the platform access to users' social passwords.
