@@ -318,3 +318,57 @@ Do not launch all 15 channels simultaneously. Build the underlying ledger, prici
 - Disabling one revenue channel does not break unrelated publishing, reader accounts or payments.
 - Paid placements and sponsorships are visibly disclosed and separated from editorial ranking.
 - Privacy, copyright, tax, consumer and payment-provider reviews are completed for each channel before public launch.
+
+
+## Google AdSense integration and publisher monetisation
+
+### Purpose and account ownership
+- Support Google AdSense as an optional third-party advertising demand source for eligible platform-owned website inventory.
+- The platform owner/operator controls the primary AdSense publisher relationship, subject to Google's account, site-review, payment and programme requirements.
+- AdSense earnings are paid by Google to the approved AdSense payee. The platform must not assume Google will pay individual authors directly through the platform's single AdSense account.
+- If the platform chooses to share eligible advertising proceeds with authors or publishers, calculate those shares internally from reconciled AdSense reports and the platform's published revenue-share policy. Show the allocation as platform-administered earnings, not as a direct Google payment to each author.
+- Keep the AdSense payee name and payment profile consistent with the verified individual or legal entity that owns the account. Do not create duplicate accounts or misrepresent beneficial ownership.
+
+### Technical integration
+- Provide a secure AdSense configuration area in the Founder dashboard for the publisher/client identifier, site verification status, ad formats, approved placements and reporting configuration.
+- Add the official AdSense verification method required by Google, such as the supplied site code, meta tag or ads.txt method, without inventing or hardcoding a publisher ID.
+- Support an ads.txt file at the root of the production domain. Populate it only with the exact seller declaration supplied by the approved AdSense account; never fabricate publisher identifiers.
+- Load Google ad scripts only after the site is approved and the relevant consent/privacy rules are satisfied. Keep the integration disabled until the owner explicitly enables it.
+- Use a central ad-placement service so the owner can enable, disable, limit or exclude ads by page type, content category, device layout and membership entitlement.
+- Prevent ads from appearing in prohibited contexts, account/payment screens, sensitive user flows, or content categories that conflict with Google policies.
+- Ensure ad scripts do not expose private account information, subscriber data, unpublished drafts, payment details or confidential institutional content.
+- Provide a clear fallback when AdSense is unavailable, blocked or not approved; the publishing site must remain functional.
+
+### Consent, policy and traffic integrity
+- Publish and maintain accurate privacy, cookie/consent and advertising disclosures appropriate to the countries and users served.
+- Use a consent-management approach that meets Google's applicable consent requirements for relevant regions before serving personalised advertising.
+- Do not encourage users to click ads, click the platform's own ads, generate artificial impressions, buy invalid traffic or place ads deceptively.
+- Do not serve ads on pages that fail AdSense content or programme policies. Provide moderation and policy escalation processes for user-generated content.
+- Monitor invalid traffic, policy notifications, ad serving limits, account status and payment holds. Provide an emergency switch to pause all AdSense placements.
+- Do not promise approval, a particular CPM/RPM, traffic volume or advertising income. Revenue depends on eligible traffic, advertiser demand, geography, content, format and Google's policies.
+
+### AdSense reporting and accounting
+- Display estimated AdSense revenue separately from finalised/paid revenue and distinguish both from total platform transaction volume.
+- Import or record available reporting metrics such as page views, ad impressions, clicks, page RPM, estimated earnings, finalised earnings, adjustments and payment status, subject to supported Google reporting access.
+- Reconcile finalised AdSense earnings and actual Google payments against the platform's financial ledger.
+- Record Google adjustments, invalid-traffic deductions, withheld payments and currency conversion separately.
+- If a creator revenue share is offered, disclose the eligible inventory, allocation formula, deductions, reporting period, adjustment process and payout threshold before the creator opts in.
+- Do not allocate creator shares from unfinalised estimates as though they were settled cash. Apply adjustments when Google's finalised reports are received.
+
+### Site readiness and approval workflow
+- The production website must be live, accessible to reviewers, have sufficient original and useful content, clear navigation, ownership verification, privacy information and compliance with current AdSense programme policies before application.
+- The Founder dashboard should show statuses: Not configured; Awaiting owner verification; Submitted for review; Action required; Approved/Ready; Limited; Disabled.
+- Only show ads after Google has approved the site and the required account setup is complete.
+- The owner completes Google account creation, identity/payment verification, postal verification if required, tax/payment details and final acceptance directly with Google. Never request Google passwords or one-time verification codes in the platform.
+- Treat Google's approval and payment requirements as external dependencies that can change; verify current official requirements at implementation time.
+
+### AdSense acceptance tests
+- The site can be configured with a real publisher ID without exposing it as a secret or inventing one.
+- The correct ads.txt declaration is served from the production root domain.
+- Ads remain disabled until site approval and owner activation.
+- Consent choices are respected before applicable ad requests.
+- The Founder can pause all placements immediately.
+- Ads never appear in private dashboards, checkout, payment or confidential account areas.
+- Ad reporting distinguishes estimates, finalised earnings, adjustments and cash received.
+- Any creator share is calculated transparently from finalised eligible proceeds and reconciled to the ledger.
+- The site remains usable when ad scripts are blocked, unavailable or disabled.
