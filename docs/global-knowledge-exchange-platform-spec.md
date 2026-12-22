@@ -810,11 +810,16 @@ The static repository can host a marketplace design prototype and non-transactio
 - Provide a searchable eligible-product catalogue, commission disclosure, unique link generation, campaign labels and conversion/commission dashboard after backend implementation.
 - A user may hold seller and affiliate roles under one account, with conflict/self-referral controls and distinct accounting.
 
-### Tax and registration field policy
-- Do not make a tax identification number or tax-document upload a universal mandatory field at initial registration where it is not legally required for that user or transaction.
-- Use country- and role-aware conditional tax fields. Explain when a tax identifier, tax residency, withholding form, invoice detail or other tax information becomes necessary under applicable law, provider terms, transaction type or payout threshold.
+### Country-specific tax registration and compliance policy
+- Tax requirements must be determined by the user's country of residence/operation, the country of the transaction, the user's role, the product or service, the user's legal status and any applicable statutory threshold or exemption. Do not impose one global tax-registration rule.
+- **Account creation:** where the law does not require a tax identifier or tax document merely to open an account, do not make it a compulsory registration field. This is the intended default for Nigeria and other African markets where no such registration-stage legal requirement applies to that user or activity. A Nigerian or other African seller or affiliate must be able to create an account without supplying a tax ID at registration where legally permitted.
+- Do not assume that all African countries have identical rules. Maintain a country-by-country rules register, reviewed by qualified local advisers, and update it when laws or official guidance change. A country setting alone must not be treated as legal advice or as proof that a user is exempt.
+- **Conditional requirements:** where a country's law expressly requires tax registration or tax information at account opening for a particular category of person or regulated activity, request only the required information and explain the legal basis before the user proceeds.
+- **Selling and earning:** apply the relevant country's tax, invoicing, withholding, reporting and record-keeping rules to the actual activity and transaction. Do not infer that permission to register without a tax ID means permission to trade tax-free or that no tax obligations exist.
+- **Payout and statutory reporting:** request tax identifiers, residency declarations, withholding documentation or other tax information at the point when applicable law, a payment provider or a valid reporting obligation requires it. Where legally required information is missing, explain the requirement and restrict only the affected transaction or payout function, rather than unnecessarily blocking unrelated account access.
+- For Nigeria and other African markets, do not demand tax IDs as a blanket onboarding condition absent a verified legal basis. Equally, do not promise exemption from taxes or statutory reporting; apply current national and subnational requirements as relevant.
 - Do not suppress, misstate, evade or bypass tax obligations. The platform must calculate, collect, report or withhold taxes where required, and maintain appropriate records. Obtain jurisdiction-specific tax advice before enabling cross-border commerce.
-- Keep tax data private, access-controlled and encrypted; collect only what is necessary and explain the purpose and retention period.
+- Keep tax data private, access-controlled and encrypted; collect only what is necessary, explain its purpose and retention period, and restrict staff access.
 
 ### Acceptance tests
 - Seller can submit a short application and see a clear verification status; required secure checks gate live selling and payouts.
