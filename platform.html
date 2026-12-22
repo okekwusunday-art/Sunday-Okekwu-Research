@@ -83,6 +83,29 @@
 <div class="notice"><strong>Revenue integrity:</strong> these channels are alternatives and complements, not guaranteed income. Do not charge for basic access without disclosure, sell user data, disguise advertisements as research, or promise sellers/affiliates a level of sales or earnings.</div>
 </section>
 </main>
+
+<section class="content-wrap" id="owner-finance">
+<p class="eyebrow">OWNER FINANCE · SELLER PAYOUTS · AFFILIATE SETTLEMENTS</p>
+<h2>6. Owner account and payout management</h2>
+<div class="notice"><strong>Private financial data:</strong> the platform must never publish the owner's bank account number, seller bank details, payment credentials or identity documents in public pages, source files or the public Git repository.</div>
+<div class="research-list">
+<article class="research-card"><small>PLATFORM OWNER</small><h3>Owner settlement profile</h3><p>A private administrator-only area to connect the approved payment provider, complete business/KYC checks, register the owner's settlement destination and view settlement status. The account holder's name must match provider verification requirements.</p><b>Status: designed for implementation · no owner bank account or payment provider is connected.</b></article>
+<article class="research-card"><small>SELLER PAYOUTS</small><h3>Seller bank and payout profiles</h3><p>Each approved seller submits payout details through a protected account workflow. The system records verification status, payable balance, holds, payout references and settlement history. Sellers can view only their own records.</p><b>Status: requires authenticated backend, provider onboarding and secure storage.</b></article>
+<article class="research-card"><small>AFFILIATE PAYOUTS</small><h3>Affiliate earnings and withdrawals</h3><p>Calculate commission only after an eligible order is confirmed and its refund/chargeback window is addressed. Provide statements, minimum payout rules, tax/compliance notices and a traceable payout reference.</p><b>Status: requires referral ledger, account verification and payout integration.</b></article>
+<article class="research-card"><small>FINANCIAL CONTROL</small><h3>Administrator reconciliation</h3><p>Separate gross sales, provider fees, platform commission, seller liabilities, affiliate liabilities, refunds, chargebacks, taxes and net owner settlements. Require approval controls and immutable audit events for payout changes.</p><b>Status: requires transaction database, provider webhooks and reconciliation tests.</b></article>
+</div>
+<h3>How the money flow should work</h3>
+<ol>
+<li>The customer pays through an approved provider checkout; the platform does not collect card or bank credentials itself.</li>
+<li>The provider processes settlement and, where the account and product are eligible, allocates vendor and platform shares through supported split-payment arrangements.</li>
+<li>The platform records the provider transaction reference, gross amount, fees, seller liability, affiliate commission and platform share.</li>
+<li>Refunds, disputes and chargebacks adjust the ledger before final earnings are treated as payable.</li>
+<li>The owner and each approved seller/affiliate receive settlement records in their own private dashboards.</li>
+</ol>
+<div class="notice"><strong>Provider selection:</strong> Paystack and Flutterwave both document marketplace-style split payments. Their eligibility, business verification, supported payout functions, fees and settlement rules must be checked for the actual account before activation. Paystack documents that transfers are restricted to registered businesses; Flutterwave documents merchant approval and settlement-account requirements. No payment integration should go live until the provider approves the account and the backend is secured.</div>
+<p>Provider documentation: <a href="https://paystack.com/docs/payments/split-payments/" target="_blank" rel="noopener">Paystack split payments</a> · <a href="https://developer.flutterwave.com/docs/split-payments" target="_blank" rel="noopener">Flutterwave split payments</a> · <a href="https://support.paystack.com/en/articles/2132866" target="_blank" rel="noopener">Paystack transfers eligibility</a>.</p>
+</section>
+
 <footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent standards. Discoverable knowledge.</p></div><div class="footer-links"><a href="research.html">Research</a><a href="publications.html">Books</a><a href="marketplace.html">Marketplace</a><a href="affiliate.html">Affiliate Centre</a><a href="contact.html">Contact</a></div><small class="copyright">A platform blueprint, not a representation that every listed service is live.</small></footer>
 <script src="assets/js/site.js" defer></script>
 </body></html>
