@@ -615,3 +615,100 @@ Before first-party book sales go live, verify that:
 11. The Founder can export book catalogue and sales records.
 12. Checkout remains disabled until the payment provider, settlement route, webhook verification, legal terms and live-mode tests are complete.
 
+
+
+## Global Affiliate and Referral Programme
+
+### Purpose and programme structure
+Build a platform-wide affiliate programme that allows approved individuals, authors, publishers, educators, organisations and other eligible partners to refer customers to products and services sold through Global Knowledge Exchange and earn disclosed commissions on qualifying, completed transactions.
+
+The programme must support two distinct activities:
+1. **Affiliate promotion:** a participant promotes another eligible author's, publisher's or the platform's products and earns the commission assigned to that offer.
+2. **Referral acquisition:** a participant refers a new reader, author, publisher or institutional customer and may receive a defined reward where the platform has explicitly enabled that referral campaign.
+
+Do not treat ordinary social sharing, a click, a registration or an uncompleted checkout as a commissionable sale unless the specific campaign expressly defines that event as eligible.
+
+### Affiliate dashboard and registration
+Provide an Affiliate Centre accessible from the user's existing account, with:
+- Application and approval status, programme terms and eligibility requirements.
+- A unique affiliate identifier and automatically generated referral links.
+- Product catalogue showing eligible books, eBooks, courses, subscriptions, events, reports and institutional plans.
+- Commission rate or fixed reward, attribution rule, attribution window, eligible territories, exclusions and campaign end date for each offer.
+- Link and campaign creation, editable tracking labels and optional coupon codes where supported.
+- Clicks, qualified leads, conversions, approved sales, pending commissions, rejected transactions, reversals and payable balance.
+- Date filters, product filters, traffic-source reporting and downloadable statements.
+- Creative assets and approved promotional descriptions that affiliates may use, with usage and brand guidelines.
+- Support, dispute and programme-termination information.
+
+Affiliate status must be separate from author, publisher and Founder roles. A person may hold multiple roles under one account, subject to conflicts, disclosure and fraud controls.
+
+### Affiliate links, attribution and conversion tracking
+- Generate unique, stable referral URLs for approved affiliates and eligible products or campaigns.
+- Attribute a qualifying order only according to a published attribution policy. The Founder can configure a consistent model, such as last eligible affiliate click, and a defined attribution window for each programme or offer.
+- Record the relevant referral identifier, campaign, timestamp, landing product and attribution decision in a privacy-respecting server-side event record.
+- Use first-party attribution mechanisms and consent controls appropriate to applicable privacy and cookie laws. Do not rely on covert fingerprinting or unauthorised cross-site tracking.
+- Preserve attribution when a customer moves from a product page to checkout, signs in or completes a purchase later within the valid attribution window, where technically and legally permitted.
+- Define how coupon-code attribution interacts with link attribution, including conflict resolution and whether a code can override an earlier referral.
+- Prevent duplicate commission attribution when an order has multiple clicks, multiple callbacks, repeat browser sessions or multiple payment notifications.
+- Do not attribute commissions to an affiliate's own purchases, their controlled accounts or artificial transactions unless a clearly defined and lawful exception is approved.
+- Do not claim a conversion based solely on a click, browser redirect, unverified screenshot or client-side event. Commission eligibility must depend on a verified order and payment state.
+
+### Commission rules and commercial controls
+- Allow the Founder to configure commission structures by product, publisher, campaign, affiliate tier, customer type or approved referral event.
+- Support percentage-of-net-eligible-sale and fixed-amount commissions where the accounting model can calculate them accurately.
+- State the commission basis explicitly: whether calculated on product price before or after discounts, taxes, payment-processing costs, fulfilment costs and refunds.
+- Display the commission rate, eligible products, attribution model, attribution window, currency, exclusions, validation period and payout conditions before an affiliate accepts an offer.
+- Permit authors and publishers to opt eligible products into affiliate promotion and set or accept a commission within platform limits.
+- The Founder may create platform-wide campaigns and may approve special rates for selected partners, with changes recorded in an audit log.
+- Commission changes apply prospectively and must not silently alter commissions already earned under a previously accepted offer.
+- Do not calculate an affiliate commission on tax, refunded amounts, chargebacks or other excluded amounts where the published commission formula excludes them.
+- Keep affiliate commissions separate from author/publisher proceeds, payment-provider fees and the platform's own net revenue.
+
+### Validation, refunds and fraud prevention
+- Place commissions in a pending state until payment settlement and the disclosed validation period or return/refund window has passed.
+- Reverse or adjust commissions for full or partial refunds, chargebacks, fraudulent orders, cancelled orders and confirmed policy violations, according to the published terms.
+- Maintain a clear transaction-level explanation for approved, pending, rejected, reversed and paid commissions.
+- Detect suspicious patterns such as self-referrals, repeated payment instruments, fake accounts, bot traffic, cookie stuffing, forced clicks, misleading redirects, trademark bidding where prohibited, spam, incentivised purchases without disclosure and fabricated leads.
+- Provide manual review, evidence retention, appeal and dispute processes. Do not confiscate legitimate earnings without a documented reason and review route.
+- Apply rate limits and abuse monitoring to referral link creation, clicks, coupon use and conversion events.
+- Do not permit affiliates to make false income claims, misrepresent a book or service, impersonate authors, hide material conditions or use deceptive advertising.
+
+### Payouts, tax and financial records
+- Provide a commission ledger with order reference, product, affiliate, attribution evidence, commission basis, rate, currency, deductions, status and payment reference.
+- Establish minimum payout thresholds, payout frequency, supported countries/currencies, verification requirements and payment methods only after provider and legal review.
+- Verify affiliate identity and payout destination as required by applicable law, provider terms and risk controls before releasing funds.
+- Support downloadable statements and a clear reconciliation between approved commissions, adjustments, amounts paid and outstanding liabilities.
+- Keep funds payable to affiliates separate from platform revenue and from author/publisher balances.
+- Do not promise instant payouts, automatic split settlement or a specific payout date until the payment provider and operating model have been tested and approved.
+- Explain applicable tax documentation, withholding or reporting requirements for the countries served and obtain appropriate professional advice before launch.
+
+### Founder affiliate participation and platform revenue
+- The Founder may participate as an affiliate and promote eligible third-party books, publications, courses and services using the same transparent tracking and reporting rules available to other approved affiliates.
+- The Founder may also promote the Founder-owned books listed in the Founder Bookshelf. A Founder-owned product sale is recorded as Founder product revenue, not as an affiliate commission payable to the Founder. This prevents artificial self-commission accounting.
+- The platform may earn revenue from affiliate-enabled sales through its disclosed marketplace commission or other published commercial fee. Affiliate commission must be accounted for separately and must not be deducted from creator proceeds without the creator's disclosed agreement.
+- Provide Founder-level reporting for programme-wide sales, gross eligible value, affiliate commissions pending/approved/paid, platform revenue, refunds, chargebacks, fraud flags, top campaigns and outstanding liabilities.
+- The Founder can pause a campaign, suspend an affiliate, disable new referrals or stop the programme in an emergency, while preserving transaction history and resolving valid accrued obligations under the programme terms.
+
+### Disclosure, privacy and programme integrity
+- Require affiliates to make clear and conspicuous disclosures when they may earn a commission from a referral or purchase, in accordance with applicable advertising and consumer-protection rules.
+- Require sponsored placements and paid endorsements to be labelled clearly and separately from independent editorial recommendations.
+- Provide approved disclosure wording and examples, but make affiliates responsible for disclosures in the channels they control.
+- Publish programme terms covering eligibility, prohibited conduct, attribution, commission calculation, validation, reversals, payment, taxes, privacy, intellectual property, termination and appeals.
+- Collect only the tracking and identity information needed to operate the programme, prevent fraud, account for commissions and meet legal obligations.
+- Provide applicable privacy notices, consent choices, data access and deletion processes, subject to lawful financial-record retention.
+- Never sell customer personal data or disclose private reading histories to affiliates. Affiliates receive only the reporting information needed to understand their own referrals.
+
+### Affiliate programme acceptance tests
+Before launch, verify that:
+1. An eligible user can apply, review the terms and receive approval before generating active affiliate links.
+2. Each approved affiliate can generate and copy a unique product or campaign referral link.
+3. A test customer can follow the link, complete a verified purchase and receive the correct product entitlement.
+4. The system attributes the order according to the disclosed model and window, without duplicate attribution.
+5. The affiliate dashboard distinguishes clicks, conversions, pending commissions, approved commissions, reversals and paid commissions.
+6. Refunds, partial refunds and chargebacks adjust commissions correctly and leave an auditable record.
+7. Self-referrals, fake orders and prohibited traffic are detected or flagged for review.
+8. The Founder can configure commission rates and campaigns without changing already-earned commission terms retroactively.
+9. The Founder can promote third-party products as an affiliate while Founder-owned product sales remain classified as direct product revenue.
+10. Affiliate payouts are not enabled until identity checks, payment-provider eligibility, settlement, tax treatment and reconciliation have been verified.
+11. Customer privacy, consent and affiliate disclosure requirements are enforced and documented.
+12. Affiliates can export their own statements and submit a dispute or appeal through a documented process.
