@@ -788,3 +788,37 @@ Before public commerce launch, verify that:
 
 ### Launch boundary
 The static repository can host a marketplace design prototype and non-transactional listing demonstration only. Real seller accounts, persistent product listings, stable public product URLs, checkout, inventory, order records, delivery tracking, commissions and payouts require the authenticated backend, database, secure media storage, payment-provider approval, operational policies and end-to-end testing. Do not present prototype forms, demo products or generated preview links as live listings or transactions.
+
+
+## Seller and affiliate onboarding, product photography and tax-field design
+
+### Simple seller registration and verification
+- Provide a short seller application with account type (individual, registered business, creator/publisher or institution), legal/public name, country, email and optional public website/social channel.
+- Explain verification steps in plain language and show status: application received, information needed, under review, verified, declined with reason, or suspended.
+- Complete identity, business and payout verification through a secure backend and approved verification/payment-provider flow. Do not collect identity-document numbers, bank credentials or sensitive files in a static browser form or public repository.
+- Permit a seller to prepare drafts while review is pending, but do not activate public sales or payouts until required checks are complete.
+
+### Product images and media
+- Let sellers upload multiple product photographs, preview/reorder them, choose a cover image, add descriptive alt text and remove/replace images before publishing.
+- Validate file type, size, dimensions and malware safety on the server; strip risky metadata where appropriate; store media in private-controlled object storage and serve optimised derivatives.
+- Preserve image ownership/licensing declarations and provide a report/takedown route. Do not treat a local browser preview as a completed upload.
+
+### Affiliate registration and verification
+- Provide a separate affiliate application, linked to the same account system, with name, country, email, promotion channel, optional channel URL and a short description of the intended audience/method.
+- Explain eligibility, approval, disclosure rules, prohibited promotion, commission basis, attribution window and payout conditions before acceptance.
+- Show affiliate verification and approval status. Enable active tracked links only after approval and required identity/payout checks; allow affiliates to promote only products whose sellers have opted in.
+- Provide a searchable eligible-product catalogue, commission disclosure, unique link generation, campaign labels and conversion/commission dashboard after backend implementation.
+- A user may hold seller and affiliate roles under one account, with conflict/self-referral controls and distinct accounting.
+
+### Tax and registration field policy
+- Do not make a tax identification number or tax-document upload a universal mandatory field at initial registration where it is not legally required for that user or transaction.
+- Use country- and role-aware conditional tax fields. Explain when a tax identifier, tax residency, withholding form, invoice detail or other tax information becomes necessary under applicable law, provider terms, transaction type or payout threshold.
+- Do not suppress, misstate, evade or bypass tax obligations. The platform must calculate, collect, report or withhold taxes where required, and maintain appropriate records. Obtain jurisdiction-specific tax advice before enabling cross-border commerce.
+- Keep tax data private, access-controlled and encrypted; collect only what is necessary and explain the purpose and retention period.
+
+### Acceptance tests
+- Seller can submit a short application and see a clear verification status; required secure checks gate live selling and payouts.
+- Seller can select multiple image files, preview them, choose a cover and publish only after secure server upload and moderation.
+- Affiliate can apply separately, receive a decision and activate unique product links only after approval.
+- Affiliate dashboard shows eligible products, disclosed commission terms and verified conversions; self-referrals and duplicate attribution are controlled.
+- Tax fields are conditional by jurisdiction and legal trigger, never used to bypass an actual obligation.
