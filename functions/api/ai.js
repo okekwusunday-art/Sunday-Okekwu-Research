@@ -32,6 +32,10 @@ function extractResponse(result) {
   return { answer: answer.trim(), citations: unique };
 }
 
+export async function onRequestGet(context) {
+  return json({ turnstileSiteKey: context.env.TURNSTILE_SITE_KEY || "" }, 200);
+}
+
 export async function onRequestPost(context) {
   const request = context.request;
   const env = context.env || {};
@@ -47,6 +51,21 @@ export async function onRequestPost(context) {
 
   let body;
   try { body = await request.json(); } catch { return json({ error: "Please send a valid question." }, 400); }
+  if (!env.TURNSTILE_SECRET_KEY) return json({ error: "AI abuse protection is not configured yet. The platform administrator must configure Turnstile." }, 503);
+  const token = typeof body.turnstileToken === "string" ? body.turnstileToken : "";
+  if (!token) return json({ error: "Complete the security check before asking AI." }, 400);
+  let verification;
+  try {
+    const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token, remoteip: request.headers.get("CF-Connecting-IP") || undefined })
+    });
+    verification = await verifyResponse.json();
+  } catch { return json({ error: "Security verification is temporarily unavailable. Please try again." }, 503); }
+  if (!verification.success || (verification.hostname && verification.hostname !== requestUrl.hostname)) {
+    return json({ error: "Security verification failed. Please refresh the check and try again." }, 403);
+  }
+
   const question = typeof body.question === "string" ? body.question.trim() : "";
   if (!question) return json({ error: "Enter a question before submitting." }, 400);
   if (question.length > 3000) return json({ error: "Please keep each question under 3,000 characters." }, 413);
