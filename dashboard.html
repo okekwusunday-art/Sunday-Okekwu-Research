@@ -23,7 +23,19 @@
 </section>
 <section class="content-wrap">
 <div class="notice"><strong>What this dashboard does now:</strong> it creates a shareable book page from the information you enter. The generated page links readers to your selected checkout or distributor. This first version runs in your browser; it does not yet save books to a private account or central catalogue. Do not enter passwords, bank details or other sensitive information here.</div>
-<div class="bookbuilder-grid">
+
+<div class="notice" id="ownerPublishing" style="margin:0 0 28px">
+ <strong>Owner publishing controls — persistent mode</strong>
+ <p>To save a book or article permanently, enter the private owner token configured as <code>GKE_OWNER_TOKEN</code> in your Cloudflare Pages project. This token is not saved in this browser. Do not share it with anyone.</p>
+ <label for="ownerToken">Private owner token</label>
+ <input id="ownerToken" type="password" autocomplete="off" placeholder="Enter your private GKE_OWNER_TOKEN">
+ <label for="publicationStatus">When saving a new publication</label>
+ <select id="publicationStatus"><option value="draft">Save as draft (not public)</option><option value="published">Publish publicly now</option></select>
+ <div class="bookbuilder-actions"><button class="button button-outline" id="loadOwnerPublications" type="button">Load my saved publications</button></div>
+ <p id="ownerStatus" role="status" aria-live="polite">Persistent publishing becomes available after the Cloudflare Pages API and D1 database are activated.</p>
+ <div id="ownerPublicationList" aria-live="polite"></div>
+</div>
+\n<div class="bookbuilder-grid">
 <form class="bookbuilder-panel" id="bookForm">
 <p class="eyebrow">NEW PUBLICATION</p><h2>Post a book</h2>
 <label for="bookTitle">Book title *</label><input id="bookTitle" required maxlength="140" placeholder="Enter the full book title">
@@ -33,7 +45,7 @@
 <label for="bookPrice">Selling price (optional)</label><div class="bookbuilder-row"><select id="bookCurrency"><option value="NGN">NGN ₦</option><option value="USD">USD $</option><option value="GBP">GBP £</option><option value="EUR">EUR €</option></select><input id="bookPrice" type="number" min="0" step="0.01" placeholder="e.g. 5000"></div>
 <label for="bookBuy">Where readers can buy the book *</label><input id="bookBuy" type="url" required placeholder="Paste your Selar, Sọna, AfriKDP, Leanpub or checkout URL">
 <label for="bookFormat">Publication format</label><select id="bookFormat"><option>eBook</option><option>Paperback</option><option>Hardcover</option><option>Research report</option><option>Multiple formats</option></select>
-<button class="button button-gold" type="submit">Publish book page & generate link</button>
+<button class="button button-gold" type="submit">Save book to publishing centre</button>
 <p class="affiliate-small">Use only publication details and cover images you own or are authorised to publish. The purchase destination must be a genuine checkout or distributor page.</p>
 </form>
 <aside class="bookbuilder-panel">
@@ -68,7 +80,7 @@
 <label for="relatedBookCover">Book cover image URL</label><input id="relatedBookCover" type="url" placeholder="https://...">
 <label for="relatedBookPrice">Book price (optional)</label><div class="bookbuilder-row"><select id="relatedBookCurrency"><option value="NGN">NGN ₦</option><option value="USD">USD $</option><option value="GBP">GBP £</option><option value="EUR">EUR €</option></select><input id="relatedBookPrice" type="number" min="0" step="0.01" placeholder="e.g. 5000"></div>
 <label for="relatedBookBuy">Book purchase link</label><input id="relatedBookBuy" type="url" placeholder="Paste the verified checkout or distributor URL">
-<button class="button button-gold" type="submit">Generate article page and link</button>
+<button class="button button-gold" type="submit">Save article to publishing centre</button>
 <p class="affiliate-small">You can publish an article without a book recommendation. If you add a book, provide its purchase link and a clear explanation of its relevance.</p>
 </form>
 <aside class="bookbuilder-panel">
@@ -84,5 +96,5 @@
 
 </main>
 <footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent standards. Discoverable knowledge.</p></div><div class="footer-links"><a href="publications.html">Books & Publications</a><a href="research.html">Research Library</a><a href="about.html">About</a><a href="contact.html">Contact</a></div><small class="copyright">© 2026 Global Knowledge Exchange.</small></footer>
-<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script><script src="assets/js/article-publish.js" defer></script>
+<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script><script src="assets/js/article-publish.js" defer></script><script src="assets/js/publishing-dashboard.js" defer></script>
 </body></html>
