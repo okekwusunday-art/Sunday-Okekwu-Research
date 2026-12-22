@@ -46,7 +46,42 @@
 </div>
 <div class="notice" style="margin-top:28px"><strong>Next upgrade:</strong> private sign-in, saved publication records, permanent short links, editing and removal, central book catalogue, direct platform checkout and sales reporting. Those require a secure backend and database; this dashboard is not yet a password-protected admin system.</div>
 </section>
+
+<section class="content-wrap" id="article-publisher">
+<div class="page-hero" style="margin:0 -28px 32px;padding-top:42px;padding-bottom:42px">
+<p class="eyebrow">RESEARCH ARTICLE PUBLISHER</p><h1>Publish an article with a related book</h1>
+<p>Write or paste your article, select a book that directly relates to its subject, and generate one article page with the book recommendation placed inside the reading experience.</p>
+</div>
+<div class="notice"><strong>Editorial principle:</strong> recommend a book only when it genuinely extends the article's subject. The book panel will be labelled as related reading, not presented as independent evidence or a required purchase.</div>
+<div class="bookbuilder-grid">
+<form class="bookbuilder-panel" id="articleForm">
+<p class="eyebrow">ARTICLE CONTENT</p><h2>Prepare your article</h2>
+<label for="articleTitle">Article title *</label><input id="articleTitle" required maxlength="180" placeholder="Enter the article title">
+<label for="articleAuthor">Author *</label><input id="articleAuthor" required maxlength="100" value="Sunday Okekwu">
+<label for="articleSummary">Short introduction / summary *</label><textarea id="articleSummary" required maxlength="1200" rows="3" placeholder="State the research question, argument and scope."></textarea>
+<label for="articleBody">Article text *</label><textarea id="articleBody" required maxlength="30000" rows="12" placeholder="Paste or write the complete article here. Preserve headings and paragraphs."></textarea>
+<p class="eyebrow" style="margin-top:28px">RELATED BOOK (OPTIONAL)</p>
+<label for="relatedBookTitle">Book title</label><input id="relatedBookTitle" maxlength="140" placeholder="A book that directly relates to this article">
+<label for="relatedBookAuthor">Book author</label><input id="relatedBookAuthor" maxlength="100" value="Sunday Okekwu">
+<label for="relatedBookDescription">Why this book is relevant</label><textarea id="relatedBookDescription" maxlength="700" rows="3" placeholder="Explain what further understanding the reader gains from the book."></textarea>
+<label for="relatedBookCover">Book cover image URL</label><input id="relatedBookCover" type="url" placeholder="https://...">
+<label for="relatedBookPrice">Book price (optional)</label><div class="bookbuilder-row"><select id="relatedBookCurrency"><option value="NGN">NGN ₦</option><option value="USD">USD $</option><option value="GBP">GBP £</option><option value="EUR">EUR €</option></select><input id="relatedBookPrice" type="number" min="0" step="0.01" placeholder="e.g. 5000"></div>
+<label for="relatedBookBuy">Book purchase link</label><input id="relatedBookBuy" type="url" placeholder="Paste the verified checkout or distributor URL">
+<button class="button button-gold" type="submit">Generate article page and link</button>
+<p class="affiliate-small">You can publish an article without a book recommendation. If you add a book, provide its purchase link and a clear explanation of its relevance.</p>
+</form>
+<aside class="bookbuilder-panel">
+<p class="eyebrow">ARTICLE PREVIEW & SHARE LINK</p><h2>Generated article page</h2>
+<div id="articlePreview" class="book-preview"><h3>Your article title will appear here</h3><p>The related book panel will appear within the article when you add a relevant publication.</p></div>
+<label for="generatedArticleUrl">Article link</label><div id="generatedArticleUrl" class="generated-link" aria-live="polite">Your article link will appear here.</div>
+<div class="bookbuilder-actions"><button id="copyArticleLink" class="button button-outline" type="button" disabled>Copy article link</button><a id="openArticleLink" class="button button-outline" href="#" target="_blank" rel="noopener" aria-disabled="true">Preview article</a></div>
+<p id="articleStatus" class="affiliate-small" aria-live="polite"></p>
+</aside>
+</div>
+<div class="notice" style="margin-top:28px"><strong>Important technical boundary:</strong> this static publisher creates a shareable page from the content entered in the form. It does not yet save a permanent article record, protect drafts behind an account, or add the post automatically to the central Research Library. Backend publishing and persistent storage are the next stage.</div>
+</section>
+
 </main>
 <footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent standards. Discoverable knowledge.</p></div><div class="footer-links"><a href="publications.html">Books & Publications</a><a href="research.html">Research Library</a><a href="about.html">About</a><a href="contact.html">Contact</a></div><small class="copyright">© 2026 Global Knowledge Exchange.</small></footer>
-<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script>
+<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script><script src="assets/js/article-publish.js" defer></script>
 </body></html>
