@@ -528,3 +528,90 @@ Do not claim every network supports identical publishing, scheduling, analytics,
 - Analytics show only metrics actually available through the connected network's approved API.
 - One network's outage or API change does not interrupt core article publishing or other network integrations.
 - Founder-level controls and audit logs cover platform integration settings without granting the platform access to users' social passwords.
+
+
+## Founder Bookshelf, Direct Book Links and First-Party Book Sales
+
+### Purpose and equal platform access
+The Founder / Platform Owner must be able to publish, list, promote and sell their own books through Global Knowledge Exchange using the same core publishing, product, checkout, payment-confirmation, delivery and reporting infrastructure made available to other eligible authors and publishers. The platform must not be designed only as a marketplace for other people's products while forcing its owner to complete sales elsewhere.
+
+The Founder Bookshelf is a first-party publisher workspace owned by the platform operator. It is distinct from the public marketplace catalogue and from the Founder administration console, but it uses the same secure commerce services. The Founder may also operate an ordinary author/publisher profile for editorial publication purposes without losing platform-owner privileges.
+
+### Book and publication catalogue
+Provide a dedicated **My Books and Sales Centre** in the Founder dashboard with the ability to:
+- Add a book manually or import an existing book listing from a supported sales/distribution service.
+- Record title, subtitle, author, contributors, description, cover image, edition, language, publication date, ISBN or other identifier where available, format, file size, sample/preview, table of contents, categories, keywords, rights territory and accessibility information.
+- Offer eligible formats such as eBook, PDF, EPUB, audiobook, print-on-demand or an external fulfilment listing. Only show formats that the platform can actually deliver or fulfil.
+- Set a free sample, free book, fixed-price product, bundle, limited-time offer or other supported commercial offer.
+- Set supported price and currency, territory availability, tax treatment, refund terms and product access conditions.
+- Save drafts, preview the customer-facing product page, publish, unpublish, revise and archive listings.
+- Maintain edition history and avoid presenting an ISBN or other identifier as verified unless it has been checked.
+
+### Generated sales links and book pages
+- Generate a permanent, shareable public product URL for every published book, using a readable slug and a stable product identifier.
+- Provide a **Copy book link** action and a link-management view showing active, disabled and redirected links.
+- Allow the Founder to generate optional campaign-specific tracked links for LinkedIn, Facebook, Threads, email newsletters, websites, QR codes and other approved channels. Tracking must use non-sensitive campaign identifiers and must not expose a reader's identity.
+- Support a public book landing page with cover, description, author/publisher details, formats, price, currency, sample, contents, rights/edition information, reviews only when genuine and properly sourced, and a clear purchase action.
+- Allow the Founder to share a book page as a normal link and to create a platform-specific social promotion from the Social Media and Distribution Centre.
+- Preserve redirects when a book slug changes so previously distributed links continue to work.
+- Where an existing external sales page is supplied, allow it to be recorded as an **External purchase option** with a clear destination label. Do not disguise an external checkout as a Global Knowledge Exchange checkout or claim that an external sale was processed by the platform.
+
+### Integrated checkout and payment processing
+- For products configured for first-party sale, provide a secure Global Knowledge Exchange checkout using an approved payment-provider integration.
+- Show the customer the total price, currency, applicable taxes, any disclosed fees, format, delivery method and refund terms before the customer confirms payment.
+- Support one-time book purchases first. Add recurring book clubs, instalments, subscriptions or other billing models only after the selected provider and accounting model have been verified.
+- Use provider-hosted checkout or tokenised payment components. Never store full card numbers, CVV/security codes, online-banking passwords or one-time passcodes.
+- Confirm payment from a verified server-to-server provider notification or authenticated provider status check, not merely from a browser redirect or customer screenshot.
+- Make payment processing idempotent so repeated callbacks cannot create duplicate orders, charges, receipts or downloads.
+- Create an order record, transaction ledger entries and customer receipt only after the provider confirms the relevant payment state.
+- Support payment-pending, successful, failed, expired, refunded, partially refunded, disputed and chargeback states with clear customer-facing explanations.
+- Do not unlock paid downloads or mark an order as paid based solely on an unverified client-side event.
+- Keep test mode and live mode separate. The Founder must be able to test the complete purchase, failure, refund and reconciliation journey before enabling live checkout.
+
+### Digital delivery and customer account
+- After confirmed payment, deliver the purchased file through a secure, access-controlled download or reader, or provide the customer with a secure fulfilment link.
+- Use expiring or revocable download links, sensible download limits and access logging. Do not expose the permanent storage location or a public unrestricted file URL for paid products.
+- Provide a customer library containing purchases, receipts, download/reading access, order status and support/refund request route.
+- Send an order confirmation and receipt by email, with a secure route back to the customer's library.
+- Preserve access in accordance with the product's disclosed terms and applicable consumer law; explain what happens if a file is updated, withdrawn or replaced.
+- For print books and physical fulfilment, integrate only with a verified fulfilment provider or clearly label the listing as an external order. Track fulfilment status where the provider supports it.
+
+### Founder revenue, fees and accounting treatment
+- Record the Founder’s book sales in the same transaction ledger and reporting system as third-party book sales, but classify them as **Founder-owned product revenue**.
+- Do not charge the Founder an ordinary third-party author marketplace commission on sales of products owned by the platform operator. This exemption does not remove payment-processing costs, taxes, refunds, chargebacks, fulfilment costs or other disclosed third-party expenses.
+- Display gross book sales, discounts, tax, payment-processing fees, refunds, chargebacks, fulfilment costs, net proceeds and settlement received as separate values.
+- Keep Founder-owned product proceeds distinct from funds collected on behalf of independent authors, publishers, advertisers or institutions.
+- Provide book-level and date-range reports for visits, product-page conversion, orders, units sold, gross sales, refunds, net proceeds and traffic-source/campaign attribution, subject to privacy and provider reporting limits.
+- Permit CSV or spreadsheet export of the Founder’s own book catalogue, orders and sales statements.
+- The Founder can set and revise prices and offers, subject to clear customer notice and any orders or subscriptions already placed.
+
+### External sales links and multi-channel catalogue
+- Permit the Founder to attach verified external purchase links for existing listings on services such as Selar, Sọna, AfriKDP, Leanpub or other distributors, where the Founder supplies or confirms the exact URL.
+- Display external links as separate purchase options and clearly state that payment, fulfilment, customer support and refunds for those external transactions are handled by the external provider unless a documented integration establishes otherwise.
+- Where a distributor offers an approved API or affiliate programme, integrate only after verifying its current technical access, commercial terms and tracking rules.
+- Do not scrape private seller dashboards, invent affiliate tracking, claim external sales data that is not available, or count an external click as a completed platform sale.
+- Allow a book to have both a Global Knowledge Exchange checkout and external purchase options when rights, pricing and distribution agreements permit.
+
+### Payment-provider, country and launch safeguards
+- Evaluate payment providers for the platform operator's actual Nigerian business/owner status, supported settlement account, one-time transactions, international cards, supported currencies, refunds, disputes, chargebacks, webhooks, reporting and applicable KYC requirements.
+- Verify provider terms and current Nigerian eligibility before selecting or implementing a live payment route. Do not assume that marketplace split-payment products or international marketplace features are available to a Nigerian platform operator.
+- Keep provider credentials in server-side managed secret storage. Never place bank account details, API secrets, webhook secrets or identity documents in GitHub, public pages or browser code.
+- Configure the Founder’s verified settlement destination only through the provider's secure onboarding and account settings when implementation is ready. Do not collect bank credentials in the public book editor.
+- Obtain appropriate advice on Nigerian tax, VAT, consumer protection, digital content rights, data protection and any payment-intermediation obligations before public launch.
+- If no suitable provider is approved, keep product pages and external purchase options available while clearly disabling first-party checkout. Never display a fake payment button or simulate a successful transaction.
+
+### Founder Bookshelf acceptance tests
+Before first-party book sales go live, verify that:
+1. The Founder can create and publish a book listing without applying for ordinary author status.
+2. Each published book receives a stable public URL that can be copied and shared.
+3. The Founder can create separate campaign links and view attributed visits without collecting unnecessary personal data.
+4. A customer can see the exact product, format, price, currency, taxes/fees where applicable and refund terms before checkout.
+5. A successful provider-confirmed payment creates one order, one ledger record set, a receipt and the correct digital or fulfilment entitlement.
+6. Failed, pending, duplicated, refunded and disputed payment events do not grant incorrect access or corrupt the ledger.
+7. Paid digital files are delivered securely and are not exposed through unrestricted public storage URLs.
+8. The Founder’s own products are not charged the ordinary third-party author commission, while actual processing fees, taxes and refunds remain accounted for.
+9. Founder product revenue is reported separately from third-party creator liabilities and platform commission income.
+10. External distributor links are clearly labelled and are not misrepresented as platform-processed payments.
+11. The Founder can export book catalogue and sales records.
+12. Checkout remains disabled until the payment provider, settlement route, webhook verification, legal terms and live-mode tests are complete.
+
