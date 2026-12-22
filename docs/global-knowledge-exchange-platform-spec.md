@@ -248,3 +248,73 @@ Before launch, verify that:
 - The configured Nigerian settlement account has passed the provider's verification process.
 - No bank credentials, payment secrets or private customer financial data appear in repository files, logs accessible to unauthorised staff or public pages.
 - Administrative decisions and financial adjustments are traceable and cannot silently rewrite historical transactions.
+
+
+## Diversified revenue strategy and operating sustainability
+
+The business model must be designed to generate sufficient recurring and transactional income to maintain the platform, improve the product, meet security and compliance obligations, compensate contributors and build a prudent operating reserve. The platform must not depend on a single source such as advertising or reader subscriptions.
+
+### Revenue portfolio: 15 channels
+
+**A. Recurring membership and software revenue**
+1. Reader premium membership: optional monthly and annual plans for defined platform-level benefits such as an ad-light or ad-free experience, reading tools, saved collections, and selected premium access. Free public reading remains available.
+2. Creator membership commission: platform commission on paid memberships sold by individual authors.
+3. Publication membership commission: platform commission on paid subscriptions to magazines, journals, research centres and other publications.
+4. Publisher SaaS plans: optional paid plans for professional publisher workspaces, multi-author teams, editorial workflow, custom branding, advanced analytics and higher storage or usage limits.
+5. Institutional licences: annual or multi-year licences for universities, schools, libraries, companies, NGOs and public institutions, with clear seat, access and support limits.
+
+**B. Transaction and commerce revenue**
+6. Paid article and report marketplace: commission on individual paid research, analysis, reports and educational content.
+7. eBook and digital publication sales: commission on individual books, downloadable reports, bundles and digital collections.
+8. Audiobook and audio learning sales: commission on eligible audio titles and educational audio products.
+9. Print-book marketplace: listing or transaction commission where fulfilment, delivery, returns and seller responsibilities are contractually defined. Do not promise global print fulfilment until logistics partners are secured.
+10. Courses, workshops and events: ticketing or enrolment fees and a disclosed commission on paid online or in-person learning events.
+
+**C. Advertising and discovery revenue**
+11. Advertising inventory: income from contextual display ads, newsletter sponsorships and other approved placements. Ads must be labelled, privacy-respecting, frequency-capped and excluded from premium placements where promised.
+12. Sponsored content and research sponsorship: fees from sponsors for clearly disclosed sponsorships. Sponsors cannot purchase favourable conclusions, suppress findings or disguise advertising as independent research.
+13. Featured listings and promotion: optional paid promotion for authors, books, courses and publications. Every paid placement must be labelled as promoted and must not determine organic ranking.
+
+**D. Ecosystem and service revenue**
+14. Themes and extension marketplace: commission on sales of approved themes, plugins, templates and integrations developed by third parties. Require developer terms, security checks, compatibility declarations, support commitments and a takedown/rollback process.
+15. Professional and data services: paid migration, onboarding, training, editorial production support, API access, analytics services and licensed datasets only where the platform has the rights to provide them. Data products must use lawful, privacy-preserving, aggregated or appropriately licensed information; never sell personal reader profiles or identifiable reading histories.
+
+### Revenue rules and safeguards
+- Maintain separate product-level economics and a transparent fee schedule for each revenue stream.
+- Disclose platform fees, payment processing charges, applicable taxes, currency conversion and refund rules before purchase.
+- Do not double-charge a creator and a customer for the same service without clear disclosure and a justified product design.
+- Do not count gross transaction volume, taxes collected, payment-provider balances or creator liabilities as platform revenue.
+- Recognise revenue only according to the applicable accounting treatment and actual settlement/contract terms.
+- No guaranteed advertising fill rate, creator income, investment return or subscriber growth.
+- Protect editorial independence: advertising, sponsorship and paid promotion must never secretly influence research conclusions, peer/editorial decisions or organic search ranking.
+- Do not make essential safety, security, accessibility, backup or privacy controls available only to high-paying users.
+- Offer free entry points so the platform can build a large reader and contributor network before asking users to pay for optional value.
+- Review each revenue stream for demand, operating cost, legal obligations, payment-provider availability and contribution margin before launch.
+
+### Financial sustainability and reserve policy
+Create a Founder/Finance dashboard and a monthly management report that separately track:
+- Gross merchandise value (GMV) and gross billings.
+- Platform-recognised revenue by stream.
+- Payment processing, hosting, storage, email, security, support, moderation, tax and other operating costs.
+- Refunds, chargebacks, fraud losses and bad debt.
+- Amounts collected on behalf of creators, publishers, advertisers or institutions and the corresponding outstanding liabilities.
+- Net operating contribution, cash balance, settlement timing and runway.
+- Revenue concentration by channel, customer group and geography.
+- Customer acquisition cost, conversion, renewal rate, churn, average revenue per paying account and lifetime value where enough reliable data exists.
+
+Adopt a reserve policy before launch: build a designated operating reserve from realised platform revenue, with a target initially expressed as a number of months of essential operating costs. The Founder and finance operator should review reserve adequacy, cash runway and committed liabilities monthly. Do not set a fixed reserve percentage until realistic cost and cash-flow forecasts are available.
+
+### Launch order: earn sustainably without overbuilding
+**Phase 1 — low-complexity foundations:** free accounts, basic author publishing, reader following/saving, one-time digital purchases where payment eligibility is confirmed, creator/publication subscriptions, platform commission ledger and basic publisher plans. Establish cost monitoring and a monthly operating report.
+**Phase 2 — audience and commercial expansion:** institutional licences, newsletters, sponsored placements, clearly labelled advertising, paid events and featured listings. Test demand and unit economics before expanding inventory.
+**Phase 3 — ecosystem expansion:** audiobook and print-book marketplace partnerships, themes/extensions marketplace, professional services, APIs and licensed data products after governance, security, rights and support processes are ready.
+Do not launch all 15 channels simultaneously. Build the underlying ledger, pricing, permissions, reporting and compliance controls once, then enable each channel only when it is operationally and legally ready.
+
+### Revenue strategy acceptance tests
+- Every enabled channel has an owner, price/commission schedule, terms, accounting treatment, cost model and customer-support process.
+- The Founder dashboard distinguishes platform revenue from third-party money held or owed.
+- Monthly reports show revenue, costs, contribution, cash runway and outstanding liabilities.
+- Revenue can be filtered by stream, product, currency, country and reporting period.
+- Disabling one revenue channel does not break unrelated publishing, reader accounts or payments.
+- Paid placements and sponsorships are visibly disclosed and separated from editorial ranking.
+- Privacy, copyright, tax, consumer and payment-provider reviews are completed for each channel before public launch.
