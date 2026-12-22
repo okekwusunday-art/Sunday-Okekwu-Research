@@ -827,3 +827,52 @@ The static repository can host a marketplace design prototype and non-transactio
 - Affiliate can apply separately, receive a decision and activate unique product links only after approval.
 - Affiliate dashboard shows eligible products, disclosed commission terms and verified conversions; self-referrals and duplicate attribution are controlled.
 - Tax fields are conditional by jurisdiction and legal trigger, never used to bypass an actual obligation.
+
+
+## Search discovery, public credibility and platform identity
+
+### Permanent platform identity
+- The public platform name and heading are fixed as **GLOBAL KNOWLEDGE EXCHANGE** with the subtitle **A platform for the world's independent voices**.
+- Global Knowledge Exchange is the open multi-author platform. Sunday Okekwu Independent Research Centre is identified accurately as its founding research publisher, based in Lagos, Nigeria; the Centre is not presented as the platform's only publisher.
+- Public pages explain who operates each publication, how submissions are handled, what review has actually occurred, how corrections are made and how readers can contact the responsible publisher.
+- Do not claim university status, accreditation, scholarly database indexing, peer review, certification, endorsement or institutional partnerships unless independently verified and documented.
+
+### Technical search visibility
+- Every public page must have a unique descriptive title and meta description, a clear primary heading, crawlable internal links, mobile-responsive layout, accessible text and meaningful image alt text.
+- Generate canonical URLs from the actual deployed GitHub Pages base URL at build time. Do not hard-code an unconfirmed custom domain or publish placeholder canonical URLs.
+- Generate XML sitemap and robots.txt from the deployed base URL during deployment. Include only intended public, indexable pages; exclude private dashboards, draft content and pages marked noindex.
+- Add accurate Open Graph and social-card metadata and structured data appropriate to each page. Never invent ratings, reviews, awards, citations or peer-review status.
+- Keep URLs stable, use descriptive slugs, avoid duplicate versions and provide redirects when URLs change where hosting permits.
+- Public research articles must have permanent URLs and page-level metadata: author, publisher, publication date, revision date, abstract, subject terms, references, research type, methods, limitations, conflicts and editorial status where applicable.
+- Server-rendered or pre-rendered public article content is a production requirement. A JavaScript-only private dashboard is not a substitute for crawlable publication pages.
+
+### Search engine connections and monitoring
+- Provide a Founder Search Discovery Dashboard for Google Search Console and Bing Webmaster Tools connection status, ownership verification instructions, sitemap status, crawl/indexing diagnostics, search queries, clicks, impressions, indexed/excluded URLs, broken links, metadata completeness and publication-quality checks.
+- Provide secure fields for verification tokens or provider OAuth where supported; never commit verification tokens, API keys or service-account credentials to the public repository.
+- Provide submission links and guided instructions for Google Search Console, Bing Webmaster Tools and IndexNow where appropriate. Search-engine submission is a request or hint, not a guarantee of crawling, indexing or ranking.
+- Show “not connected”, “awaiting verification”, “connected” and “data unavailable” states honestly. Never display invented traffic, indexed-page counts, search positions or analytics.
+- Keep search analytics separate from reader-identifying data. Respect consent, privacy and provider terms.
+
+### Research and publishing trust framework
+- Publish a public Research & Publishing Standards page explaining submission, editorial screening, review models, research types, citations, authorship, corrections, retractions, conflicts of interest, funding disclosures, copyright and complaints.
+- Every research output should distinguish conceptual argument, empirical analysis, policy commentary, review essay, working paper and other relevant publication types.
+- Where empirical research is claimed, state data sources, sampling/selection, variables, analytical method, reproducibility limits and ethical constraints as applicable.
+- Distinguish editorial screening from external peer review. Record reviewer role and review dates only where a documented process exists; protect reviewer confidentiality where agreed.
+- Provide author identity and affiliation fields that are verified or explicitly self-declared. ORCID links may be provided when author-controlled and verified; an ORCID identifier alone is not proof of institutional affiliation or research quality.
+- Preserve publication versions, correction notices, retraction notices and dated editorial decisions. Do not silently overwrite a material research correction.
+- Distinguish platform-level trust from the merits of any individual article, author or seller. Inclusion is not a guarantee of correctness or endorsement.
+
+### Global discovery and reputation development
+- Create indexable topic hubs and publisher/author profile pages only when they contain substantive, accurate information and public work.
+- Support distribution to professional networks, newsletters, social channels, repositories and relevant scholarly discovery services only through legitimate links, consent and available official APIs.
+- Pursue genuine institutional collaboration, author references and backlinks; prohibit paid or fabricated endorsements, fake citations, link schemes and misleading ranking claims.
+- Use original, evidence-based, useful content. Do not mass-produce thin pages or keyword-stuffed articles to manipulate search rankings.
+- Measure success through qualified discovery, reader engagement, citation/referral quality, author participation and repeat readership—not raw page count alone.
+
+### Release acceptance criteria
+- Deployment produces valid canonical URLs, robots.txt and sitemap.xml using the actual GitHub Pages base URL.
+- Public pages have unique titles/descriptions, accessible content and valid structured data without fabricated claims.
+- Non-public or explicitly noindex pages are excluded from the sitemap and search indexing directives.
+- Search Console and Bing connection states remain unverified until the owner completes provider-side verification and the platform confirms them.
+- A new public research article can be crawled without login and has a stable URL, authorship, dates, references and transparent editorial status.
+- No analytics, indexing or ranking figures are displayed unless retrieved from an authenticated provider or reliable source.
