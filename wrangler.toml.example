@@ -1,0 +1,21 @@
+# Example Cloudflare Pages configuration for Global Knowledge Exchange.
+# Copy to wrangler.toml only after creating the Pages project and D1 database.
+# Replace the database_id with the real D1 database UUID from your Cloudflare account.
+name = "global-knowledge-exchange"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-22"
+
+[[d1_databases]]
+binding = "GKE_DB"
+database_name = "global-knowledge-exchange"
+database_id = "REPLACE_WITH_REAL_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+[vars]
+GKE_AI_MODEL = "gpt-5-mini"
+
+# Add secrets through Cloudflare dashboard / wrangler secret:
+# OPENAI_API_KEY
+# TURNSTILE_SECRET_KEY
+# TURNSTILE_SITE_KEY is a public site key and may be set as a variable.
+# Never commit credentials, bank details, payment secrets, or private tokens.
