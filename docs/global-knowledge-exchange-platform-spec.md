@@ -876,3 +876,67 @@ The static repository can host a marketplace design prototype and non-transactio
 - Search Console and Bing connection states remain unverified until the owner completes provider-side verification and the platform confirms them.
 - A new public research article can be crawled without login and has a stable URL, authorship, dates, references and transparent editorial status.
 - No analytics, indexing or ranking figures are displayed unless retrieved from an authenticated provider or reliable source.
+
+
+## Global Knowledge Exchange AI Centre
+
+AI is a platform-wide capability available through a consistent assistant on every public page and, with role-appropriate permissions, inside author, editor, publisher and founder workspaces. It is a research and publishing assistant—not a substitute for evidence, human judgement, professional advice or editorial accountability.
+
+### Visitor-facing assistant
+- Provide a persistent, accessible AI assistant launcher on every public page, with a compact panel that can expand into a full research workspace.
+- Preserve page context: the assistant may explain the current page, help locate related research, publications, authors, policies and platform functions, and cite the relevant platform page or publication.
+- Offer clear task modes: Research a question; Explain a concept; Find publications; Compare sources; Build a research outline; Improve a draft; Explain citations; Navigate the platform.
+- Let users choose whether a question should use only the platform's indexed library, approved external sources, or both. Clearly label the source scope.
+- Search the platform catalogue first when the question concerns content published on the platform. Retrieve full text only where the visitor is entitled to access it.
+- Support follow-up questions and session context with a visible option to clear the conversation. Do not silently turn conversations into public content or author training data.
+
+### Author and institutional AI tools
+- In the writing studio, offer optional brainstorming, outlines, title refinement, language editing, translation, summaries, keyword suggestions, metadata drafting and accessibility checks.
+- Assist with research design: question formulation, literature-search plans, conceptual frameworks, variable definitions, methodology critique, limitations and counterarguments.
+- Help format references and identify missing citation details, but never fabricate sources, DOIs, quotations, statistics, page numbers or claims of peer review.
+- Distinguish verified source material, model-generated suggestions and author-supplied text. Encourage authors to verify every reference and material factual claim.
+- Preserve the author's original draft and revision history. AI suggestions must be reviewable and accepted or rejected by the author; never overwrite or publish without explicit author action.
+- Provide optional AI disclosure fields for authors to describe material AI assistance in accordance with publication policy.
+
+### Founder and editorial AI workspace
+- Provide the Founder/Platform Owner with an AI operations assistant for platform documentation, content discovery, policy drafting, quality checks, analytics explanations and administrative navigation.
+- Allow authorised editors to use AI for triage, duplicate detection, reference completeness, language clarity, policy checklists and reviewer preparation. AI must not make final acceptance, rejection, takedown, payout or account-ban decisions.
+- Provide auditable records for consequential AI-assisted administrative actions, with human approval before execution.
+- Founder-only tools and private operational data must be protected by server-side role and permission checks; hiding a button in the interface is not access control.
+
+### Model and provider architecture
+- Use a provider-neutral AI gateway so the platform can connect to more than one model provider, including OpenAI and Anthropic/Claude where their current API terms, availability and pricing permit.
+- Keep model-provider credentials on the server in managed secret storage. Never place API keys in browser JavaScript, public repository files or user-visible configuration.
+- Allow the platform owner to configure approved providers, models, task routing, usage limits, budget alerts, fallback behaviour and emergency disablement.
+- Use retrieval-augmented generation (RAG) over the platform's permission-aware research catalogue, with document-level access checks, source snippets and citations.
+- Separate public content, private drafts, paid content, institutional workspaces and platform administration data into permission-aware retrieval scopes. Never retrieve material a user is not authorised to read.
+- Apply rate limits, abuse prevention, prompt-injection resistance, content filtering, retention controls, encryption, monitoring and cost accounting.
+- Provide model disclosure, source links, confidence/uncertainty language where appropriate, and a visible report-an-error mechanism. Do not present generated output as verified research.
+- Support provider changes without rebuilding the entire website; retain exportable conversation and usage records subject to privacy and retention policy.
+
+### Privacy, rights and responsible use
+- Do not sell AI conversation data or expose private conversations to advertisers.
+- Do not use private drafts, subscriber data or institutional documents to train external models unless the relevant rights, lawful basis, provider terms and explicit permissions have been established.
+- Give users clear notice about what is sent to an external model provider, what is retained, and how to clear or request deletion of eligible conversation data.
+- Minimise personal data in prompts; redact sensitive information where feasible.
+- Respect copyright, access controls, licences, paywalls, database rights and applicable data-protection laws in every jurisdiction served.
+- AI output must not be represented as legal, medical, investment, tax or other regulated professional advice. Route high-stakes questions toward qualified human professionals and authoritative sources.
+- Provide accessible non-AI alternatives for core publishing and navigation functions.
+
+### AI service tiers and cost governance
+- Offer a useful free allowance with transparent limits, plus optional paid usage or subscription tiers if demand and unit economics justify them.
+- Track token/input/output usage, provider charges, storage/retrieval costs and platform subsidy by account, organisation and feature.
+- Apply quotas and spending ceilings to prevent unexpected bills. Allow the Founder to pause a provider or feature immediately.
+- Do not promise unlimited AI access or free model inference. Provider API usage generally incurs variable costs and must be funded by a disclosed commercial model or capped platform budget.
+
+### AI implementation and acceptance sequence
+1. Define the AI privacy policy, permissions matrix, provider selection criteria, cost ceiling and user-facing disclosures.
+2. Build the secure server-side AI gateway, provider adapter and usage ledger; test key isolation and emergency shutdown.
+3. Add the public assistant launcher and page-aware help for platform navigation and public catalogue search.
+4. Add permission-aware research retrieval with citations and paid/private-content access enforcement.
+5. Add author writing and research tools with draft preservation, revision history and human acceptance.
+6. Add editorial and Founder assistants with role-based access, audit logs and mandatory human approval for consequential actions.
+7. Conduct security, privacy, factuality, accessibility, cost and abuse testing before production release.
+
+### AI launch boundary
+The current repository is a static front-end foundation. A persistent launcher or visual mock-up alone is not a functioning AI assistant. Live AI requires a secure backend, model-provider account/API credentials, permission-aware retrieval, privacy controls, monitoring and a funded usage plan. No provider has been connected and no live AI capability should be advertised until these components are implemented and tested.
