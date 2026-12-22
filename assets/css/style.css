@@ -64,3 +64,16 @@
 .related-book-panel .button{display:inline-block;margin:8px 0 12px}
 .related-book-panel small{display:block;font-size:10px;line-height:1.6;color:#bfc8d5}
 @media(max-width:800px){.article-reading-layout{grid-template-columns:1fr}.related-book-panel{position:static;max-width:none}}
+
+/* Article archive import and publishing controls */
+.migration-owner-tools{display:grid;gap:12px;margin:22px 0;padding:20px;border:1px solid rgba(190,151,76,.35);border-left:4px solid var(--gold);background:rgba(12,28,49,.035);border-radius:8px}
+.migration-owner-tools label{font-weight:700;color:var(--navy)}
+.migration-owner-tools input{width:100%;max-width:520px;padding:13px;border:1px solid #c9cdd3;border-radius:5px;background:#fff;color:#172338}
+.migration-owner-tools .button{justify-self:start}
+.migration-owner-tools .migration-footnote{margin:0}
+.imported-library{margin:42px 0;padding:28px;border:1px solid rgba(190,151,76,.35);border-radius:8px;background:#fbfaf6}
+.imported-library>p{max-width:760px}
+.published-article-content{line-height:1.8;overflow-wrap:anywhere}
+.published-article-content img{max-width:100%;height:auto}
+.published-article-content table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
+.published-article-content th,.published-article-content td{padding:8px;border:1px solid #d8d8d8}
