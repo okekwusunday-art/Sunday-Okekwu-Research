@@ -712,3 +712,79 @@ Before launch, verify that:
 10. Affiliate payouts are not enabled until identity checks, payment-provider eligibility, settlement, tax treatment and reconciliation have been verified.
 11. Customer privacy, consent and affiliate disclosure requirements are enforced and documented.
 12. Affiliates can export their own statements and submit a dispute or appeal through a documented process.
+
+
+## Global Product Marketplace
+
+Global Knowledge Exchange must include a multi-vendor marketplace where approved individuals, creators, businesses and institutions can list and sell eligible physical and digital products. The marketplace is distinct from the books-and-publications catalogue but may cross-list eligible books and learning products with the seller's consent.
+
+### Seller onboarding and storefront
+- Provide seller registration/application, identity and business verification appropriate to risk, seller profile, public storefront URL and seller dashboard.
+- A seller may operate as an individual creator, registered business, publisher or institution. Display the seller's legal/trading identity and contact/support route as required by applicable law.
+- Sellers manage their own product catalogue, prices, stock, variations, product images, descriptions, specifications, categories, shipping/fulfilment options, returns policy and availability.
+- Provide seller terms, prohibited/restricted product rules, intellectual-property warranties and listing moderation.
+- A seller's storefront must show products, seller information, dispatch estimates, delivery coverage, accepted fulfilment methods, return/refund terms and customer support contact.
+
+### Product catalogue and product pages
+- Support physical goods, downloadable digital products, books, educational materials, software licences where lawful, services and event tickets only where the platform has the relevant fulfilment and legal controls.
+- Product records include title, seller, description, category, price, currency, SKU, images, attributes/specifications, variants, inventory quantity, condition, shipping weight/dimensions where applicable, digital file/licence entitlement, status and timestamps.
+- Product pages must provide readable descriptions, image galleries, price/currency, availability, seller identity, delivery/collection arrangements, dispatch estimate, returns/refunds information and a clear purchase action.
+- Support search, filters, category pages, seller storefronts, featured collections and related products. Paid placement must be labelled as sponsored.
+- Generate a stable public product URL and seller storefront URL only after a product has been saved and published on the backend. Provide copy/share controls and QR-code support as a later enhancement. Do not generate a misleading permanent link from an unsaved browser-only draft.
+- Provide product SEO fields, canonical URLs, social sharing metadata and structured product data where accurate.
+
+### Seller listing and management workflow
+- A simple seller wizard: product type; title and description; category; images/files; price and currency; inventory/variants; delivery or digital fulfilment; returns; preview; submit/publish.
+- Save drafts, preview listings, submit new sellers/listings for moderation, edit existing listings and pause/unpublish products.
+- Provide inventory alerts, stock adjustments, order notifications, listing analytics, product performance and customer enquiry management.
+- Preserve seller ownership of product descriptions and images subject to the platform licence needed to display and market the listing.
+- Do not allow one seller to edit another seller's products or view another seller's private orders.
+
+### Pricing, checkout and order management
+- Display the actual price and currency before checkout. Make taxes, shipping/delivery charges, payment fees if charged to buyers, discounts and final total clear before confirmation.
+- Support fixed prices initially; product variants, discounts, bundles and seller-defined shipping rates can be enabled when the backend supports them.
+- Maintain order states such as awaiting payment, paid, accepted, processing, dispatched/ready for collection, delivered/fulfilled, cancelled, refund requested, refunded and disputed.
+- Provide buyer order history, receipts, order status, seller contact and a documented dispute process.
+- Record stock reservation and release rules to prevent overselling, including payment timeouts and failed/cancelled orders.
+
+### Seller-controlled delivery and fulfilment
+- At listing or store level, the seller selects and describes fulfilment methods: seller-arranged courier, buyer-arranged pickup, local collection, seller delivery, third-party logistics partner or digital delivery.
+- The seller sets delivery destinations/coverage, delivery fees, dispatch/handling time, estimated delivery range, collection point/instructions and any geographic restrictions.
+- For physical products, order confirmation must state who arranges delivery, who pays, the delivery estimate and the seller's responsibility for dispatch and proof of fulfilment.
+- Sellers may add carrier name, tracking number, dispatch date and delivery status. Buyers can view these details from their order account.
+- Platform-managed logistics is optional and must not be implied unless a contracted logistics integration is actually operating.
+- For digital products, provide secure post-payment access/download or licence delivery, download limits where justified, anti-abuse controls and a clear support route.
+- Establish clear rules for lost, damaged, late, misdescribed and undelivered orders, returns, refunds and chargebacks.
+
+### Marketplace revenue and financial controls
+- The Founder/Platform Owner sets a transparent marketplace commission or seller plan. Show the applicable fee and its calculation basis before the seller activates a listing or accepts an order.
+- Keep separate ledger entries for item subtotal, delivery charge, tax, discount, payment processing cost, refund/chargeback, platform commission and seller payable.
+- Separate platform-owned revenue from amounts collected for sellers. Reconcile orders, provider settlements, refunds and seller liabilities.
+- Seller payout onboarding, identity checks, supported currencies, settlement timing and split payments depend on payment-provider eligibility and applicable Nigerian and destination-market rules. Never promise automatic split payouts before they are verified and tested.
+- The platform may offer optional paid storefront plans, promoted listings (clearly labelled), seller analytics and value-added services, with published prices.
+- Provide invoices/receipts and downloadable seller statements, subject to local tax rules.
+
+### Trust, safety and marketplace governance
+- Publish prohibited and restricted goods policies, counterfeit/IP complaint procedure, product safety requirements, seller verification rules, review moderation, returns/refunds policy and dispute escalation.
+- Provide report-listing and report-seller controls, moderation queue, takedown and appeal workflow, repeat-offender controls and audit history.
+- Prevent fake reviews, manipulated ratings, misleading claims, hidden sponsored placement and deceptive price presentation.
+- Collect only necessary buyer/seller data, protect addresses and contact details, and do not expose buyer personal information to unrelated sellers or advertisers.
+- Apply consumer protection, product safety, privacy, tax, e-commerce and cross-border trade rules in relevant jurisdictions.
+
+### Marketplace acceptance tests
+Before public commerce launch, verify that:
+- A seller can apply, complete required checks and create a storefront.
+- A seller can add, edit, preview, publish, pause and remove a listing within policy.
+- A product page shows accurate price, currency, description, availability, seller and fulfilment terms.
+- A stable product URL works for a published product and can be copied/shared.
+- A buyer can complete a test purchase, receive confirmation and see an order record.
+- The seller receives an order and can update processing and fulfilment status.
+- Delivery responsibility, fees, destination, estimate and tracking (if available) are clear to the buyer.
+- Digital access is granted only after confirmed payment.
+- Refunds, cancellations, disputes, chargebacks and stock adjustments reconcile correctly.
+- Seller payable amounts and platform commissions are separately and accurately accounted for.
+- Unauthorised users cannot access private seller or buyer records.
+- Moderators can remove unsafe or prohibited listings and record reasons and appeals.
+
+### Launch boundary
+The static repository can host a marketplace design prototype and non-transactional listing demonstration only. Real seller accounts, persistent product listings, stable public product URLs, checkout, inventory, order records, delivery tracking, commissions and payouts require the authenticated backend, database, secure media storage, payment-provider approval, operational policies and end-to-end testing. Do not present prototype forms, demo products or generated preview links as live listings or transactions.
