@@ -940,3 +940,7 @@ AI is a platform-wide capability available through a consistent assistant on eve
 
 ### AI launch boundary
 The current repository is a static front-end foundation. A persistent launcher or visual mock-up alone is not a functioning AI assistant. Live AI requires a secure backend, model-provider account/API credentials, permission-aware retrieval, privacy controls, monitoring and a funded usage plan. No provider has been connected and no live AI capability should be advertised until these components are implemented and tested.
+
+
+### Prototype delivery note — search-first AI interface
+The current static-site prototype adds a prominent homepage search field and a persistent Ask AI launcher across pages. The interface can route a submitted question to an external AI search provider (Perplexity by default, with ChatGPT and Claude destinations) or open a general Google web search. It also provides suggested prompts and a GKE-library-scoped web search shortcut. This is an external hand-off experience, not an embedded model response: the user leaves the platform to receive the answer from the selected provider. A native in-platform AI conversation, live web retrieval with citations rendered on GKE, account-level quotas, provider billing and permission-aware retrieval still require the secure backend and provider credentials described above.
