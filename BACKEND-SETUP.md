@@ -25,3 +25,24 @@ The public website is currently a static front end. The files in this repository
 - A detected D1 binding is not proof that database migrations have been applied.
 - The schema is a data-model foundation, not a completed authentication, marketplace, payment or payout implementation.
 - Never store bank account details, passwords, API keys or payment secrets in public repository files.
+
+## Article archive import and publication
+
+The migration centre now has a persistent archive workflow built on Cloudflare Pages Functions and D1:
+
+- `migrations/0002_imported_archive.sql` creates a separate archive table. It preserves source identity, title, HTML content, excerpts, original and modified dates, author, content type/status, slug, URL, GUID, categories, tags, comments and source metadata.
+- `functions/api/articles/import.js` accepts batches of up to 100 records, requires the private owner key, and uses a SHA-256 source fingerprint plus a unique database constraint to skip exact duplicate imports. New records are drafts.
+- `functions/api/articles.js` returns published records publicly and all records only to an owner request authenticated by the private key.
+- `functions/api/articles/publish.js` publishes selected saved record IDs after explicit owner approval.
+- `assets/js/research-archive.js` displays published records in the public Research Library and sanitizes imported HTML before rendering.
+
+### Required activation (not completed by a GitHub Pages deployment)
+
+1. Host the repository as a **Cloudflare Pages** project. GitHub Pages does not run the `functions/api/` routes.
+2. Create a D1 database named `global-knowledge-exchange`, bind it as `GKE_DB`, and use `migrations/` as the migrations directory.
+3. Apply both SQL migrations to the remote D1 database: `wrangler d1 migrations apply GKE_DB --remote`.
+4. Set a strong, randomly generated Cloudflare secret named `GKE_OWNER_TOKEN`. Never commit this value to the repository or put it in a public HTML file.
+5. Open `/api/health` and confirm it reports that a database binding is detected. Then test the owner-only import flow with a small archive before importing the full WordPress export.
+6. Import in review batches, download and retain the JSON backup, inspect records, and publish only selected records.
+
+The owner key is sent only in an HTTPS request header and is held in the page's memory; it is not saved to browser storage. Rotate the secret if it is exposed. The archive API does not fetch remote images or reconstruct WordPress themes/plugins; media assets and complex layouts require a separate media migration workflow.
