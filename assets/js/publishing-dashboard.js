@@ -1,0 +1,93 @@
+(() => {
+ const $ = id => document.getElementById(id);
+ const tokenInput = $("ownerToken");
+ if (!tokenInput) return;
+ const status = $("ownerStatus");
+ const token = () => tokenInput.value.trim();
+ const selectedStatus = () => $("publicationStatus").value;
+ const setStatus = message => { status.textContent = message; };
+ const request = async (url, options = {}) => {
+  const headers = Object.assign({"accept":"application/json","content-type":"application/json","x-owner-token":token()}, options.headers || {});
+  const response = await fetch(url, Object.assign({}, options, {headers}));
+  let data = {};
+  try { data = await response.json(); } catch {}
+  if (!response.ok) throw new Error(data.error || "The publishing service returned an error (" + response.status + ").");
+  return data;
+ };
+ const showLink = (type, id) => {
+  const url = new URL("publication.html", location.href);
+  url.searchParams.set("id", id);
+  const field = type === "book" ? "generatedBookUrl" : "generatedArticleUrl";
+  const copy = type === "book" ? "copyBookLink" : "copyArticleLink";
+  const open = type === "book" ? "openBookLink" : "openArticleLink";
+  const output = $(field), copyButton = $(copy), openLink = $(open);
+  if (output) output.textContent = url.href;
+  if (copyButton) {
+   copyButton.disabled = false;
+   copyButton.onclick = async () => {
+    try { await navigator.clipboard.writeText(url.href); setStatus("Permanent publication link copied."); }
+    catch { setStatus("Copy was blocked. Select and copy the generated link."); }
+   };
+  }
+  if (openLink) { openLink.href = url.href; openLink.setAttribute("aria-disabled","false"); }
+  return url.href;
+ };
+ const save = async (type, payload) => {
+  if (!token()) { setStatus("Enter your private owner token first. It must be configured in Cloudflare as GKE_OWNER_TOKEN."); return; }
+  payload.type = type;
+  payload.status = selectedStatus();
+  setStatus("Saving " + type + " record to the publication database…");
+  try {
+   const result = await request("/api/publications", {method:"POST",body:JSON.stringify(payload)});
+   const link = showLink(type, result.id);
+   setStatus((result.status === "published" ? "Published successfully. " : "Saved securely as a draft. ") + "Permanent link: " + link);
+   await loadRecords();
+  } catch (error) { setStatus(error.message); }
+ };
+ const bookForm = $("bookForm");
+ if (bookForm) bookForm.addEventListener("submit", event => {
+  event.preventDefault(); event.stopImmediatePropagation();
+  const safe = value => value.trim();
+  save("book", {
+   title:safe($("bookTitle").value), author:safe($("bookAuthor").value),
+   summary:safe($("bookDescription").value), coverUrl:safe($("bookCover").value),
+   price:safe($("bookPrice").value), currency:$("bookCurrency").value,
+   purchaseUrl:safe($("bookBuy").value), format:$("bookFormat").value
+  });
+ }, true);
+ const articleForm = $("articleForm");
+ if (articleForm) articleForm.addEventListener("submit", event => {
+  event.preventDefault(); event.stopImmediatePropagation();
+  save("article", {
+   title:$("articleTitle").value.trim(), author:$("articleAuthor").value.trim(),
+   summary:$("articleSummary").value.trim(), body:$("articleBody").value.trim(),
+   relatedBookTitle:$("relatedBookTitle").value.trim(), relatedBookAuthor:$("relatedBookAuthor").value.trim(),
+   relatedBookNote:$("relatedBookDescription").value.trim(), relatedBookCoverUrl:$("relatedBookCover").value.trim(),
+   relatedBookPrice:$("relatedBookPrice").value.trim(), relatedBookCurrency:$("relatedBookCurrency").value,
+   relatedBookPurchaseUrl:$("relatedBookBuy").value.trim()
+  });
+ }, true);
+ async function loadRecords() {
+  if (!token()) { setStatus("Enter the private owner token before loading saved publications."); return; }
+  setStatus("Loading saved books and articles…");
+  try {
+   const data = await request("/api/publications", {method:"GET"});
+   const list = $("ownerPublicationList");
+   list.replaceChildren();
+   const records = data.publications || [];
+   if (!records.length) { setStatus("The database is connected. No saved publications were found yet."); return; }
+   const heading = document.createElement("h3"); heading.textContent = "Saved publications (" + records.length + ")"; list.appendChild(heading);
+   records.forEach(record => {
+    const item = document.createElement("div");
+    item.className = "notice";
+    const title = document.createElement("strong"); title.textContent = record.title + " — " + record.type; item.appendChild(title);
+    const meta = document.createElement("p"); meta.textContent = "Status: " + record.status + " · Author: " + record.author; item.appendChild(meta);
+    const link = document.createElement("a"); link.href = "publication.html?id=" + encodeURIComponent(record.id); link.textContent = record.status === "published" ? "Open public page" : "Draft (not publicly accessible)"; item.appendChild(link);
+    list.appendChild(item);
+   });
+   setStatus("Loaded " + records.length + " saved publication record(s).");
+  } catch (error) { setStatus(error.message); }
+ }
+ const loadButton = $("loadOwnerPublications");
+ if (loadButton) loadButton.addEventListener("click", loadRecords);
+})();
