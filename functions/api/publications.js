@@ -1,0 +1,94 @@
+const HEADERS = {
+  "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff"
+};
+const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
+const isOwner = ({ request, env }) => Boolean(env.GKE_OWNER_TOKEN) && request.headers.get("x-owner-token") === env.GKE_OWNER_TOKEN;
+const clean = (value, max = 30000) => String(value ?? "").trim().slice(0, max);
+const validUrl = value => {
+  const input = clean(value, 2000);
+  if (!input) return "";
+  try {
+    const url = new URL(input);
+    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
+  } catch { return null; }
+};
+const slugify = value => clean(value, 160).toLowerCase().normalize("NFKD")
+  .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 90) || "publication";
+const publicRecord = row => ({
+  id: row.id, slug: row.slug, type: row.content_type, title: row.title, author: row.author,
+  summary: row.summary, body: row.body, coverUrl: row.cover_url, price: row.price,
+  currency: row.currency, purchaseUrl: row.purchase_url, format: row.format,
+  relatedBook: row.related_book_title ? {
+    title: row.related_book_title, author: row.related_book_author, note: row.related_book_note,
+    coverUrl: row.related_book_cover_url, price: row.related_book_price,
+    currency: row.related_book_currency, purchaseUrl: row.related_book_purchase_url
+  } : null,
+  status: row.publication_status, createdAt: row.created_at, publishedAt: row.published_at
+});
+
+export async function onRequestGet(ctx) {
+  const { request, env } = ctx;
+  if (!env.GKE_DB) return reply({ error: "Database binding GKE_DB is not connected." }, 503);
+  const url = new URL(request.url);
+  const owner = isOwner(ctx);
+  const id = url.searchParams.get("id");
+  try {
+    if (id) {
+      const row = await env.GKE_DB.prepare("SELECT * FROM site_publications WHERE id = ? OR slug = ? LIMIT 1").bind(id, id).first();
+      if (!row || (row.publication_status !== "published" && !owner)) return reply({ error: "Publication not found." }, 404);
+      return reply({ publication: publicRecord(row) });
+    }
+    if (!owner) {
+      const rows = await env.GKE_DB.prepare("SELECT * FROM site_publications WHERE publication_status = 'published' ORDER BY published_at DESC LIMIT 100").all();
+      return reply({ publications: (rows.results || []).map(publicRecord), scope: "public" });
+    }
+    const rows = await env.GKE_DB.prepare("SELECT * FROM site_publications ORDER BY updated_at DESC LIMIT 200").all();
+    return reply({ publications: (rows.results || []).map(publicRecord), scope: "owner" });
+  } catch (error) {
+    return reply({ error: "Unable to read publications.", detail: String(error.message || error) }, 500);
+  }
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!isOwner({ request, env })) return reply({ error: "Owner authentication failed. Add the private GKE_OWNER_TOKEN secret in Cloudflare and enter it in the dashboard." }, 401);
+  if (!env.GKE_DB) return reply({ error: "Database binding GKE_DB is not connected." }, 503);
+  let body;
+  try { body = await request.json(); } catch { return reply({ error: "Request must contain valid JSON." }, 400); }
+  const type = body.type === "book" ? "book" : body.type === "article" ? "article" : "";
+  const title = clean(body.title, 180);
+  const author = clean(body.author, 120);
+  if (!type || !title || !author) return reply({ error: "Publication type, title and author are required." }, 400);
+  const status = body.status === "published" ? "published" : "draft";
+  const purchaseUrl = validUrl(body.purchaseUrl);
+  const coverUrl = validUrl(body.coverUrl);
+  const relatedCoverUrl = validUrl(body.relatedBookCoverUrl);
+  const relatedPurchaseUrl = validUrl(body.relatedBookPurchaseUrl);
+  if ([purchaseUrl, coverUrl, relatedCoverUrl, relatedPurchaseUrl].includes(null)) return reply({ error: "Cover and purchase links must be valid HTTP or HTTPS URLs." }, 400);
+  if (type === "book" && !purchaseUrl) return reply({ error: "A book must have a valid purchase destination." }, 400);
+  const relatedTitle = clean(body.relatedBookTitle, 180);
+  if (type === "article" && relatedTitle && (!clean(body.relatedBookNote, 1000) || !relatedPurchaseUrl)) {
+    return reply({ error: "A related book requires its relevance note and a valid purchase link." }, 400);
+  }
+  const id = crypto.randomUUID();
+  const slug = slugify(title) + "-" + id.slice(0, 8);
+  const values = [
+    id, slug, type, title, author, clean(body.summary, 3000), clean(body.body, 50000),
+    coverUrl || "", clean(body.price, 40), clean(body.currency, 8) || "NGN",
+    purchaseUrl || "", clean(body.format, 80), relatedTitle, clean(body.relatedBookAuthor, 120),
+    clean(body.relatedBookNote, 1000), relatedCoverUrl || "", clean(body.relatedBookPrice, 40),
+    clean(body.relatedBookCurrency, 8) || "NGN", relatedPurchaseUrl || "", status,
+    status === "published" ? new Date().toISOString() : null
+  ];
+  try {
+    await env.GKE_DB.prepare(`INSERT INTO site_publications
+      (id,slug,content_type,title,author,summary,body,cover_url,price,currency,purchase_url,format,
+       related_book_title,related_book_author,related_book_note,related_book_cover_url,related_book_price,
+       related_book_currency,related_book_purchase_url,publication_status,published_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...values).run();
+    return reply({ ok: true, id, slug, status, url: "/publication.html?id=" + encodeURIComponent(id) }, 201);
+  } catch (error) {
+    return reply({ error: "Unable to save publication.", detail: String(error.message || error) }, 500);
+  }
+}
