@@ -37,3 +37,10 @@ In the WordPress dashboard, open **Tools → Export → All content → Download
 
 ### Current technical boundary
 This is a client-side migration and archive-preparation tool. It does not upload article content to a server, publish posts into the live Research Library, download remote media files, or import theme/plugin settings. Those actions require the platform's authenticated backend, database, media storage and publishing API. The current static GitHub Pages site cannot persist imported articles for all visitors. Keep the original WordPress export and the downloaded JSON archive as backups. RSS imports are limited to entries and content actually exposed by the feed. Other platforms can be imported where they provide a compatible export or a mapped JSON/CSV file; no universal importer can reconstruct data a source platform does not export.
+
+
+## Global Product Marketplace
+- `marketplace.html` — multi-vendor marketplace interface and seller listing preview.
+- `assets/js/marketplace.js` — client-side product listing preview and copyable listing brief.
+- The prototype captures seller name, product type, title, description, price/currency, category, stock, delivery/fulfilment and returns details. It does not create seller accounts, persist listings, generate active product URLs, process orders/payments, manage inventory or calculate payouts.
+- A live marketplace requires authenticated seller/buyer accounts, persistent product and order database, secure image/file storage, payment provider and seller payout approval, stock/order state management, seller fulfilment updates, dispute/refund workflow, moderation and compliance policies.
