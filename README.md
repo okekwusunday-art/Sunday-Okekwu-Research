@@ -53,3 +53,7 @@ This is a client-side migration and archive-preparation tool. It does not upload
 - `scripts/seo_build.py` generates deployment-specific canonical URLs, social metadata, structured data, `robots.txt` and `sitemap.xml` using the actual GitHub Pages base URL supplied by the deployment workflow.
 - SEO setup does not guarantee search indexing or ranking. Google Search Console and Bing Webmaster Tools ownership verification must be completed by the account owner.
 - The repository remains a static site. Real author accounts, backend article publishing, authenticated search analytics integrations and live metrics require the application/backend phase.
+
+
+## Native AI research service
+The repository now includes a Cloudflare Pages Function for the in-platform AI research assistant. It uses the OpenAI Responses API with web search, source citations and mandatory Cloudflare Turnstile verification. The current GitHub Pages deployment is static and cannot execute this endpoint. See [Native AI deployment](docs/native-ai-deployment.md) for the Cloudflare Pages migration and secure secret configuration. Do not commit API keys or Turnstile secrets to this repository.
