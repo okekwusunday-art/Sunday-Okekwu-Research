@@ -26,3 +26,14 @@ The repository is controlled by its GitHub owner. GitHub Pages is a free hosting
 - `assets/js/affiliate.js` — client-side demonstration of referral-link formatting.
 
 The affiliate interface is currently a static front-end preview. It does not register affiliates, persist referral attribution, verify purchases, calculate payable commissions or process payouts. Those functions require a secure backend, database, payment-provider integration, consent controls, fraud review and tested financial reconciliation. Do not treat preview links or displayed placeholders as live tracking or earnings.
+
+
+## Article Import & Export Centre
+- `migration.html` — browser-based article migration workspace.
+- `assets/js/migration.js` — parsers for WordPress WXR XML, Blogger Atom XML, RSS/Atom, JSON, CSV and single HTML documents; preview and portable JSON/CSV/HTML exports.
+
+### WordPress migration
+In the WordPress dashboard, open **Tools → Export → All content → Download Export File**. Upload the resulting WXR `.xml` file in Article Import & Export Centre, choose auto-detect or WordPress, and inspect the preview. Download the JSON archive as the richest portable copy.
+
+### Current technical boundary
+This is a client-side migration and archive-preparation tool. It does not upload article content to a server, publish posts into the live Research Library, download remote media files, or import theme/plugin settings. Those actions require the platform's authenticated backend, database, media storage and publishing API. The current static GitHub Pages site cannot persist imported articles for all visitors. Keep the original WordPress export and the downloaded JSON archive as backups. RSS imports are limited to entries and content actually exposed by the feed. Other platforms can be imported where they provide a compatible export or a mapped JSON/CSV file; no universal importer can reconstruct data a source platform does not export.
