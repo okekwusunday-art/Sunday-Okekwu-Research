@@ -107,3 +107,83 @@ Use least-privilege permissions, multi-factor authentication for privileged acco
 
 ## Important launch boundary
 The current repository is a static website foundation. This document defines the intended product; it does not mean that accounts, database, payments, advertising, themes marketplace or author payouts have already been implemented. Production launch requires backend infrastructure, security testing, legal policies and verified payment-provider approval.
+
+
+## Membership and Subscriber Centre
+
+The platform must provide a dedicated account experience for readers and paying subscribers. Reading publicly available free content should not require an account. An account is required to follow creators, save content across devices, comment, purchase products or manage a paid membership.
+
+### Account model
+- One person has one core account and can hold more than one capability: reader, subscriber, author or publisher team member.
+- A reader can upgrade to a paid subscription or apply to become an author without creating a second account.
+- Account registration supports email verification, secure sign-in, password reset, session management and optional multi-factor authentication.
+- Offer social sign-in only where it can be implemented securely and maintained reliably.
+- Collect only information necessary for account operation, payments, safety and legal obligations.
+
+### Subscriber dashboard
+Provide a clear dashboard with:
+- Active memberships and the creator, publication or platform each membership supports.
+- Plan name, price, billing currency, billing frequency and renewal date.
+- Access entitlements: premium articles, archives, newsletters, downloads, courses or other benefits included in that plan.
+- Payment history, downloadable receipts and invoices where applicable.
+- Payment method management through the payment provider's secure hosted components; do not store raw card details.
+- Renewal status, failed-payment notices and a clear way to update payment details.
+- Pause or cancel controls, cancellation confirmation and the date paid access ends.
+- Preferences for email notifications, newsletters and marketing consent.
+- A record of purchases separate from recurring memberships.
+
+### Subscription types
+Support distinct products rather than treating every payment as the same membership:
+1. Creator subscription: supports one author and unlocks benefits selected by that author.
+2. Publication subscription: supports a magazine, journal, research centre or other publisher.
+3. Platform membership: provides platform-level benefits defined by the platform operator.
+4. Institutional plan: provides a defined number of seats or team access under an organisation's agreement.
+5. One-time purchase: buys a specific article, report, book or other digital product without creating a recurring subscription.
+
+Each plan must state its price, currency, billing interval, included benefits, exclusions, renewal terms, cancellation rules and applicable taxes before checkout. Free plans must be clearly distinguished from paid plans.
+
+### Subscription lifecycle and access rules
+- Support monthly and annual billing initially; add other intervals only when payment providers and accounting can support them.
+- Explain automatic renewal before the customer confirms a recurring payment.
+- Send confirmation after purchase and advance renewal reminders where legally appropriate.
+- On a failed renewal, notify the subscriber, provide a secure way to update payment details and apply a clearly disclosed retry/grace-period policy.
+- Cancellation stops future renewals; it should not silently erase paid access already purchased. State the exact access end date.
+- Refund eligibility, partial refunds, chargebacks and disputed payments must follow published terms and applicable consumer law.
+- If a creator or publication closes, define how subscribers are notified and how unfulfilled paid access is handled.
+- Keep an auditable record of plan changes, consent, renewals, cancellations, refunds and access decisions.
+
+### Author and publisher membership controls
+- Authors and publishers can create free and paid tiers, describe benefits, set prices in supported currencies and preview the subscriber-facing offer.
+- Authors can see subscriber counts, active versus cancelled memberships, recurring revenue, churn and net earnings, with date ranges and clear metric definitions.
+- Protect subscriber identities and contact details. Authors see only the information necessary to deliver the benefits they promised and communicate within platform rules.
+- Do not allow authors to export payment credentials or private payment data.
+- Changes to price or benefits for existing subscribers require clear notice and, where required, affirmative consent.
+
+### Payments, currencies and trust
+- Display the actual charge currency and any known conversion or cross-border fees before payment.
+- Use payment-provider hosted checkout or tokenised payment methods; never store full card numbers or security codes.
+- Maintain separate ledger entries for subscription charges, taxes, processor fees, refunds, chargebacks, platform commission and creator/publisher payable amounts.
+- Reconcile provider settlement reports against the internal ledger.
+- Clearly distinguish gross recurring revenue from net earnings and money actually available for payout.
+- Do not advertise a payment method, currency, automatic renewal or split-payout feature until it has been tested and confirmed for the platform's country of operation and intended markets.
+
+### Subscriber communications and privacy
+- Send essential account and transaction notices separately from optional marketing messages.
+- Let users control newsletters and promotional communications without disabling essential security or billing notices.
+- Provide account-data access, correction, export and deletion request processes, subject to lawful retention obligations.
+- Provide a straightforward process to close an account and explain what transaction records must be retained.
+- Never sell subscriber personal data or disclose private reading histories to advertisers.
+- Make subscription terms, privacy notices, renewal rules and cancellation steps easy to find before checkout.
+
+### Subscriber experience acceptance tests
+Before launch, verify that a user can:
+- Read free public content without registering.
+- Register once and use the same account as a reader, subscriber and, if approved, author.
+- Subscribe to an author, a publication or a platform plan and understand the difference.
+- See the exact price, currency, benefits and renewal terms before confirming.
+- Access the correct premium content after a successful payment.
+- Retrieve receipts and view payment history.
+- Update a payment method without exposing card details to the platform.
+- Cancel renewal and see the exact date paid access ends.
+- Receive accurate notices for successful, failed, refunded and disputed payments.
+- Request an account export or closure through a documented process.
