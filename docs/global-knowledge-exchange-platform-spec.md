@@ -944,3 +944,12 @@ The current repository is a static front-end foundation. A persistent launcher o
 
 ### Prototype delivery note — search-first AI interface
 The current static-site prototype adds a prominent homepage search field and a persistent Ask AI launcher across pages. The interface can route a submitted question to an external AI search provider (Perplexity by default, with ChatGPT and Claude destinations) or open a general Google web search. It also provides suggested prompts and a GKE-library-scoped web search shortcut. This is an external hand-off experience, not an embedded model response: the user leaves the platform to receive the answer from the selected provider. A native in-platform AI conversation, live web retrieval with citations rendered on GKE, account-level quotas, provider billing and permission-aware retrieval still require the secure backend and provider credentials described above.
+
+
+## Native AI research service — implementation status
+
+The repository now contains an initial Cloudflare Pages Functions endpoint at `functions/api/ai.js` and a site-wide client interface. The endpoint uses the OpenAI Responses API with web search, applies research-integrity instructions, validates request size and origin, and returns answer text with source citations. Cloudflare Turnstile server-side validation is mandatory before model requests are accepted.
+
+This is an implementation in source control, not yet a live production service. The existing GitHub Pages deployment is static and cannot execute Pages Functions. Production activation requires a Cloudflare Pages deployment connected to this repository and the encrypted secrets `OPENAI_API_KEY`, `TURNSTILE_SECRET_KEY`, plus the public `TURNSTILE_SITE_KEY` setting. The model can be selected with `GKE_AI_MODEL`. API usage is billed separately from a ChatGPT consumer subscription.
+
+The first AI release answers general research questions using web search. It does not yet perform retrieval across the complete GKE article/book corpus, preserve user chat history, authenticate members, apply per-user quotas, or provide an AI usage billing dashboard. Those are separate backend milestones and must be completed before high-volume public release.
