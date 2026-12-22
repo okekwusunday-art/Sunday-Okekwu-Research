@@ -372,3 +372,76 @@ Do not launch all 15 channels simultaneously. Build the underlying ledger, prici
 - Ad reporting distinguishes estimates, finalised earnings, adjustments and cash received.
 - Any creator share is calculated transparently from finalised eligible proceeds and reconciled to the ledger.
 - The site remains usable when ad scripts are blocked, unavailable or disabled.
+
+
+## Search engine integration, SEO and organic discovery
+
+### Search engine ownership and webmaster integrations
+- Design public pages to be crawlable and indexable by major search engines, including Google Search and Microsoft Bing, subject to each engine's policies and crawling decisions.
+- Provide a Founder-controlled Search Engine Integrations area with setup guidance and status for Google Search Console and Bing Webmaster Tools.
+- Support site ownership verification using the exact verification token, HTML file, DNS record or other method supplied by the relevant search engine. Never invent verification tokens or claim verification until confirmed.
+- Support submission and updating of XML sitemaps in Google Search Console and Bing Webmaster Tools. Where supported, provide authenticated API integrations using securely stored credentials and the minimum required permissions; otherwise provide clear instructions and status for manual submission by the verified owner.
+- Support Bing URL submission/indexing APIs only after checking current eligibility, API terms, quotas and authentication requirements. Do not promise immediate indexing or guaranteed ranking.
+- Show verification, sitemap submission and reported indexing status separately. A submitted URL is not necessarily indexed.
+- Keep search-engine credentials, API keys and verification secrets out of public source code and client-side bundles.
+
+### Technical SEO foundations
+- Render public article, author, publication, topic and book pages with server-rendered or pre-rendered HTML so search crawlers can discover meaningful content without depending on client-side JavaScript.
+- Generate a canonical URL for every public indexable page and prevent duplicate URL variants from competing in search.
+- Generate XML sitemaps for public articles, books, authors, publications, topic pages and other eligible content. Include accurate last-modified dates; exclude private, draft, deleted, noindex and access-restricted pages.
+- Generate and maintain robots.txt with safe crawl directives and sitemap locations. Never block essential public content or expose private routes through sitemap entries.
+- Support page titles, meta descriptions, clean readable URL slugs, canonical tags, language declarations, Open Graph metadata and social sharing previews.
+- Provide appropriate index/noindex and follow/nofollow controls for authorised editorial roles, with safe defaults. Private dashboards, checkout pages, account pages, internal search results, drafts and confidential institutional content must not be indexed.
+- Use responsive layouts, mobile performance optimisation, image compression, descriptive image alt text, accessible navigation, HTTPS, stable redirects and useful 404 pages.
+- Avoid keyword stuffing, doorway pages, automatically generated thin pages, cloaking, hidden text, manipulative link schemes and other search spam.
+- Support pagination and internal linking for archives, related articles, author pages and topic hubs without creating infinite crawl spaces.
+
+### SEO editor and keyword research fields
+For each article, book, author profile and public publication page, provide relevant SEO fields:
+- Primary target search phrase (one principal query or topic).
+- Secondary keywords and semantically related terms.
+- Search intent classification: informational, educational, navigational, commercial investigation or transactional.
+- SEO title and meta description with live length guidance, while avoiding rigid claims that a particular character count guarantees display.
+- URL slug editor with duplicate detection and permanent redirect when an established slug changes.
+- Content summary/excerpt, topic/category, tags and language.
+- Image alt text and social preview title/description/image.
+- Canonical URL and indexability setting for authorised users.
+- Optional focus phrase guidance and on-page checks for title relevance, headings, topical coverage, descriptive links, image accessibility and internal links.
+- Keyword suggestions may be generated as editorial assistance, but authors must review them. Never automatically insert repetitive keywords or make unsupported claims about search volume or ranking difficulty.
+
+### Site-wide SEO and topic strategy
+- Create a governed topic taxonomy and subject hubs covering research, education, economics, finance, technology, agriculture, science, business, public policy, African development, culture and other approved disciplines.
+- Build useful topic landing pages that introduce the subject and link to substantive, relevant content; avoid empty or duplicate tag pages.
+- Provide internal-link recommendations between genuinely related articles, books, authors and publications.
+- Support multilingual SEO using correct language metadata and hreflang relationships only when equivalent translated pages exist.
+- Provide structured data where content qualifies, using valid Schema.org JSON-LD types such as Organization, WebSite, WebPage, Article, NewsArticle where editorially appropriate, Book, Person, BreadcrumbList and Course. Markup must accurately reflect visible page content and must not imply unsupported reviews, ratings, credentials or institutional status.
+- Provide breadcrumb navigation and structured data consistent with the actual page hierarchy.
+- Do not add fake ratings, fabricated author qualifications, invented citations or misleading publication dates to improve search appearance.
+
+### Search performance and reporting dashboard
+- Provide a Founder-level organic search dashboard showing available data from Google Search Console and Bing Webmaster Tools, subject to their APIs and permissions.
+- Where available, report clicks, impressions, click-through rate, average position, queries, landing pages, country, device, indexing coverage, sitemap status and crawl issues.
+- Distinguish Google and Bing data, and distinguish search-engine reported metrics from the platform's own analytics.
+- Provide author-level SEO reporting only for the author's own public content and only where data access and privacy rules permit.
+- Identify technical errors such as broken links, redirect chains, missing titles, duplicate descriptions, missing canonical tags, invalid structured data and pages accidentally marked noindex.
+- Provide exportable reports and date-range filters. Explain metric definitions and reporting delays.
+
+### Search integrity and editorial safeguards
+- Search optimisation must serve reader usefulness, factual accuracy, original research and clear authorship—not manipulate ranking systems.
+- Require authors to identify sponsored material, conflicts of interest, sources and meaningful corrections where relevant.
+- Do not promise first-page rankings, guaranteed indexing, a fixed volume of organic traffic or specific search-engine outcomes.
+- Do not publish hidden keyword lists, scraped search pages or mass-produced low-value content.
+- Ensure paid promotions and advertising are disclosed and do not secretly alter organic ranking or editorial recommendations.
+- Preserve original author names, publication dates, citations and correction histories. Do not fabricate expertise or claim peer review where none occurred.
+
+### Search engine launch checklist and acceptance tests
+- Google Search Console and Bing Webmaster Tools ownership can be verified by the authorised Founder using genuine tokens or records.
+- Public XML sitemaps are valid, current and contain only eligible canonical URLs.
+- robots.txt allows crawling of intended public content and protects private areas.
+- Public article pages expose unique titles, descriptions, canonical URLs, language metadata and appropriate structured data.
+- Private drafts, subscriber-only restricted content, account pages and checkout routes are not unintentionally indexed.
+- Changing a public slug creates a permanent redirect and updates canonical and sitemap references.
+- Authors can edit keywords, SEO titles, descriptions, slugs and image alt text within their permissions.
+- SEO checks provide guidance without keyword stuffing or guaranteeing rankings.
+- Search performance reports clearly identify their source and distinguish impressions, clicks, ranking metrics and actual platform visits.
+- Search integrations continue to work safely if an API is unavailable or credentials expire; public publishing must not be disrupted.
