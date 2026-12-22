@@ -58,3 +58,22 @@ The secret is used only by the owner-only archive import and publication endpoin
 - The free plans have usage limits. Check current Cloudflare plan limits before large-scale traffic or storage.
 - The import process saves records as drafts. It does not automatically publish your old WordPress content.
 - The archive importer retains available text, dates, authors, categories, tags, comments and post metadata. It does not recreate the old WordPress theme, plugins, widgets or all remote media assets.
+
+
+## 6. Activate the in-page research assistant (optional)
+
+The research assistant is designed to answer inside the website; it does not intentionally redirect readers to another AI website. It becomes available only on Cloudflare Pages after its server-side configuration is complete.
+
+1. Create a Cloudflare Turnstile widget for the deployed `.pages.dev` hostname.
+2. Add the public widget key as the Pages variable `TURNSTILE_SITE_KEY`.
+3. Add the private Turnstile secret as an encrypted Pages secret named `TURNSTILE_SECRET_KEY`.
+4. Add an OpenAI API key as an encrypted Pages secret named `OPENAI_API_KEY`.
+5. Optionally set `GKE_AI_MODEL` to a model available to that API account, then redeploy.
+
+**Cost distinction:** Cloudflare Pages and D1 have free-plan allowances, subject to their limits. OpenAI API usage is a separate service from a ChatGPT subscription and may incur charges. Do not add an API key or enable public AI access until you have reviewed the API account's pricing and set an appropriate usage limit. If you want to avoid API charges, leave the assistant unconfigured; the rest of the static website can still be deployed.
+
+## 7. What is not yet a live account-based publishing system
+
+The current book and article link generators create shareable static pages from the form content. They do not yet create authenticated owner accounts or permanently store those entries in the central catalogue. The D1 schema contains book and article tables, but account registration, secure sign-in, owner-account provisioning, and complete book/article API workflows must be implemented and security-tested before those tables can be used for public self-service publishing.
+
+Likewise, the marketplace and affiliate interfaces are previews, not live commerce or commission systems. Do not accept orders, promise affiliate commissions, or represent preview metrics as real transactions until payment, identity, fraud, fulfilment, reconciliation and payout controls have been implemented and tested.
