@@ -13,14 +13,14 @@ Cloudflare Pages setup:
 2. Select `okekwusunday-art/Sunday-Okekwu-Research` and production branch `main`.
 3. Use the repository root as the build output directory and no build command (or `exit 0` if the setup form requires one).
 4. After the first deployment, open **Settings → Variables and Secrets**.
-5. Add an encrypted secret named `OPENAI_API_KEY` containing an API key created in the OpenAI API platform. Never put the key in GitHub files, public HTML, this chat, or a browser field.
-6. Optionally set a non-secret variable `GKE_AI_MODEL` to a model enabled for the API project. The default in code is `gpt-5-mini`.
-7. Redeploy after adding the secret. Test `/api/ai` from the live website.
+5. Create a Cloudflare Turnstile widget for the production hostname. Configure its public site key as `TURNSTILE_SITE_KEY` and its secret as encrypted `TURNSTILE_SECRET_KEY` in the Pages project. Server-side Siteverify validation is mandatory; the API fails closed if this is missing.\n6. Add an encrypted secret named `OPENAI_API_KEY` containing an API key created in the OpenAI API platform. Never put the key in GitHub files, public HTML, this chat, or a browser field.
+7. Optionally set a non-secret variable `GKE_AI_MODEL` to a model enabled for the API project. The default in code is `gpt-5-mini`.
+8. Redeploy after adding the secrets. Test `/api/ai` from the live website.
 
 ## Important operating conditions
 - An API key and API billing/usage limits are separate from a ChatGPT consumer subscription.
 - The AI will not work on the existing GitHub Pages URL until the site is deployed to a host that runs Pages Functions and the secret is configured.
-- This initial implementation has no user accounts, persistent chat history, per-user quotas, moderation dashboard, or database-backed rate limiting. Add those controls before opening high-volume public access.
+- This initial implementation uses Turnstile challenge verification but does not yet have user accounts, persistent chat history, per-user quotas, moderation dashboard, or database-backed per-account rate limits. Add those controls before opening high-volume public access.
 - The assistant's web search is for general current research. It is not yet a full indexed retrieval system for every article or uploaded book in the GKE catalogue.
 - Verify model availability and provider billing in the owner's API account before production use.
 
