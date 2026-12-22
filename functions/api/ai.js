@@ -17,7 +17,7 @@ function extractResponse(result) {
       if (part.type === "output_text") {
         answer += part.text || "";
         for (const annotation of (part.annotations || [])) {
-          if (annotation.type === "url_citation" && annotation.url) {
+          if (annotation.type === "url_citation" && typeof annotation.url === "string" && annotation.url.startsWith("https://")) {
             citations.push({ title: annotation.title || annotation.url, url: annotation.url });
           }
         }
