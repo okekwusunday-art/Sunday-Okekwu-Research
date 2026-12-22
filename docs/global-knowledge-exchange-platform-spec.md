@@ -187,3 +187,64 @@ Before launch, verify that a user can:
 - Cancel renewal and see the exact date paid access ends.
 - Receive accurate notices for successful, failed, refunded and disputed payments.
 - Request an account export or closure through a documented process.
+
+
+## Platform ownership, founder autonomy and commercial revenue
+
+### Founder and platform-owner authority
+- Establish a distinct Founder / Platform Owner account for the legal owner and operator of Global Knowledge Exchange.
+- The Founder account is separate from reader, subscriber, author and publisher roles. It must not be subject to ordinary author application, editorial approval or subscriber restrictions.
+- The Founder has administrative authority over platform configuration, commercial policy, approved payment-provider connections, platform branding, pricing policy, revenue-share schedules, staff roles, publisher onboarding, advertising policy and platform-wide analytics.
+- The Founder can appoint and remove administrators and delegate scoped operational duties without surrendering ownership.
+- Maintain an auditable record of sensitive administrative and financial actions. No account, including the Founder account, should be able to silently alter historical financial records, erase audit history or bypass applicable law, payment-provider controls or security safeguards.
+- Provide secure recovery procedures, multi-factor authentication and emergency access controls for the Founder account.
+
+### Platform revenue model
+The platform must earn income when people and organisations use its commercial infrastructure. Revenue sources should include:
+1. **Subscription platform commission:** a clearly disclosed percentage or fixed fee from paid creator, publication and platform subscriptions.
+2. **Digital product commission:** a disclosed commission on paid articles, reports, eBooks, books and other eligible digital products sold through the platform.
+3. **Advertising revenue:** income from platform-managed advertising inventory, with an agreed share for participating authors or publishers where their content or audience generates eligible inventory.
+4. **Publisher and institutional plans:** recurring fees for optional advanced publishing tools, team management, institutional workspaces, analytics, custom branding and higher usage limits.
+5. **Optional promotion services:** clearly labelled paid placement, featured publication slots or sponsored discovery, never disguised as independent editorial endorsement.
+6. **Themes and extension marketplace:** where third-party developers sell approved themes or extensions, the platform may retain a disclosed marketplace commission.
+7. **Optional professional services:** training, migration, editorial support or other services only when explicitly ordered and priced.
+
+Do not charge users merely for creating a basic free reader account or accessing content that an author/publisher has designated as free. Do not introduce hidden fees.
+
+### Commercial policy and revenue allocation
+- The Founder sets and publishes platform pricing and commission schedules, with appropriate notice before changes take effect.
+- Every paid transaction must show the customer the total price, currency, applicable taxes and any additional fees before confirmation.
+- Author/publisher earnings must be calculated from a transparent transaction ledger. Show gross transaction value, tax, payment processing costs, refunds/chargebacks, platform commission and net payable separately.
+- Commission rules must state whether the platform percentage is calculated before or after payment processing fees and taxes. This must never be left ambiguous.
+- Revenue shares may differ by product type or commercial plan, but the applicable rate must be disclosed before the author/publisher accepts the terms.
+- The platform must not promise a fixed author share, payout date or automatic split settlement until the payment provider, jurisdiction and operating model have been verified.
+- The platform's own earnings must be separately accounted for from amounts collected on behalf of authors, publishers, advertisers or institutions.
+
+### Nigerian settlement and international payments
+- Configure the verified Nigerian business or owner settlement account as the destination for platform-owned revenue, subject to the chosen provider's account, KYC, business-registration and settlement rules.
+- Keep the owner's bank account number, credentials, identity documents, API keys and other financial secrets out of public source code, GitHub commits, product documentation and client-side applications.
+- Store payment-provider secrets only in managed server-side secret storage. Restrict access by role and maintain access logs.
+- Select payment providers only after confirming support for the platform operator's Nigerian legal status, recurring billing, international cards/currencies, refunds, chargebacks, settlement, marketplace payments and any required sub-merchant onboarding.
+- Maintain separate ledger balances for platform revenue and amounts owed to creators/publishers. Never treat all customer collections as the platform owner's unrestricted income.
+- Obtain qualified Nigerian accounting and legal advice on business registration, tax, VAT, withholding obligations, consumer terms and any applicable payment intermediation requirements before accepting public payments.
+
+### Founder commercial dashboard
+The Founder dashboard must include:
+- Total platform gross transaction volume, platform net revenue and outstanding creator/publisher liabilities, displayed separately.
+- Revenue breakdown by subscriptions, digital products, advertising, institutional plans and marketplace commissions.
+- Transaction search, settlement reconciliation, refunds, disputes and chargeback monitoring.
+- Author/publisher earnings and payout status without exposing unnecessary personal banking data.
+- Country, currency, product and time-period filters.
+- Downloadable accounting reports and audit logs.
+- Controls to configure prices, commissions, plan entitlements and advertising rules, with effective dates and change history.
+
+### Commercial integrity acceptance tests
+Before launch, verify that:
+- A creator's sale generates both a correctly calculated creator balance and the platform's disclosed commission.
+- Taxes, processor charges, refunds and chargebacks are represented as separate ledger entries.
+- The Founder can view platform revenue without confusing it with funds owed to creators.
+- A creator can inspect how their earnings were calculated.
+- A customer can see fees, renewal terms and cancellation rules before paying.
+- The configured Nigerian settlement account has passed the provider's verification process.
+- No bank credentials, payment secrets or private customer financial data appear in repository files, logs accessible to unauthorised staff or public pages.
+- Administrative decisions and financial adjustments are traceable and cannot silently rewrite historical transactions.
