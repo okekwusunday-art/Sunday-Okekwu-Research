@@ -44,3 +44,12 @@ This is a client-side migration and archive-preparation tool. It does not upload
 - `assets/js/marketplace.js` — client-side product listing preview and copyable listing brief.
 - The prototype captures seller name, product type, title, description, price/currency, category, stock, delivery/fulfilment and returns details. It does not create seller accounts, persist listings, generate active product URLs, process orders/payments, manage inventory or calculate payouts.
 - A live marketplace requires authenticated seller/buyer accounts, persistent product and order database, secure image/file storage, payment provider and seller payout approval, stock/order state management, seller fulfilment updates, dispute/refund workflow, moderation and compliance policies.
+
+
+## Global Knowledge Exchange — search discovery and research credibility
+- Public platform identity: **GLOBAL KNOWLEDGE EXCHANGE — A platform for the world's independent voices**. Sunday Okekwu Independent Research Centre is identified as the founding research publisher.
+- `research-standards.html` publishes public research, editorial, correction, authorship and transparency principles.
+- `discovery.html` is a Founder-facing search-discovery dashboard preview. Its indicators are deliberately marked as not connected until Google/Bing verification and analytics integrations exist.
+- `scripts/seo_build.py` generates deployment-specific canonical URLs, social metadata, structured data, `robots.txt` and `sitemap.xml` using the actual GitHub Pages base URL supplied by the deployment workflow.
+- SEO setup does not guarantee search indexing or ranking. Google Search Console and Bing Webmaster Tools ownership verification must be completed by the account owner.
+- The repository remains a static site. Real author accounts, backend article publishing, authenticated search analytics integrations and live metrics require the application/backend phase.
