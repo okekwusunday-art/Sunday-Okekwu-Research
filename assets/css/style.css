@@ -39,3 +39,6 @@
 .gke-answer-sources{padding-left:18px;margin:8px 0 0;font-size:10px;line-height:1.6}
 .gke-answer-sources a{color:#725622;text-decoration:underline;overflow-wrap:anywhere}
 .gke-ai-primary:disabled{opacity:.6;cursor:wait}
+
+.gke-turnstile-status{display:block;margin:6px 0 12px;color:#6e7884;font-size:10px;line-height:1.5}
+#gke-turnstile{min-height:0;margin-top:12px}
