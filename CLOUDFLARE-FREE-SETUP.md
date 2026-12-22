@@ -39,7 +39,7 @@ Apply the complete contents of each file, in order. Do not run the second migrat
 3. Generate a long, unique random value using a password manager. Do not send it in chat, put it in GitHub, or place it in public HTML.
 4. Save the secret and redeploy if required.
 
-The secret is used only by the owner-only archive import and publication endpoints. Enter it in the password field on the Import / Export page when using those controls.
+The secret is used by the owner-only archive import and publishing endpoints. Enter it in the password field on the Import / Export page for archive operations, and in the Publishing Dashboard owner token field for book/article records. The dashboard keeps the token in page memory only; it does not save it to browser storage.
 
 ## 5. Verify before importing the full archive
 
@@ -72,7 +72,7 @@ The research assistant is designed to answer inside the website; it does not int
 
 **Cost distinction:** Cloudflare Pages and D1 have free-plan allowances, subject to their limits. OpenAI API usage is a separate service from a ChatGPT subscription and may incur charges. Do not add an API key or enable public AI access until you have reviewed the API account's pricing and set an appropriate usage limit. If you want to avoid API charges, leave the assistant unconfigured; the rest of the static website can still be deployed.
 
-## 7. What is not yet a live account-based publishing system
+## 7. Publishing dashboard status\n\nAfter migration `0003_owner_publications.sql` is applied, the Publishing Dashboard can save book and article records permanently through `/api/publications`. The owner can choose draft or published status. Public readers can retrieve published records by their permanent publication ID; drafts remain hidden from public requests. This is a single-owner token-protected workflow, not a multi-user account system. The owner token must be configured as a Cloudflare Pages secret named `GKE_OWNER_TOKEN`.\n\nThe dashboard does not yet provide edit/delete controls, multi-author registration, payment processing, sales reporting, or a full marketplace.\n\n## 8. What is not yet a live account-based publishing system
 
 The current book and article link generators create shareable static pages from the form content. They do not yet create authenticated owner accounts or permanently store those entries in the central catalogue. The D1 schema contains book and article tables, but account registration, secure sign-in, owner-account provisioning, and complete book/article API workflows must be implemented and security-tested before those tables can be used for public self-service publishing.
 
