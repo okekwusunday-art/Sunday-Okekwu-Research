@@ -1,0 +1,21 @@
+# Sunday Okekwu Independent Research Centre
+
+Official independent research publishing website.
+
+## Local structure
+- `index.html` — homepage
+- `research.html` — research library overview
+- `publications.html` — books and publications
+- `about.html` — centre and research standards
+- `contact.html` — correspondence
+- `assets/css/style.css` — visual system
+- `assets/js/site.js` — mobile navigation
+
+## Publishing
+This repository is configured for GitHub Pages using GitHub Actions. In the repository settings, set **Pages → Build and deployment → Source: GitHub Actions**. Once enabled, pushes to `main` deploy the site.
+
+## Content integrity
+The legacy article archive has not yet been imported. No article text has been fabricated. Add verified source exports in batches and preserve original titles, dates, chapter structure, references and links.
+
+## Ownership and hosting
+The repository is controlled by its GitHub owner. GitHub Pages is a free hosting service subject to GitHub's terms and availability; it is not independent physical hosting and cannot guarantee immunity from platform enforcement. Keep periodic backups of the repository and source archive.
