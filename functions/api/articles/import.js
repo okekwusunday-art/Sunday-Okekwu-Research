@@ -12,7 +12,7 @@ export async function onRequestPost(ctx){
  if(!Array.isArray(records)||!records.length)return reply({error:"No article records were supplied."},400);
  if(records.length>100)return reply({error:"Import in batches of 100 records or fewer."},413);
  const platform=text(body.sourcePlatform||"unknown",40),source=text(body.sourceName||"archive",500);
- let inserted=0,duplicates=0,failed=0;const errors=[];
+ let inserted=0,duplicates=0,failed=0;const errors=[],insertedIds=[];
  for(let i=0;i<records.length;i++){
   const r=records[i]||{};
   const title=text(r.title||"Untitled",2000).trim()||"Untitled";
@@ -25,8 +25,8 @@ export async function onRequestPost(ctx){
    const result=await env.GKE_DB.prepare(`INSERT OR IGNORE INTO imported_articles
    (id,source_fingerprint,source_name,source_platform,original_id,title,content_html,excerpt,original_date,modified_date,original_author,content_type,original_status,slug,original_url,guid,categories_json,tags_json,comments_json,metadata_json)
    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id,fingerprint,source,platform,originalId,title,text(r.content,1000000),text(r.excerpt,50000),text(r.date,100),text(r.modified,100),text(r.author,500),text(r.type||"post",100),text(r.status||"unknown",100),text(r.slug,1000),text(r.url,4000),text(r.guid,2000),arr(r.categories),arr(r.tags),JSON.stringify(Array.isArray(r.comments)?r.comments:[]).slice(0,100000),JSON.stringify(r.metadata&&typeof r.metadata==="object"?r.metadata:{}).slice(0,200000)).run();
-   if(result.meta?.changes)inserted++;else duplicates++;
+   if(result.meta?.changes){inserted++;insertedIds.push(id);}else duplicates++;
   }catch(e){failed++;if(errors.length<5)errors.push({record:i+1,message:String(e.message||e)});}
  }
- return reply({ok:failed===0,received:records.length,inserted,duplicates,failed,errors,source,platform},failed?207:200);
+ return reply({ok:failed===0,received:records.length,inserted,insertedIds,duplicates,failed,errors,source,platform},failed?207:200);
 }
