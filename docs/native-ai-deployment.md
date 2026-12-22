@@ -13,7 +13,8 @@ Cloudflare Pages setup:
 2. Select `okekwusunday-art/Sunday-Okekwu-Research` and production branch `main`.
 3. Use the repository root as the build output directory and no build command (or `exit 0` if the setup form requires one).
 4. After the first deployment, open **Settings → Variables and Secrets**.
-5. Create a Cloudflare Turnstile widget for the production hostname. Configure its public site key as `TURNSTILE_SITE_KEY` and its secret as encrypted `TURNSTILE_SECRET_KEY` in the Pages project. Server-side Siteverify validation is mandatory; the API fails closed if this is missing.\n6. Add an encrypted secret named `OPENAI_API_KEY` containing an API key created in the OpenAI API platform. Never put the key in GitHub files, public HTML, this chat, or a browser field.
+5. Create a Cloudflare Turnstile widget for the production hostname. Configure its public site key as `TURNSTILE_SITE_KEY` and its secret as encrypted `TURNSTILE_SECRET_KEY` in the Pages project. Server-side Siteverify validation is mandatory; the API fails closed if this is missing.
+6. Add an encrypted secret named `OPENAI_API_KEY` containing an API key created in the OpenAI API platform. Never put the key in GitHub files, public HTML, this chat, or a browser field.
 7. Optionally set a non-secret variable `GKE_AI_MODEL` to a model enabled for the API project. The default in code is `gpt-5-mini`.
 8. Redeploy after adding the secrets. Test `/api/ai` from the live website.
 
