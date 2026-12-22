@@ -25,7 +25,8 @@ document.addEventListener('DOMContentLoaded',()=>{
     gemini:q=>'https://gemini.google.com/app?prompt='+encodeURIComponent(q),
     chatgpt:q=>'https://chatgpt.com/?q='+encodeURIComponent(q),
     perplexity:q=>'https://www.perplexity.ai/search?q='+encodeURIComponent(q),
-    claude:q=>'https://claude.ai/new?q='+encodeURIComponent(q)
+    claude:q=>'https://claude.ai/new?q='+encodeURIComponent(q),
+    google:q=>'https://www.google.com/search?q='+encodeURIComponent(q)
   };
   const go=(provider,q)=>{const question=q.trim();if(!question){field.focus();return;}window.open(destinations[provider](question),'_blank','noopener,noreferrer');};
   form.addEventListener('submit',e=>{e.preventDefault();go('chatgpt',field.value);});
@@ -41,6 +42,5 @@ document.addEventListener('DOMContentLoaded',()=>{
       else{open();field.value=q;}
     }));
   }
-  root.querySelector('.gke-web-search').addEventListener('click',()=>{const q=field.value.trim();if(q)window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');else field.focus();});
   field.addEventListener('keydown',e=>{if(e.key==='Escape')shut();});
 });
