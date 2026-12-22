@@ -27,5 +27,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   root.querySelector('.gke-ai-form').addEventListener('submit',e=>{e.preventDefault();go('perplexity',field.value);});
   root.querySelector('.gke-web-search').addEventListener('click',()=>{if(field.value.trim())window.open('https://www.google.com/search?q='+encodeURIComponent(field.value.trim()),'_blank','noopener,noreferrer');else field.focus();});
   root.querySelectorAll('[data-provider]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.provider,field.value)));
+
+  const homeForm=document.getElementById('gke-global-search'),homeField=document.getElementById('gke-global-question');
+  if(homeForm&&homeField){homeForm.addEventListener('submit',e=>{e.preventDefault();open();field.value=homeField.value;});
+    document.querySelectorAll('[data-gke-search]').forEach(b=>b.addEventListener('click',()=>{const q=homeField.value.trim();if(!q){homeField.focus();return;}if(b.dataset.gkeSearch==='library')window.open('https://www.google.com/search?q='+encodeURIComponent('site:okekwusunday-art.github.io/Sunday-Okekwu-Research '+q),'_blank','noopener,noreferrer');else if(b.dataset.gkeSearch==='web')window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');else go('perplexity',q);}));
+  }
   field.addEventListener('keydown',e=>{if(e.key==='Escape')shut();});
 });
