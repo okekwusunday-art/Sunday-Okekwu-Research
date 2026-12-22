@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Publishing dashboard for creating book pages and shareable links on Global Knowledge Exchange.">
+<meta name="theme-color" content="#101d35">
+<title>Publishing Dashboard | Global Knowledge Exchange</title>
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site-header">
+<a class="brand" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a>
+<button class="menu-toggle" aria-label="Open navigation" aria-expanded="false">☰</button>
+<nav class="nav"><a href="research.html">Research Library</a><a href="publications.html">Books & Publications</a><a href="marketplace.html">Marketplace</a><a href="affiliate.html">Affiliate Centre</a><a href="platform.html">Platform</a></nav>
+</header>
+<main>
+<section class="page-hero">
+<p class="eyebrow">PUBLISHER WORKSPACE</p>
+<h1>Your publishing dashboard</h1>
+<p>Add your book details, prepare its public presentation page and generate a link you can share with readers.</p>
+<div class="migration-status">BOOK PUBLISHING · LINK GENERATOR</div>
+</section>
+<section class="content-wrap">
+<div class="notice"><strong>What this dashboard does now:</strong> it creates a shareable book page from the information you enter. The generated page links readers to your selected checkout or distributor. This first version runs in your browser; it does not yet save books to a private account or central catalogue. Do not enter passwords, bank details or other sensitive information here.</div>
+<div class="bookbuilder-grid">
+<form class="bookbuilder-panel" id="bookForm">
+<p class="eyebrow">NEW PUBLICATION</p><h2>Post a book</h2>
+<label for="bookTitle">Book title *</label><input id="bookTitle" required maxlength="140" placeholder="Enter the full book title">
+<label for="bookAuthor">Author / publisher *</label><input id="bookAuthor" required maxlength="100" value="Sunday Okekwu">
+<label for="bookDescription">Book description *</label><textarea id="bookDescription" required maxlength="1200" rows="5" placeholder="Describe the book's subject, argument and intended reader."></textarea>
+<label for="bookCover">Book cover image URL</label><input id="bookCover" type="url" placeholder="https://...">
+<label for="bookPrice">Selling price (optional)</label><div class="bookbuilder-row"><select id="bookCurrency"><option value="NGN">NGN ₦</option><option value="USD">USD $</option><option value="GBP">GBP £</option><option value="EUR">EUR €</option></select><input id="bookPrice" type="number" min="0" step="0.01" placeholder="e.g. 5000"></div>
+<label for="bookBuy">Where readers can buy the book *</label><input id="bookBuy" type="url" required placeholder="Paste your Selar, Sọna, AfriKDP, Leanpub or checkout URL">
+<label for="bookFormat">Publication format</label><select id="bookFormat"><option>eBook</option><option>Paperback</option><option>Hardcover</option><option>Research report</option><option>Multiple formats</option></select>
+<button class="button button-gold" type="submit">Publish book page & generate link</button>
+<p class="affiliate-small">Use only publication details and cover images you own or are authorised to publish. The purchase destination must be a genuine checkout or distributor page.</p>
+</form>
+<aside class="bookbuilder-panel">
+<p class="eyebrow">LIVE PREVIEW</p><h2>Review your book page</h2>
+<div id="bookPreview" class="book-preview"><div class="book-cover-placeholder">BOOK<br>COVER</div><h3>Your book title will appear here</h3><p>Enter the book details and generate your share link.</p></div>
+<label for="generatedBookUrl">Your generated book link</label>
+<div id="generatedBookUrl" class="generated-link" aria-live="polite">Your link will appear here.</div>
+<div class="bookbuilder-actions"><button id="copyBookLink" class="button button-outline" type="button" disabled>Copy link</button><a id="openBookLink" class="button button-outline" href="#" target="_blank" rel="noopener" aria-disabled="true">Open book page</a></div>
+<p id="bookStatus" class="affiliate-small" aria-live="polite"></p>
+</aside>
+</div>
+<div class="notice" style="margin-top:28px"><strong>Next upgrade:</strong> private sign-in, saved publication records, permanent short links, editing and removal, central book catalogue, direct platform checkout and sales reporting. Those require a secure backend and database; this dashboard is not yet a password-protected admin system.</div>
+</section>
+</main>
+<footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent standards. Discoverable knowledge.</p></div><div class="footer-links"><a href="publications.html">Books & Publications</a><a href="research.html">Research Library</a><a href="about.html">About</a><a href="contact.html">Contact</a></div><small class="copyright">© 2026 Global Knowledge Exchange.</small></footer>
+<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script>
+</body></html>
