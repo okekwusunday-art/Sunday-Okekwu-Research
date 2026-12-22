@@ -19,3 +19,10 @@ The legacy article archive has not yet been imported. No article text has been f
 
 ## Ownership and hosting
 The repository is controlled by its GitHub owner. GitHub Pages is a free hosting service subject to GitHub's terms and availability; it is not independent physical hosting and cannot guarantee immunity from platform enforcement. Keep periodic backups of the repository and source archive.
+
+
+## Affiliate Centre preview
+- `affiliate.html` — affiliate programme dashboard and link-builder interface preview.
+- `assets/js/affiliate.js` — client-side demonstration of referral-link formatting.
+
+The affiliate interface is currently a static front-end preview. It does not register affiliates, persist referral attribution, verify purchases, calculate payable commissions or process payouts. Those functions require a secure backend, database, payment-provider integration, consent controls, fraud review and tested financial reconciliation. Do not treat preview links or displayed placeholders as live tracking or earnings.
