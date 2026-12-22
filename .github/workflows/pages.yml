@@ -20,7 +20,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Configure Pages
+        id: pages
         uses: actions/configure-pages@v5
+      - name: Generate SEO metadata, robots.txt and sitemap
+        run: python3 scripts/seo_build.py "${{ steps.pages.outputs.base_url }}"
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
