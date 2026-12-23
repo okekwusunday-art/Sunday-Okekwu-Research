@@ -20,7 +20,10 @@ async function publicWordPressArchive(page=1, perPage=20){
 }
 export async function onRequestGet(ctx){
  const {env}=ctx;if(!env.GKE_DB)return reply({error:"Database is not configured."},503);
- const isOwner=owner(ctx);const status=isOwner?(new URL(ctx.request.url).searchParams.get("status")||"all"):"published";
+ const requestUrl=new URL(ctx.request.url);
+ const isOwner=owner(ctx);const status=isOwner?(requestUrl.searchParams.get("status")||"all"):"published";
+ const archivePage=Math.max(1,Math.min(1000,Number.parseInt(requestUrl.searchParams.get("page")||"1",10)||1));
+ const archivePerPage=Math.max(1,Math.min(100,Number.parseInt(requestUrl.searchParams.get("per_page")||"20",10)||20));
  let query="SELECT * FROM imported_articles";let binds=[];
  if(status!=="all"){query+=" WHERE publication_status = ?";binds.push(status==="published"?"published":"draft");}
  query+=" ORDER BY COALESCE(original_date, imported_at) DESC LIMIT 500";
