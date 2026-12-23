@@ -1,0 +1,13 @@
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+const id=()=>crypto.randomUUID();
+const clean=(v,n)=>String(v??"").trim().slice(0,n);
+export async function onRequest(ctx){if(ctx.request.method!=="POST")return json({error:"Method not allowed."},405);const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Support service is temporarily unavailable."},503);if(request.headers.get("Origin")&&request.headers.get("Origin")!==new URL(request.url).origin)return json({error:"Request origin rejected."},403);let b;try{b=await request.json()}catch{return json({error:"Enter your support request."},400)}
+if(clean(b.website,200))return json({ok:true,message:"Your request has been received."},201);
+const name=clean(b.name,100),email=clean(b.email,180).toLowerCase(),category=clean(b.category,40),subject=clean(b.subject,160),message=clean(b.message,5000);
+if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!["account","publishing","affiliate","technical","complaint","other"].includes(category)||subject.length<4||message.length<15)return json({error:"Please complete all fields. Describe the issue in at least 15 characters."},400);
+const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM support_tickets WHERE email=? AND created_at>=strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(email).first();if(Number(recent?.n)>=3)return json({error:"A maximum of three support requests per email is allowed each hour. Please use your existing case or contact support directly."},429);
+const ticketId=id();let accountId=null;const token=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12);if(token){const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));const hash=btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");const a=await env.GKE_DB.prepare("SELECT account_id FROM auth_sessions WHERE token_hash=? AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(hash).first();accountId=a?.account_id||null;}
+await env.GKE_DB.prepare("INSERT INTO support_tickets(id,account_id,name,email,category,subject,message) VALUES(?,?,?,?,?,?,?)").bind(ticketId,accountId,name,email,category,subject,message).run();
+return json({ok:true,reference:ticketId,message:"Your request has been recorded. Keep this reference number for follow-up. For urgent account access issues, email okekwus@outlook.com or message GKE on WhatsApp."},201);
+}
