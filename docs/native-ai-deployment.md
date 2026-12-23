@@ -6,12 +6,12 @@
 - `_routes.json` limits Function execution to the API route so static page requests remain static.
 
 ## Hosting requirement
-The current GitHub Pages workflow only serves static files. GitHub Pages does not execute the `functions/` directory. The native AI route therefore becomes active only after this repository is deployed as a Cloudflare Pages project with the repository connected. Cloudflare's Git integration can deploy the same GitHub repository automatically on pushes.
+The current GitHub Actions workflow validates the repository source; it does not deploy the site. GitHub Pages does not execute the `functions/` directory. The native AI route becomes active only after this repository is deployed as a Cloudflare Pages project with the repository connected. Cloudflare's Git integration can deploy the same GitHub repository automatically on pushes.
 
 Cloudflare Pages setup:
 1. In Cloudflare, open **Workers & Pages → Create application → Pages → Connect to Git**.
 2. Select `okekwusunday-art/Sunday-Okekwu-Research` and production branch `main`.
-3. Use the repository root as the build output directory and no build command (or `exit 0` if the setup form requires one).
+3. Use the repository root as the build output directory (`.`), leave the build command empty, and keep the root directory at the repository root.
 4. After the first deployment, open **Settings → Variables and Secrets**.
 5. Create a Cloudflare Turnstile widget for the production hostname. Configure its public site key as `TURNSTILE_SITE_KEY` and its secret as encrypted `TURNSTILE_SECRET_KEY` in the Pages project. Server-side Siteverify validation is mandatory; the API fails closed if this is missing.
 6. Add an encrypted secret named `OPENAI_API_KEY` containing an API key created in the OpenAI API platform. Never put the key in GitHub files, public HTML, this chat, or a browser field.
