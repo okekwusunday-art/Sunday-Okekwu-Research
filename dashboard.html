@@ -31,8 +31,12 @@
  <input id="ownerToken" type="password" autocomplete="off" placeholder="Enter your private GKE_OWNER_TOKEN">
  <label for="publicationStatus">When saving a new publication</label>
  <select id="publicationStatus"><option value="draft">Save as draft (not public)</option><option value="published">Publish publicly now</option></select>
- <div class="bookbuilder-actions"><button class="button button-outline" id="loadOwnerPublications" type="button">Load my saved publications</button><button class="button button-gold" id="importWordPressArchive" type="button">Import full WordPress archive into D1</button></div>
- <p class="affiliate-small">The import copies published WordPress posts into the connected database, preserves article text and source details, and skips records already imported. It does not delete or alter the original WordPress website.</p>
+ <div class="bookbuilder-actions"><button class="button button-outline" id="loadOwnerPublications" type="button">Load my saved publications</button></div>
+ <p class="affiliate-small">Import your WordPress.com XML export directly. Select all nine files from the 22 December 2026 archive (000–008). Published articles are imported in small batches; existing records are skipped. Your original WordPress website is not changed.</p>
+ <label for="wordpressXmlFiles">WordPress XML archive files (000–008)</label>
+ <input id="wordpressXmlFiles" type="file" accept=".xml,application/xml,text/xml" multiple>
+ <div class="bookbuilder-actions"><button class="button button-gold" id="importWordPressXml" type="button">Import selected XML files into GKE</button></div>
+ <p id="wordpressXmlStatus" role="status" aria-live="polite">Select the nine XML files, then start the import. Keep this page open until completion.</p>
  <p id="ownerStatus" role="status" aria-live="polite">The database is connected. Enter the private owner token to load saved records or publish new work. The token is used for this browser session only and is not stored by this page.</p>
  <div id="ownerPublicationList" aria-live="polite"></div>
 </div>
@@ -98,5 +102,5 @@
 
 </main>
 <footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent standards. Discoverable knowledge.</p></div><div class="footer-links"><a href="publications.html">Books & Publications</a><a href="research.html">Research Library</a><a href="about.html">About</a><a href="contact.html">Contact</a></div><small class="copyright">© 2026 Global Knowledge Exchange.</small></footer>
-<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script><script src="assets/js/article-publish.js" defer></script><script src="assets/js/publishing-dashboard.js" defer></script>
+<script src="assets/js/site.js" defer></script><script src="assets/js/book-link.js" defer></script><script src="assets/js/article-publish.js" defer></script><script src="assets/js/publishing-dashboard.js" defer></script><script src="assets/js/wordpress-xml-import.js" defer></script>
 </body></html>
