@@ -12,7 +12,7 @@ The public website is currently a static front end. The files in this repository
 
 1. Create a Cloudflare Pages project connected to this GitHub repository.
 2. Create a D1 database and replace the example database ID in a local `wrangler.toml`.
-3. Apply the migration: `wrangler d1 migrations apply GKE_DB --remote`.
+3. Apply the migration: `wrangler d1 migrations apply global-knowledge-exchange --remote`.
 4. Configure identity/authentication with a supported identity provider. Passwords must never be stored in this application's D1 tables.
 5. Configure secrets in the hosting dashboard: AI provider key, Turnstile secret, payment-provider secrets and webhook signing secrets. Do not put secrets in GitHub files or browser JavaScript.
 6. Implement and test authenticated API routes before enabling article/book persistence, checkout, payouts or owner controls.
@@ -40,7 +40,7 @@ The migration centre now has a persistent archive workflow built on Cloudflare P
 
 1. Host the repository as a **Cloudflare Pages** project. GitHub Pages does not run the `functions/api/` routes.
 2. Create a D1 database named `global-knowledge-exchange`, bind it as `GKE_DB`, and use `migrations/` as the migrations directory.
-3. Apply both SQL migrations to the remote D1 database: `wrangler d1 migrations apply GKE_DB --remote`.
+3. Apply all three SQL migrations to the existing remote D1 database in order: `0001_core.sql`, `0002_imported_archive.sql`, then `0003_owner_publications.sql`. With Wrangler configured, run `wrangler d1 migrations apply global-knowledge-exchange --remote`.
 4. Set a strong, randomly generated Cloudflare secret named `GKE_OWNER_TOKEN`. Never commit this value to the repository or put it in a public HTML file.
 5. Open `/api/health` and confirm it reports that a database binding is detected. Then test the owner-only import flow with a small archive before importing the full WordPress export.
 6. Import in review batches, download and retain the JSON backup, inspect records, and publish only selected records.
