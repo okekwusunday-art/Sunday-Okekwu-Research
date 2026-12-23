@@ -1,8 +1,8 @@
 {
   "id": "/",
   "name": "Global Knowledge Exchange",
-  "short_name": "GKE",
-  "description": "A platform for the world's independent voices. Discover research, books and ideas.",
+  "short_name": "GKE Research",
+  "description": "Global Knowledge Exchange — Independent Publishing & Research Marketplace. Discover independent research, books and ideas from authors and publishers worldwide.",
   "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
