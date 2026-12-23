@@ -33,7 +33,12 @@ function extractResponse(result) {
 }
 
 export async function onRequestGet(context) {
-  return json({ turnstileSiteKey: context.env.TURNSTILE_SITE_KEY || "" }, 200);
+  const env = context.env || {};
+  return json({
+    turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
+    aiConfigured: Boolean(env.OPENAI_API_KEY),
+    securityConfigured: Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY)
+  }, 200);
 }
 
 export async function onRequestPost(context) {
