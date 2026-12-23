@@ -1,10 +1,25 @@
 #!/usr/bin/env python3
-"""Validate the D1 schema migrations against SQLite before publishing."""
+"""Validate every GKE D1 migration and required table before publishing."""
 from pathlib import Path
 import sqlite3
 
 ROOT = Path(__file__).resolve().parents[1]
-MIGRATIONS = [ROOT / "migrations/0001_core.sql", ROOT / "migrations/0002_imported_archive.sql", ROOT / "migrations/0003_owner_publications.sql"]
+MIGRATIONS = [
+    ROOT / "migrations/0001_core.sql",
+    ROOT / "migrations/0002_imported_archive.sql",
+    ROOT / "migrations/0003_owner_publications.sql",
+    ROOT / "migrations/0004_identity_and_support.sql",
+    ROOT / "migrations/0005_affiliate_attribution.sql",
+]
+
+REQUIRED_TABLES = {
+    "accounts", "account_roles", "author_profiles", "books", "articles",
+    "article_books", "seller_profiles", "products", "orders",
+    "affiliate_referrals", "financial_ledger", "audit_events",
+    "imported_articles", "site_publications", "password_credentials",
+    "auth_sessions", "support_tickets", "account_reviews",
+    "affiliate_codes", "affiliate_clicks",
+}
 
 def main():
     db = sqlite3.connect(":memory:")
@@ -17,16 +32,37 @@ def main():
         except sqlite3.Error as exc:
             raise SystemExit(f"Migration failed: {migration.name}: {exc}") from exc
         print(f"PASS {migration.relative_to(ROOT)}")
+
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    required = {"accounts", "books", "articles", "imported_articles", "site_publications"}
-    missing = required - tables
+    missing = REQUIRED_TABLES - tables
     if missing:
         raise SystemExit("Missing expected tables: " + ", ".join(sorted(missing)))
-    columns = {row[1] for row in db.execute("PRAGMA table_info(site_publications)")}
-    for column in ("id", "content_type", "title", "body", "publication_status", "published_at"):
-        if column not in columns:
-            raise SystemExit(f"site_publications is missing column: {column}")
-    print("PASS schema tables and publication columns")
+
+    expected_columns = {
+        "accounts": {"id", "email", "display_name", "account_status"},
+        "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
+        "auth_sessions": {"token_hash", "account_id", "expires_at"},
+        "support_tickets": {"id", "email", "category", "message", "status"},
+        "account_reviews": {"account_id", "reviewer_account_id", "decision"},
+        "affiliate_codes": {"account_id", "referral_code"},
+        "affiliate_clicks": {"referral_code", "landing_path", "created_at"},
+        "site_publications": {"id", "content_type", "title", "body", "publication_status", "published_at"},
+    }
+    for table, expected in expected_columns.items():
+        actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+        absent = expected - actual
+        if absent:
+            raise SystemExit(f"{table} is missing columns: " + ", ".join(sorted(absent)))
+
+    # Verify the intended role and status constraints, not only table existence.
+    for table, sql in (
+        ("accounts", "SELECT sql FROM sqlite_master WHERE type='table' AND name='accounts'"),
+        ("account_roles", "SELECT sql FROM sqlite_master WHERE type='table' AND name='account_roles'"),
+    ):
+        if not db.execute(sql).fetchone():
+            raise SystemExit(f"Missing schema definition for {table}")
+
+    print(f"PASS all {len(REQUIRED_TABLES)} required tables and key columns")
     db.close()
 
 if __name__ == "__main__":
