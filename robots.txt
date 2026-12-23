@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+
+Disallow: /admin.html
+Disallow: /api/
+Disallow: /dashboard.html
+Disallow: /publisher.html
+Disallow: /publisher-access.html
+Disallow: /affiliate-dashboard.html
+Disallow: /affiliate-access.html
+Disallow: /forgot-password.html
+Disallow: /reset-password.html
+
+Sitemap: https://sunday-okekwu-research.pages.dev/sitemap.xml
