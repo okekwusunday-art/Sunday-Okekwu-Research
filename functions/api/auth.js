@@ -36,6 +36,50 @@ if(action==="login"){
  if(["suspended","closed"].includes(row.account_status))return json({error:"This account is not permitted to sign in. Contact GKE support."},403);
  const token=await createSession(ctx,row.id);const a=await session({request:new Request(request.url,{headers:{Cookie:"gke_session="+token}}),env});return json({ok:true,account:{email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}},200,{"set-cookie":cookie(token)});
 }
+if(action==="request-password-reset"){
+ const email=String(b.email||"").trim().toLowerCase();
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+ const generic={ok:true,message:"If an eligible GKE account uses that email address, password-reset instructions will be sent shortly. Check your inbox and spam folder."};
+ const account=await env.GKE_DB.prepare("SELECT a.id,a.email FROM accounts a JOIN password_credentials c ON c.account_id=a.id WHERE a.email=? AND a.account_status NOT IN ('closed','suspended')").bind(email).first();
+ if(!account)return json(generic);
+ const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM password_reset_tokens WHERE account_id=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(account.id).first();
+ if(Number(recent?.n)>=3)return json(generic);
+ const from=String(env.GKE_EMAIL_FROM||"").trim();
+ const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
+ const hasResend=!!env.RESEND_API_KEY;
+ if(!from||(!hasEmailBinding&&!hasResend))return json({error:"Password-reset email delivery is not configured yet. Please contact GKE customer support for account recovery."},503);
+ const rawToken=random(32),tokenHash=await digest(rawToken),tokenId=id();
+ const resetUrl=new URL("/reset-password.html",request.url);resetUrl.searchParams.set("token",rawToken);
+ await env.GKE_DB.prepare("UPDATE password_reset_tokens SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id=? AND used_at IS NULL").bind(account.id).run();
+ await env.GKE_DB.prepare("INSERT INTO password_reset_tokens(id,account_id,token_hash,expires_at) VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+30 minutes'))").bind(tokenId,account.id,tokenHash).run();
+ const subject="Reset your GKE account password";
+ const textBody="A password reset was requested for your Global Knowledge Exchange account. Use this link within 30 minutes: "+resetUrl.toString()+" If you did not request this, ignore this email.";
+ const htmlBody="<p>A password reset was requested for your Global Knowledge Exchange account.</p><p><a href=\\""+resetUrl.toString()+"\\">Reset your password</a></p><p>This link expires in 30 minutes and can be used once. If you did not request this, ignore this email.</p>";
+ try{
+  if(hasEmailBinding)await env.EMAIL.send({from,to:account.email,subject,text:textBody,html:htmlBody});
+  else {const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from,to:[account.email],subject,text:textBody,html:htmlBody})});if(!sent.ok)throw new Error("Email provider rejected the message.");}
+ }catch{
+  await env.GKE_DB.prepare("UPDATE password_reset_tokens SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(tokenId).run();
+  return json({error:"GKE could not send the password-reset email. Please contact customer support."},503);
+ }
+ return json(generic);
+}
+if(action==="reset-password"){
+ const token=String(b.token||""),password=String(b.password||""),confirm=String(b.confirmPassword||"");
+ if(token.length<30||token.length>100)return json({error:"This password-reset link is invalid or expired. Request a new link."},400);
+ if(password.length<12||password.length>200)return json({error:"Use a password between 12 and 200 characters."},400);
+ if(password!==confirm)return json({error:"The two passwords do not match."},400);
+ const tokenHash=await digest(token);
+ const reset=await env.GKE_DB.prepare("SELECT id,account_id FROM password_reset_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(tokenHash).first();
+ if(!reset)return json({error:"This password-reset link is invalid, expired or already used. Request a new link."},400);
+ const consumed=await env.GKE_DB.prepare("UPDATE password_reset_tokens SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND used_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(reset.id).run();
+ if(Number(consumed.meta?.changes)!==1)return json({error:"This password-reset link has already been used. Request a new link."},400);
+ const salt=random(16),hash=await passwordHash(password,salt);
+ await env.GKE_DB.prepare("UPDATE password_credentials SET password_salt=?,password_hash=?,iterations=310000,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id=?").bind(salt,hash,reset.account_id).run();
+ await env.GKE_DB.prepare("DELETE FROM auth_sessions WHERE account_id=?").bind(reset.account_id).run();
+ await env.GKE_DB.prepare("UPDATE password_reset_tokens SET used_at=COALESCE(used_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE account_id=? AND used_at IS NULL").bind(reset.account_id).run();
+ return json({ok:true,message:"Your password has been changed. Please sign in using your new password."});
+}
 if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"set-cookie":clear});}
 if(action==="bootstrap"){
  if(!env.GKE_OWNER_TOKEN||request.headers.get("x-owner-token")!==env.GKE_OWNER_TOKEN)return json({error:"Founder setup authorization failed."},403);
