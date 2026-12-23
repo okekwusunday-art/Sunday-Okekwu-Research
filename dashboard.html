@@ -31,7 +31,8 @@
  <input id="ownerToken" type="password" autocomplete="off" placeholder="Enter your private GKE_OWNER_TOKEN">
  <label for="publicationStatus">When saving a new publication</label>
  <select id="publicationStatus"><option value="draft">Save as draft (not public)</option><option value="published">Publish publicly now</option></select>
- <div class="bookbuilder-actions"><button class="button button-outline" id="loadOwnerPublications" type="button">Load my saved publications</button></div>
+ <div class="bookbuilder-actions"><button class="button button-outline" id="loadOwnerPublications" type="button">Load my saved publications</button><button class="button button-gold" id="importWordPressArchive" type="button">Import full WordPress archive into D1</button></div>
+ <p class="affiliate-small">The import copies published WordPress posts into the connected database, preserves article text and source details, and skips records already imported. It does not delete or alter the original WordPress website.</p>
  <p id="ownerStatus" role="status" aria-live="polite">The database is connected. Enter the private owner token to load saved records or publish new work. The token is used for this browser session only and is not stored by this page.</p>
  <div id="ownerPublicationList" aria-live="polite"></div>
 </div>
