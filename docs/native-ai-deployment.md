@@ -29,4 +29,4 @@ Cloudflare Pages setup:
 - Cloudflare Pages Functions: https://developers.cloudflare.com/pages/functions/
 - Cloudflare Git integration: https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/
 - Cloudflare encrypted secrets: https://developers.cloudflare.com/pages/functions/bindings/
-- OpenAI Responses API migration guidance: https://platform.openai.com/assistants
+- OpenAI Responses API reference: https://platform.openai.com/docs/api-reference/responses
