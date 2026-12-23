@@ -18,12 +18,12 @@
 <p class="eyebrow">PARTNER COMMERCE · REFERRAL ECONOMY</p>
 <h1>Affiliate Centre</h1>
 <p>Promote eligible books, research, learning products and publications. Track qualifying referrals and commissions through a transparent programme.</p>
-<div class="affiliate-status">INTERFACE PREVIEW · NOT CONNECTED TO LIVE ACCOUNTS OR PAYMENTS</div>
+<div class="affiliate-status">ACCOUNT APPLICATIONS AND REFERRAL CLICK TRACKING ENABLED · SALES SETTLEMENT NOT YET ENABLED</div>
 </section>
 <section class="content-wrap affiliate-wrap">
 <div class="affiliate-intro">
 <div><p class="eyebrow">YOUR PARTNER WORKSPACE</p><h2>Earn by connecting readers with valuable work.</h2><p>The intended programme supports independent affiliates, authors, publishers and institutions. Commissions are earned only on eligible, verified transactions under published terms.</p></div>
-<div class="affiliate-callout"><strong>Before launch</strong><p>This is the first front-end build. Registration, referral attribution, commission calculations and payouts require a secure backend and approved payment integration. No real earnings or referrals are being recorded yet.</p></div>
+<div class="affiliate-callout"><strong>How access works</strong><p>Apply for an affiliate account and wait for GKE administrator approval. Once approved, sign in to receive a unique referral link and view recorded clicks. Clicks are not sales, and no commission is payable until a verified checkout and order ledger are connected.</p><p><a class="button button-gold" href="account.html">Apply / Sign in</a> <a class="button button-outline" href="affiliate-dashboard.html">Open affiliate dashboard</a></p></div>
 </div>
 <div class="affiliate-metrics">
 <article><small>QUALIFIED CLICKS</small><strong>—</strong><span>Awaiting live tracking</span></article>
@@ -32,35 +32,15 @@
 <article><small>AVAILABLE PAYOUT</small><strong>—</strong><span>Payouts not enabled</span></article>
 </div>
 <div class="affiliate-grid">
-<section class="affiliate-panel">
-<p class="eyebrow">LINK BUILDER</p><h2>Create a referral link</h2>
-<p>Prepare a link format for a campaign. This preview does not yet attribute visits or purchases.</p>
-<label for="affiliate-code">Your affiliate code</label><input id="affiliate-code" type="text" value="PARTNER-CODE" maxlength="40">
-<label for="affiliate-destination">Destination</label><select id="affiliate-destination"><option value="publications.html">Books & Publications</option><option value="research.html">Research Library</option><option value="index.html">Platform Homepage</option></select>
-<label for="affiliate-campaign">Campaign label</label><input id="affiliate-campaign" type="text" value="book-launch" maxlength="60">
-<button class="button button-gold" id="build-link" type="button">Generate link preview</button>
-<div class="generated-link" id="generated-link" aria-live="polite">Your referral link preview will appear here.</div>
-<button class="button button-outline" id="copy-link" type="button" disabled>Copy link</button>
-<p class="affiliate-small">A working referral link needs server-side click attribution, consent handling and order-to-referral matching. Do not distribute this preview as a commission-tracking link.</p>
-</section>
-<section class="affiliate-panel">
-<p class="eyebrow">PROGRAMME RULES</p><h2>Clear earning conditions</h2>
-<ul class="affiliate-rules">
-<li>Commission applies only to eligible products and campaigns.</li>
-<li>A click or account registration is not automatically a payable conversion.</li>
-<li>Commissions remain pending until payment validation and the applicable refund window.</li>
-<li>Refunds, chargebacks and fraudulent orders may reverse commission under published terms.</li>
-<li>Affiliate relationships must be disclosed clearly in promotional content.</li>
-<li>Self-referrals, fake accounts, spam and misleading promotions are prohibited.</li>
-</ul>
-</section>
+<section class="affiliate-panel"><p class="eyebrow">BECOME A PARTNER</p><h2>Apply for affiliate access</h2><p>GKE reviews affiliate applications before granting access. Approved affiliates receive a unique referral code and a shareable link to the public platform.</p><a class="button button-gold" href="account.html">Create affiliate account</a></section>
+<section class="affiliate-panel"><p class="eyebrow">EXISTING AFFILIATE</p><h2>Manage your referrals</h2><p>Sign in to view your referral link, recorded clicks and any verified referral records available to your account.</p><a class="button button-outline" href="affiliate-dashboard.html">Open affiliate dashboard</a></section>
 </div>
 <section class="affiliate-panel affiliate-next">
 <p class="eyebrow">IMPLEMENTATION ROADMAP</p><h2>What must be connected before launch</h2>
-<div class="affiliate-steps"><article><b>01</b><strong>Account and approval</strong><span>Affiliate applications, identity and role permissions.</span></article><article><b>02</b><strong>Referral attribution</strong><span>Unique IDs, first-party tracking, attribution windows and consent.</span></article><article><b>03</b><strong>Commission ledger</strong><span>Verified orders, calculations, reversals and audit history.</span></article><article><b>04</b><strong>Settlement</strong><span>Provider eligibility, payout verification, tax and reconciliation.</span></article></div>
+<div class="affiliate-steps"><article><b>01</b><strong>Account approval</strong><span>Applications are reviewed by GKE administration.</span></article><article><b>02</b><strong>Referral clicks</strong><span>Unique referral codes and landing-page click records are active after database migration.</span></article><article><b>03</b><strong>Verified sales</strong><span>Checkout and payment-to-referral matching are still required.</span></article><article><b>04</b><strong>Commission payout</strong><span>Commission settlement and payout processing are not yet enabled.</span></article></div>
 </section>
 </section>
 </main>
-<footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GX</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent publishing. Sustainable knowledge commerce.</p></div><div class="footer-links"><a href="research.html">Research</a><a href="publications.html">Books</a><a href="affiliate.html">Affiliate Centre</a><a href="marketplace.html">Marketplace</a></div><small class="copyright">Affiliate Centre interface preview. No live affiliate tracking, account registration or payment processing is active.</small></footer>
-<script src="assets/js/site.js" defer></script><script src="assets/js/affiliate.js" defer></script>
+<footer class="site-footer"><div><a class="brand brand-footer" href="index.html"><span class="brand-mark">GX</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>A platform for the world's independent voices</small></span></a><p>Independent voices. Transparent publishing. Sustainable knowledge commerce.</p></div><div class="footer-links"><a href="research.html">Research</a><a href="publications.html">Books</a><a href="affiliate.html">Affiliate Centre</a><a href="marketplace.html">Marketplace</a></div><small class="copyright">Affiliate applications and click tracking are provided subject to platform availability. Sales attribution and payouts are not yet enabled.</small></footer>
+<script src="assets/js/referral.js" defer></script><script src="assets/js/site.js" defer></script>
 </body></html>
