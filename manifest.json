@@ -6,15 +6,22 @@
   "start_url": "/index.html",
   "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "any",
   "background_color": "#f7f4ec",
   "theme_color": "#101d35",
-  "categories": ["education", "books", "business"],
+  "categories": [
+    "education",
+    "books",
+    "business"
+  ],
   "icons": [
     {
       "src": "/assets/images/gke-app-icon.svg",
-      "sizes": "any",
+      "sizes": "192x192 512x512",
       "type": "image/svg+xml",
       "purpose": "any"
     }
@@ -24,13 +31,25 @@
       "name": "Research Library",
       "short_name": "Research",
       "url": "/research.html",
-      "icons": [{ "src": "/assets/images/gke-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [
+        {
+          "src": "/assets/images/gke-app-icon.svg",
+          "sizes": "192x192 512x512",
+          "type": "image/svg+xml"
+        }
+      ]
     },
     {
       "name": "Account Sign In",
       "short_name": "Sign in",
       "url": "/account.html",
-      "icons": [{ "src": "/assets/images/gke-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+      "icons": [
+        {
+          "src": "/assets/images/gke-app-icon.svg",
+          "sizes": "192x192 512x512",
+          "type": "image/svg+xml"
+        }
+      ]
     }
   ]
 }
