@@ -24,7 +24,8 @@ const REQUIRED_TABLES = [
   "support_tickets",
   "account_reviews",
   "affiliate_codes",
-  "affiliate_clicks"
+  "affiliate_clicks",
+  "password_reset_tokens"
 ];
 
 const reply = (data, status = 200) =>
@@ -67,13 +68,15 @@ export async function onRequestGet({ env }) {
         ownerToken: ownerConfigured ? "available" : "missing",
         openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
-        turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing"
+        turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
+        passwordResetEmailProvider: (env.RESEND_API_KEY || env.EMAIL) ? "available" : "missing",
+        passwordResetSender: env.GKE_EMAIL_FROM ? "configured" : "missing"
       },
       deployment: {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration names only. It never returns secret values and does not test token validity, archive import, publication writes, payments or payouts."
+      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration names only. It never returns secret values and does not test token validity, email delivery, archive import, publication writes, payments or payouts."
     }, ready ? 200 : 503);
   } catch {
     return reply({
