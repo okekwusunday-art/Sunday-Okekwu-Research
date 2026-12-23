@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
   fetch('/api/ai', { method: 'GET', headers: { 'accept': 'application/json' } })
     .then(response => response.ok ? response.json() : Promise.reject(new Error('AI setup could not be checked.')))
     .then(data => loadTurnstile(data.turnstileSiteKey || ''))
-    .catch(() => { status.textContent = 'The in-page assistant needs the site's API service to be deployed on compatible hosting.'; });
+    .catch(() => { status.textContent = "The in-page assistant needs the site's API service to be deployed on compatible hosting."; });
 
   function renderAnswer(data) {
     answer.replaceChildren();
