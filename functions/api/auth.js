@@ -1,0 +1,56 @@
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const json=(d,s=200,extra={})=>new Response(JSON.stringify(d),{status:s,headers:{...H,...extra}});
+const enc=new TextEncoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const random=n=>{const b=new Uint8Array(n);crypto.getRandomValues(b);return b64(b)};
+const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
+const passwordHash=async(p,salt,it=310000)=>{const key=await crypto.subtle.importKey("raw",enc.encode(p),"PBKDF2",false,["deriveBits"]);return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:Uint8Array.from(atob(salt.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-salt.length%4)%4)),c=>c.charCodeAt(0)),iterations:it},key,256));};
+const cookie=t=>"gke_session="+t+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800";
+const clear="gke_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+const getCookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
+const id=()=>crypto.randomUUID();
+const originOK=r=>!r.headers.get("Origin")||r.headers.get("Origin")===new URL(r.url).origin;
+async function session(ctx){const token=getCookie(ctx.request);if(!token)return null;const row=await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name,a.account_status,s.expires_at FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(await digest(token)).first();if(!row)return null;const roles=await ctx.env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(row.id).all();return {...row,roles:(roles.results||[]).map(x=>x.role)};}
+async function createSession(ctx,accountId){const token=random(32),hash=await digest(token);await ctx.env.GKE_DB.prepare("INSERT INTO auth_sessions(token_hash,account_id,expires_at) VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+7 days'))").bind(hash,accountId).run();return token;}
+async function body(r){try{return await r.json()}catch{return null}}
+export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Account database is unavailable."},503);const u=new URL(request.url),action=u.searchParams.get("action")||"me";
+if(request.method==="GET"&&action==="me"){const a=await session(ctx);return json({authenticated:!!a,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null});}
+if(request.method!=="POST")return json({error:"Method not allowed."},405);
+if(!originOK(request))return json({error:"Request origin rejected."},403);
+const b=await body(request);if(!b)return json({error:"Send valid JSON."},400);
+if(action==="register"){
+ const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||"");
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role))return json({error:"Enter a valid name and email, choose publisher or affiliate, and use a password of at least 12 characters."},400);
+ const exists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();if(exists)return json({error:"An account with this email already exists."},409);
+ const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
+ try{await env.GKE_DB.batch([
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status) VALUES(?,?,?,?, 'pending')").bind(accountId,"local:"+accountId,email,name),
+  env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
+  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,?)").bind(accountId,role)
+ ]);}catch{return json({error:"Registration could not be completed. The email may already be registered."},409);}
+ return json({ok:true,status:"pending",message:"Your application has been received. GKE administration must approve the account before publishing or using affiliate tools."},201);
+}
+if(action==="login"){
+ const email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");const row=await env.GKE_DB.prepare("SELECT a.id,a.account_status,c.password_salt,c.password_hash,c.iterations FROM accounts a JOIN password_credentials c ON c.account_id=a.id WHERE a.email=?").bind(email).first();
+ if(!row||await passwordHash(password,row.password_salt,row.iterations)!==row.password_hash)return json({error:"Email or password is incorrect."},401);
+ if(["suspended","closed"].includes(row.account_status))return json({error:"This account is not permitted to sign in. Contact GKE support."},403);
+ const token=await createSession(ctx,row.id);const a=await session({request:new Request(request.url,{headers:{Cookie:"gke_session="+token}}),env});return json({ok:true,account:{email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}},200,{"set-cookie":cookie(token)});
+}
+if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"set-cookie":clear});}
+if(action==="bootstrap"){
+ if(!env.GKE_OWNER_TOKEN||request.headers.get("x-owner-token")!==env.GKE_OWNER_TOKEN)return json({error:"Founder setup authorization failed."},403);
+ const count=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role IN ('owner','administrator')").first();if(Number(count?.n)>0)return json({error:"Founder setup has already been completed. Use the normal login page."},409);
+ const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||"");
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||password.length<12||password.length>200)return json({error:"Provide the founder email, name and a password of at least 12 characters."},400);
+ const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
+ try{await env.GKE_DB.batch([
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status) VALUES(?,?,?,?, 'active')").bind(accountId,"local:"+accountId,email,name),
+  env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
+  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'owner')").bind(accountId),
+  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'administrator')").bind(accountId),
+  env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,'founder_bootstrap','account',?,'{}')").bind(id(),accountId,accountId)
+ ]);}catch{return json({error:"Founder account could not be created. Check whether this email is already registered."},409);}
+ const token=await createSession(ctx,accountId);return json({ok:true,message:"Founder account created. Save your password securely; the one-time setup is now locked."},201,{"set-cookie":cookie(token)});
+}
+return json({error:"Unknown account action."},404);
+}
