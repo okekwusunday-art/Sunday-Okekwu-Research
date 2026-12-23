@@ -8,5 +8,5 @@ export async function onRequestGet(ctx){
  let query="SELECT * FROM imported_articles";let binds=[];
  if(status!=="all"){query+=" WHERE publication_status = ?";binds.push(status==="published"?"published":"draft");}
  query+=" ORDER BY COALESCE(original_date, imported_at) DESC LIMIT 500";
- try{const result=await env.GKE_DB.prepare(query).bind(...binds).all();return reply({articles:(result.results||[]).map(unpack),count:result.results?.length||0,scope:isOwner?"owner":"public"});}catch(e){return reply({error:"Unable to read the article archive.",detail:String(e.message||e)},500);}
+ try{const result=await env.GKE_DB.prepare(query).bind(...binds).all();return reply({articles:(result.results||[]).map(unpack),count:result.results?.length||0,scope:isOwner?"owner":"public"});}catch(e){return reply({error:"Unable to read the article archive."},500);}
 }

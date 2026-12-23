@@ -47,7 +47,7 @@ export async function onRequestGet(ctx) {
     const rows = await env.GKE_DB.prepare("SELECT * FROM site_publications ORDER BY updated_at DESC LIMIT 200").all();
     return reply({ publications: (rows.results || []).map(publicRecord), scope: "owner" });
   } catch (error) {
-    return reply({ error: "Unable to read publications.", detail: String(error.message || error) }, 500);
+    return reply({ error: "Unable to read publications." }, 500);
   }
 }
 
