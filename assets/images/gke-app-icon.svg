@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="104" fill="#101d35"/>
+  <rect x="34" y="34" width="444" height="444" rx="78" fill="none" stroke="#c7a45a" stroke-width="8"/>
+  <path d="M126 154h260M126 358h260" stroke="#c7a45a" stroke-width="5" opacity=".85"/>
+  <text x="256" y="286" text-anchor="middle" fill="#f7f4ec" font-family="Georgia,serif" font-size="142" font-weight="bold" letter-spacing="-9">GKE</text>
+  <circle cx="256" cy="398" r="8" fill="#c7a45a"/>
+</svg>
