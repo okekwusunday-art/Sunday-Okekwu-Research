@@ -15,19 +15,6 @@ async function publicWordPressArchive(){
  if(!Array.isArray(data.posts))throw new Error("WordPress archive returned an unexpected response.");
  return {articles:data.posts.map(fromWordPress),total:Number(data.found||data.posts.length)};
 }
-/* async function publicWordPressArchiveLegacy(){
- const pages=[1,2];const collected=[];
- for(const page of pages){
-  const url="https://public-api.wordpress.com/rest/v1.1/sites/sundayokekwuinsurance.wordpress.com/posts/?number=100&page="+page;
-  const response=await fetch(url,{headers:{accept:"application/json"}});
-  if(!response.ok)throw new Error("WordPress archive request failed: "+response.status);
-  const data=await response.json();
-  if(!Array.isArray(data.posts))throw new Error("WordPress archive returned an unexpected response.");
-  collected.push(...data.posts);
-  if(collected.length>=Number(data.found||0))break;
- }
- return collected.map(fromWordPress);
-} */
 export async function onRequestGet(ctx){
  const {env}=ctx;if(!env.GKE_DB)return reply({error:"Database is not configured."},503);
  const isOwner=owner(ctx);const status=isOwner?(new URL(ctx.request.url).searchParams.get("status")||"all"):"published";
