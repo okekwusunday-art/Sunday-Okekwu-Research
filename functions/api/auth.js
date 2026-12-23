@@ -19,12 +19,12 @@ if(request.method!=="POST")return json({error:"Method not allowed."},405);
 if(!originOK(request))return json({error:"Request origin rejected."},403);
 const b=await body(request);if(!b)return json({error:"Send valid JSON."},400);
 if(action==="register"){
- const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||"");
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role))return json({error:"Enter a valid name and email, choose publisher or affiliate, and use a password of at least 12 characters."},400);
+ const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||""),about=String(b.aboutYourself||"").trim();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role)||about.length<30||about.length>2000)return json({error:"Enter a valid name and email, choose publisher or affiliate, use a password of at least 12 characters, and write 30–2,000 characters about yourself."},400);
  const exists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();if(exists)return json({error:"An account with this email already exists."},409);
  const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
  try{await env.GKE_DB.batch([
-  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status) VALUES(?,?,?,?, 'pending')").bind(accountId,"local:"+accountId,email,name),
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,about_yourself) VALUES(?,?,?,?, 'pending',?)").bind(accountId,"local:"+accountId,email,name,about),
   env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,?)").bind(accountId,role)
  ]);}catch{return json({error:"Registration could not be completed. The email may already be registered."},409);}
