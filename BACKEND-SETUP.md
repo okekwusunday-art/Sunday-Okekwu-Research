@@ -1,48 +1,50 @@
 # Global Knowledge Exchange — backend foundation
 
-The public website is currently a static front end. The files in this repository are not, by themselves, a live multi-user platform.
+The public website is a static front end with Cloudflare Pages Functions and a D1 schema foundation in the repository. It is not, by itself, a live multi-user platform. The existing Cloudflare D1 database is named `global-knowledge-exchange`; its ID is recorded in the root `wrangler.toml`.
 
-## Backend foundation added
+## Backend components in the repository
 
 - `migrations/0001_core.sql`: initial D1 relational schema for accounts, roles, author profiles, books, articles, article-to-book recommendations, sellers, products, orders, affiliate referrals, financial ledger entries and audit events.
+- `migrations/0002_imported_archive.sql`: durable imported-article archive with source identity, content, dates, author, status, slug, URL, GUID, categories, tags, comments and metadata.
+- `migrations/0003_owner_publications.sql`: single-owner book/article publication records.
 - `functions/api/health.js`: configuration diagnostic for a Cloudflare Pages Functions deployment.
-- `wrangler.toml.example`: example Cloudflare Pages/D1 configuration. It deliberately contains a placeholder database ID and must not be treated as deployment-ready.
+- `functions/api/articles/import.js`, `articles.js`, and `articles/publish.js`: owner-protected archive import, archive retrieval and publication approval.
+- `functions/api/publications.js`: owner-protected publication creation and public/owner retrieval.
+- `functions/api/ai.js`: optional in-page AI endpoint, requiring Turnstile and OpenAI API configuration.
+- `wrangler.toml`: Pages output directory and the existing D1 database binding.
 
 ## Required activation sequence
 
-1. Create a Cloudflare Pages project connected to this GitHub repository.
-2. Create a D1 database and replace the example database ID in a local `wrangler.toml`.
-3. Apply the migration: `wrangler d1 migrations apply global-knowledge-exchange --remote`.
-4. Configure identity/authentication with a supported identity provider. Passwords must never be stored in this application's D1 tables.
-5. Configure secrets in the hosting dashboard: AI provider key, Turnstile secret, payment-provider secrets and webhook signing secrets. Do not put secrets in GitHub files or browser JavaScript.
-6. Implement and test authenticated API routes before enabling article/book persistence, checkout, payouts or owner controls.
-7. Test backups, access control, webhook signature verification, idempotency, audit logging and refund reconciliation before accepting real payments.
+1. Create a Cloudflare Pages project connected to this GitHub repository, using `main`, no framework preset, no build command and `.` as the output directory.
+2. Reuse the existing D1 database `global-knowledge-exchange`; do not create a duplicate.
+3. Confirm that the Pages production environment has the D1 binding `GKE_DB` pointing to the existing database. Redeploy after adding or changing the binding.
+4. Apply all three remote migrations in order: `0001_core.sql`, `0002_imported_archive.sql`, then `0003_owner_publications.sql`. Use `npx wrangler d1 migrations apply global-knowledge-exchange --remote` from a configured Wrangler environment, or execute each complete SQL file in the D1 console in order.
+5. Configure a strong encrypted Pages secret named `GKE_OWNER_TOKEN`. Do not put it in GitHub files or browser JavaScript.
+6. Test `/api/health`, owner authentication, a small draft archive import, archive retrieval, one explicit publish action and one book/article publication record.
+7. Configure Turnstile and OpenAI API secrets only if the in-page AI service is wanted and its separate API usage costs are acceptable.
+8. Implement and test identity/authentication, payment-provider secrets, webhook verification, idempotency, audit logging, backups, refund reconciliation and payout controls before enabling multi-user accounts or real commerce.
 
 ## Important boundaries
 
-- GitHub Pages does not execute the `functions/` API routes. Cloudflare Pages or another compatible Functions host is required.
-- The existing AI endpoint also requires its provider and Turnstile secrets and a compatible Functions host.
-- A detected D1 binding is not proof that database migrations have been applied.
+- GitHub Pages does not execute the `functions/` API routes. Cloudflare Pages Git integration performs the actual Pages deployment; the GitHub Actions workflow in this repository is a source-validation workflow only.
+- A detected D1 binding is not proof that database migrations have been applied or that the owner token works.
+- The local SQLite migration check validates SQL syntax and expected tables against SQLite; it does not apply migrations to the remote Cloudflare D1 database.
 - The schema is a data-model foundation, not a completed authentication, marketplace, payment or payout implementation.
+- The archive importer accepts batches of up to 100 records, creates drafts and skips exact duplicate fingerprints. Review the imported records before publication.
+- The public archive endpoint currently returns up to 500 published records per request; pagination and larger-scale archive delivery are future work.
+- The publication API currently supports creating and reading records; edit/delete controls and multi-user author workflows are not yet implemented.
+- The archive importer does not fetch all remote images or recreate WordPress themes, plugins, widgets or complex layouts.
 - Never store bank account details, passwords, API keys or payment secrets in public repository files.
 
-## Article archive import and publication
+## Operational archive-import process
 
-The migration centre now has a persistent archive workflow built on Cloudflare Pages Functions and D1:
+1. Preserve the original WordPress WXR export. Do not deploy the XML file as website source.
+2. Use the migration centre to parse the WXR file and inspect its preview.
+3. Export and retain the portable JSON archive before sending records to the server.
+4. Import a small batch first with the private owner token. Imported records are drafts.
+5. Confirm saved records can be retrieved by the owner.
+6. Review titles, dates, chapter sequence, references, links, categories, tags and media.
+7. Publish selected records only after editorial verification.
+8. Continue in batches of 100 or fewer, retaining a separate backup and recording each batch outcome.
 
-- `migrations/0002_imported_archive.sql` creates a separate archive table. It preserves source identity, title, HTML content, excerpts, original and modified dates, author, content type/status, slug, URL, GUID, categories, tags, comments and source metadata.
-- `functions/api/articles/import.js` accepts batches of up to 100 records, requires the private owner key, and uses a SHA-256 source fingerprint plus a unique database constraint to skip exact duplicate imports. New records are drafts.
-- `functions/api/articles.js` returns published records publicly and all records only to an owner request authenticated by the private key.
-- `functions/api/articles/publish.js` publishes selected saved record IDs after explicit owner approval.
-- `assets/js/research-archive.js` displays published records in the public Research Library and sanitizes imported HTML before rendering.
-
-### Required activation (not completed by a GitHub Pages deployment)
-
-1. Host the repository as a **Cloudflare Pages** project. GitHub Pages does not run the `functions/api/` routes.
-2. Bind the existing D1 database `global-knowledge-exchange` to the Pages project as `GKE_DB`. The root `wrangler.toml` already records the binding and `migrations/` directory.
-3. Apply all three SQL migrations to the existing remote D1 database in order: `0001_core.sql`, `0002_imported_archive.sql`, then `0003_owner_publications.sql`. With Wrangler configured, run `wrangler d1 migrations apply global-knowledge-exchange --remote`.
-4. Set a strong, randomly generated Cloudflare secret named `GKE_OWNER_TOKEN`. Never commit this value to the repository or put it in a public HTML file.
-5. Open `/api/health` and confirm it reports that a database binding is detected. Then test the owner-only import flow with a small archive before importing the full WordPress export.
-6. Import in review batches, download and retain the JSON backup, inspect records, and publish only selected records.
-
-The owner key is sent only in an HTTPS request header and is held in the page's memory; it is not saved to browser storage. Rotate the secret if it is exposed. The archive API does not fetch remote images or reconstruct WordPress themes/plugins; media assets and complex layouts require a separate media migration workflow.
+The owner key is sent in an HTTPS request header and is held in page memory; it is not saved to browser storage. Rotate the secret if it is exposed. The API does not fetch remote images or reconstruct WordPress themes/plugins; media assets and complex layouts require a separate media migration workflow.
