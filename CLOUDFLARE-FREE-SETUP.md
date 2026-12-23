@@ -1,6 +1,6 @@
-# Free Cloudflare Pages activation guide
+# Cloudflare Pages activation and backend setup
 
-This repository is ready for a Cloudflare Pages deployment, but the live Cloudflare account setup is a separate step. Keep the existing GitHub Pages website online until the Cloudflare deployment has been tested.
+The repository is configured for Cloudflare Pages. The D1 database `global-knowledge-exchange` already exists in your Cloudflare account; reuse it rather than creating another database. The remaining account-side step is to create and deploy a Pages project connected to this repository. Keep existing sites and the existing Worker until the Pages deployment has been tested.
 
 ## 1. Create the Pages project
 
