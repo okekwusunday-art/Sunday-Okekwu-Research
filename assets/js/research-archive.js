@@ -19,19 +19,64 @@
   }else [...node.childNodes].forEach(n=>el.append(cleanNode(n)));
   return el;
  }
+ const dimensions=[
+  {id:'household-financial-configuration',label:'Household Financial Configuration',terms:['household financial configuration','household finance','family finance','family financial','household budget','personal finance','financial planning','income protection','emergency fund','household income','family budget','debt management','savings plan']},
+  {id:'childrens-education-funding',label:"Children's Education Funding",terms:['children education','child education','education funding','education finance','school fees','tuition','education cost','education costs','education planning','student funding','scholarship','human capital']},
+  {id:'investment-wealth-creation',label:'Investment & Wealth Creation',terms:['investment','investing','wealth creation','wealth accumulation','portfolio','asset allocation','capital allocation','compounding','financial markets','real return','investment return','productive investment']},
+  {id:'risk-management-retirement',label:'Risk Management & Retirement',terms:['risk management','insurance','retirement','pension','annuity','risk transfer','protection gap','income continuity','longevity','life cover','life insurance','health insurance','financial resilience']},
+  {id:'public-finance-development',label:'Public Finance & Development',terms:['public finance','public expenditure','government revenue','fiscal policy','fiscal capacity','taxation','tax revenue','public debt','budget deficit','debt sustainability','public investment','development finance','macroeconomic']},
+  {id:'african-productive-transformation',label:'African Productive Transformation',terms:['africa','african','industrialisation','industrialization','manufacturing','productive capacity','value chain','value chains','trade policy','international trade','export','imports','import substitution','industrial finance','economic transformation','productive assets']}
+ ];
+ const selectedDimension=new URLSearchParams(window.location.search).get('dimension')||'';
+ const knownDimension=dimensions.some(d=>d.id===selectedDimension)?selectedDimension:'';
+ function articleDimensions(a){
+  const taxonomy=[...(Array.isArray(a.categories)?a.categories:[]),...(Array.isArray(a.tags)?a.tags:[])].join(' ').toLowerCase();
+  const raw=new DOMParser().parseFromString(a.content||'','text/html').body.textContent||'';
+  const title=String(a.title||'').toLowerCase();
+  const excerpt=String(a.excerpt||a.summary||'').toLowerCase();
+  const body=(title+' '+excerpt+' '+raw).toLowerCase();
+  return dimensions.filter(d=>{
+   const explicit=d.terms.some(term=>taxonomy.includes(term));
+   if(explicit)return true;
+   let score=0;
+   for(const term of d.terms){
+    const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    const re=new RegExp('(^|[^a-z0-9])'+escaped+'([^a-z0-9]|$)','g');
+    const titleHits=(title.match(re)||[]).length;
+    const excerptHits=(excerpt.match(re)||[]).length;
+    const bodyHits=(body.match(re)||[]).length;
+    if(titleHits)score+=3;
+    if(excerptHits)score+=2;
+    if(bodyHits>1)score+=Math.min(bodyHits,3);
+   }
+   return score>=3;
+  }).map(d=>d.id);
+ }
+ function ensureFilters(){
+  if(root.querySelector('.research-dimension-filters'))return;
+  const nav=document.createElement('nav');nav.className='research-dimension-filters';nav.setAttribute('aria-label','Filter research by dimension');
+  const all=document.createElement('a');all.href='research.html#published-archive';all.textContent='All research';if(!knownDimension)all.setAttribute('aria-current','page');nav.append(all);
+  dimensions.forEach(d=>{const link=document.createElement('a');link.href='research.html?dimension='+encodeURIComponent(d.id)+'#published-archive';link.textContent=d.label;if(d.id===knownDimension)link.setAttribute('aria-current','page');nav.append(link);});
+  const heading=document.createElement('p');heading.className='research-filter-status';heading.textContent=knownDimension?'Showing research classified under '+dimensions.find(d=>d.id===knownDimension).label+'. Articles may appear in more than one dimension.':'Browse all published research or select one of the six connected dimensions.';
+  root.before(nav);nav.after(heading);
+ }
  function card(a){
   const article=document.createElement('article');article.className='research-card';
-  const meta=document.createElement('small');meta.textContent=[a.originalDate,a.author].filter(Boolean).join(' · ');
-  const title=document.createElement('h3');title.textContent=a.title||'Untitled research';
+  const meta=document.createElement('small');meta.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
+  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
+  const title=document.createElement('h3');
+  if(publicPath){const titleLink=document.createElement('a');titleLink.href=publicPath;titleLink.textContent=a.title||'Untitled research';titleLink.className='archive-article-title';title.append(titleLink);}
+  else title.textContent=a.title||'Untitled research';
   const body=document.createElement('div');body.className='published-article-content';
-  const raw=new DOMParser().parseFromString(a.content||'','text/html');
+  const raw=new DOMParser().parseFromString(a.content||a.body||'','text/html');
   [...raw.body.childNodes].forEach(n=>body.append(cleanNode(n)));
   article.append(meta,title);
-  if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||'';article.append(p);}else article.append(body);
-  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
+  const assigned=articleDimensions(a);
+  if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='research.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
+  if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||a.summary||'';article.append(p);}else article.append(body);
   if(publicPath){
    const actions=document.createElement('div');actions.className='archive-publication-actions';
-   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.target='_blank';read.rel='noopener noreferrer';read.textContent=a.source==='publication'?'Read full publication →':'Open original article →';
+   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':'Open original article →';
    const copy=document.createElement('button');copy.type='button';copy.className='button button-outline archive-copy-link';copy.textContent='Copy article link';
    copy.addEventListener('click',async()=>{
     const absoluteUrl=new URL(publicPath,window.location.origin).href;
@@ -39,10 +84,9 @@
     catch{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='absolute';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();copy.textContent=ok?'Link copied':'Copy unavailable';}
     window.setTimeout(()=>{copy.textContent='Copy article link';},2200);
    });
-   const urlLabel=document.createElement('small');urlLabel.className='archive-public-url';urlLabel.textContent=new URL(publicPath,window.location.origin).href;
-   actions.append(read,copy,urlLabel);article.append(actions);
+   actions.append(read,copy);article.append(actions);
   }
-  return article;
+  return {element:article,dimensions:assigned};
  }
  async function getJson(path){
   const response=await fetch(path,{headers:{accept:'application/json'}});
@@ -56,7 +100,7 @@
   let data;
   try{data=await getJson('/api/articles?page='+page+'&per_page=20');}
   catch(error){root.replaceChildren();const p=document.createElement('p');p.textContent=error.message;root.append(p);root.removeAttribute('aria-busy');return;}
-  const articles=Array.isArray(data.articles)?data.articles:[];
+  const articles=Array.isArray(data.articles)?data.articles:[];\n  ensureFilters();
   let publicationArticles=[];
   if(page===1){
    try{
