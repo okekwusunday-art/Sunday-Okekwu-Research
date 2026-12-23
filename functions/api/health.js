@@ -47,7 +47,17 @@ export async function onRequestGet({ env }) {
         missing
       },
       ownerAuthentication: ownerConfigured ? "secret_configured_not_tested" : "secret_not_configured",
-      note: "This diagnostic verifies D1 query access and required table presence. It does not test owner-token validity, archive import, publication writes, payments or payouts."
+      runtimeConfiguration: {
+        ownerToken: ownerConfigured ? "available" : "missing",
+        openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
+        turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
+        turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing"
+      },
+      deployment: {
+        branch: env.CF_PAGES_BRANCH || "unknown",
+        commit: env.CF_PAGES_COMMIT_SHA || "unknown"
+      },
+      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration names only. It never returns secret values and does not test token validity, archive import, publication writes, payments or payouts."
     }, ready ? 200 : 503);
   } catch {
     return reply({
