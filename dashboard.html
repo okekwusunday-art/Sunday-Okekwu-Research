@@ -22,7 +22,7 @@
 <div class="hero-actions"><a class="button button-gold" href="#bookForm">Post a book</a><a class="button button-outline" style="border-color:#c7a45a;color:#f0dcae" href="#article-publisher">Post an article with a related book</a></div>
 </section>
 <section class="content-wrap">
-<div class="notice"><strong>What this dashboard does now:</strong> it creates a shareable book page from the information you enter. The generated page links readers to your selected checkout or distributor. This first version runs in your browser; it does not yet save books to a private account or central catalogue. Do not enter passwords, bank details or other sensitive information here.</div>
+<div class="notice"><strong>Publishing status:</strong> the Cloudflare Pages API and D1 database are connected. You can save books and articles as drafts or publish them to the central catalogue using the private owner token. A successful save creates a permanent publication page. Do not enter passwords, bank details or other sensitive information here.</div>
 
 <div class="notice" id="ownerPublishing" style="margin:0 0 28px">
  <strong>Owner publishing controls — persistent mode</strong>
@@ -32,7 +32,7 @@
  <label for="publicationStatus">When saving a new publication</label>
  <select id="publicationStatus"><option value="draft">Save as draft (not public)</option><option value="published">Publish publicly now</option></select>
  <div class="bookbuilder-actions"><button class="button button-outline" id="loadOwnerPublications" type="button">Load my saved publications</button></div>
- <p id="ownerStatus" role="status" aria-live="polite">Persistent publishing becomes available after the Cloudflare Pages API and D1 database are activated.</p>
+ <p id="ownerStatus" role="status" aria-live="polite">The database is connected. Enter the private owner token to load saved records or publish new work. The token is used for this browser session only and is not stored by this page.</p>
  <div id="ownerPublicationList" aria-live="polite"></div>
 </div>
 \n<div class="bookbuilder-grid">
@@ -57,7 +57,7 @@
 <p id="bookStatus" class="affiliate-small" aria-live="polite"></p>
 </aside>
 </div>
-<div class="notice" style="margin-top:28px"><strong>Next upgrade:</strong> private sign-in, saved publication records, permanent short links, editing and removal, central book catalogue, direct platform checkout and sales reporting. Those require a secure backend and database; this dashboard is not yet a password-protected admin system.</div>
+<div class="notice" style="margin-top:28px"><strong>Current limitations:</strong> owner access is token-based rather than a full user-account system. Publication editing and deletion, integrated checkout and sales reporting are not yet available. Never share the owner token or enter financial account credentials on this page.</div>
 </section>
 
 <section class="content-wrap" id="article-publisher">
@@ -91,7 +91,7 @@
 <p id="articleStatus" class="affiliate-small" aria-live="polite"></p>
 </aside>
 </div>
-<div class="notice" style="margin-top:28px"><strong>Important technical boundary:</strong> this static publisher creates a shareable page from the content entered in the form. It does not yet save a permanent article record, protect drafts behind an account, or add the post automatically to the central Research Library. Backend publishing and persistent storage are the next stage.</div>
+<div class="notice" style="margin-top:28px"><strong>Publishing boundary:</strong> articles submitted with the owner token are saved in the D1 publication database and appear in the public catalogue when published. Drafts remain private to owner-token requests. This publisher does not yet provide full account-based sign-in, editing or deletion, or automatic import into the separate Research Library archive.</div>
 </section>
 
 </main>
