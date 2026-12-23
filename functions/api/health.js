@@ -11,5 +11,5 @@ export async function onRequestGet({ env }) {
     status: configured ? "database_binding_detected" : "backend_not_configured",
     database: configured ? "binding_detected" : "not_connected",
     note: "This endpoint checks configuration only; it does not certify authentication, payments, or publishing workflows."
-  }), { status: 200, headers: HEADERS });
+  }), { status: configured ? 200 : 503, headers: HEADERS });
 }
