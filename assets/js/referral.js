@@ -1,0 +1,1 @@
+(()=>{const p=new URLSearchParams(location.search),code=p.get("ref");if(!code)return;fetch("/api/referrals?action=click&code="+encodeURIComponent(code)+"&path="+encodeURIComponent(location.pathname),{method:"GET",credentials:"same-origin",cache:"no-store"}).catch(()=>{});})();
