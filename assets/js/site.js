@@ -89,8 +89,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
   fetch('/api/ai', { method: 'GET', headers: { 'accept': 'application/json' } })
     .then(response => response.ok ? response.json() : Promise.reject(new Error('AI setup could not be checked.')))
-    .then(data => loadTurnstile(data.turnstileSiteKey || ''))
-    .catch(() => { status.textContent = "The in-page assistant needs the site's API service to be deployed on compatible hosting."; });
+    .then(data => {
+      if (!data.aiConfigured) {
+        submit.disabled = true;
+        status.textContent = 'Research Assistant unavailable: the administrator must configure OPENAI_API_KEY in Cloudflare Pages.';
+        return;
+      }
+      if (!data.securityConfigured || !data.turnstileSiteKey) {
+        submit.disabled = true;
+        status.textContent = 'Research Assistant unavailable: configure both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY in Cloudflare Pages.';
+        return;
+      }
+      loadTurnstile(data.turnstileSiteKey);
+    })
+    .catch(() => {
+      submit.disabled = true;
+      status.textContent = "The Research Assistant setup could not be checked. The site's /api/ai service must be available.";
+    });
 
   function renderAnswer(data) {
     answer.replaceChildren();
