@@ -39,15 +39,15 @@ if(action==="login"){
 if(action==="request-password-reset"){
  const email=String(b.email||"").trim().toLowerCase();
  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+ const from=String(env.GKE_EMAIL_FROM||"").trim();
+ const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
+ const hasResend=!!env.RESEND_API_KEY;
+ if(!from||(!hasEmailBinding&&!hasResend))return json({error:"Password-reset email delivery is not configured yet. Please contact GKE customer support for account recovery."},503);
  const generic={ok:true,message:"If an eligible GKE account uses that email address, password-reset instructions will be sent shortly. Check your inbox and spam folder."};
  const account=await env.GKE_DB.prepare("SELECT a.id,a.email FROM accounts a JOIN password_credentials c ON c.account_id=a.id WHERE a.email=? AND a.account_status NOT IN ('closed','suspended')").bind(email).first();
  if(!account)return json(generic);
  const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM password_reset_tokens WHERE account_id=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(account.id).first();
  if(Number(recent?.n)>=3)return json(generic);
- const from=String(env.GKE_EMAIL_FROM||"").trim();
- const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
- const hasResend=!!env.RESEND_API_KEY;
- if(!from||(!hasEmailBinding&&!hasResend))return json({error:"Password-reset email delivery is not configured yet. Please contact GKE customer support for account recovery."},503);
  const rawToken=random(32),tokenHash=await digest(rawToken),tokenId=id();
  const resetUrl=new URL("/reset-password.html",request.url);resetUrl.searchParams.set("token",rawToken);
  await env.GKE_DB.prepare("UPDATE password_reset_tokens SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE account_id=? AND used_at IS NULL").bind(account.id).run();
