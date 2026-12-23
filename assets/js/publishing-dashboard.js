@@ -90,4 +90,25 @@
  }
  const loadButton = $("loadOwnerPublications");
  if (loadButton) loadButton.addEventListener("click", loadRecords);
+
+ const importButton = $("importWordPressArchive");
+ if (importButton) importButton.addEventListener("click", async () => {
+  if (!token()) { setStatus("Enter the private owner token before starting the archive import."); return; }
+  const confirmed = window.confirm("Import the published WordPress archive into the connected GKE database? Existing imported records will be skipped. The original WordPress website will not be changed.");
+  if (!confirmed) return;
+  importButton.disabled = true;
+  importButton.textContent = "Importing archive…";
+  setStatus("Connecting to WordPress and importing the archive. Keep this page open until the result appears…");
+  try {
+   const result = await request("/api/import", {method:"POST"});
+   setStatus("Archive import completed. WordPress posts found: " + result.sourcePosts +
+    ". Newly imported: " + result.imported + ". Already present or skipped: " + result.alreadyPresentOrSkipped +
+    ". WordPress records now in D1: " + result.wordpressRecordsInDatabase + ".");
+  } catch (error) {
+   setStatus("Archive import did not complete: " + error.message);
+  } finally {
+   importButton.disabled = false;
+   importButton.textContent = "Import full WordPress archive into D1";
+  }
+ });
 })();
