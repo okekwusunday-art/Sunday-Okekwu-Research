@@ -40,17 +40,17 @@ if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.p
 if(action==="bootstrap"){
  if(!env.GKE_OWNER_TOKEN||request.headers.get("x-owner-token")!==env.GKE_OWNER_TOKEN)return json({error:"Founder setup authorization failed."},403);
  const count=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role IN ('owner','administrator')").first();if(Number(count?.n)>0)return json({error:"Founder setup has already been completed. Use the normal login page."},409);
- const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||"");
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||password.length<12||password.length>200)return json({error:"Provide the founder email, name and a password of at least 12 characters."},400);
+ const email=String(b.email||"").trim().toLowerCase(),recoveryEmail=String(b.recoveryEmail||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||"");
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)||name.length<2||password.length<12||password.length>200)return json({error:"Provide valid founder and recovery email addresses, a name and a password of at least 12 characters."},400);
  const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
  try{await env.GKE_DB.batch([
-  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status) VALUES(?,?,?,?, 'active')").bind(accountId,"local:"+accountId,email,name),
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email) VALUES(?,?,?,?, 'active',?)").bind(accountId,"local:"+accountId,email,name,recoveryEmail),
   env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'owner')").bind(accountId),
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'administrator')").bind(accountId),
   env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,'founder_bootstrap','account',?,'{}')").bind(id(),accountId,accountId)
  ]);}catch{return json({error:"Founder account could not be created. Check whether this email is already registered."},409);}
- const token=await createSession(ctx,accountId);return json({ok:true,message:"Founder account created. Save your password securely; the one-time setup is now locked."},201,{"set-cookie":cookie(token)});
+ const token=await createSession(ctx,accountId);return json({ok:true,message:"Founder account created. The recovery email is saved but remains unverified; password recovery will not work until GKE email verification and delivery are configured. Save your password securely; one-time setup is now locked."},201,{"set-cookie":cookie(token)});
 }
 return json({error:"Unknown account action."},404);
 }
