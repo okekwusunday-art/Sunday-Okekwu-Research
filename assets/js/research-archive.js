@@ -28,7 +28,20 @@
   [...raw.body.childNodes].forEach(n=>body.append(cleanNode(n)));
   article.append(meta,title);
   if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||'';article.append(p);}else article.append(body);
-  if(a.id&&a.source==='publication'){const link=document.createElement('a');link.className='text-link';link.href='/publication.html?id='+encodeURIComponent(a.id);link.textContent='Read full publication →';article.append(link);}
+  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\\/\\//i.test(a.url)?a.url:'');
+  if(publicPath){
+   const actions=document.createElement('div');actions.className='archive-publication-actions';
+   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.target='_blank';read.rel='noopener noreferrer';read.textContent=a.source==='publication'?'Read full publication →':'Open original article →';
+   const copy=document.createElement('button');copy.type='button';copy.className='button button-outline archive-copy-link';copy.textContent='Copy article link';
+   copy.addEventListener('click',async()=>{
+    const absoluteUrl=new URL(publicPath,window.location.origin).href;
+    try{await navigator.clipboard.writeText(absoluteUrl);copy.textContent='Link copied';}
+    catch{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='absolute';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();copy.textContent=ok?'Link copied':'Copy unavailable';}
+    window.setTimeout(()=>{copy.textContent='Copy article link';},2200);
+   });
+   const urlLabel=document.createElement('small');urlLabel.className='archive-public-url';urlLabel.textContent=new URL(publicPath,window.location.origin).href;
+   actions.append(read,copy,urlLabel);article.append(actions);
+  }
   return article;
  }
  async function getJson(path){
