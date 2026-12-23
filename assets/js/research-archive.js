@@ -28,7 +28,7 @@
   [...raw.body.childNodes].forEach(n=>body.append(cleanNode(n)));
   article.append(meta,title);
   if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||'';article.append(p);}else article.append(body);
-  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\\/\\//i.test(a.url)?a.url:'');
+  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
   if(publicPath){
    const actions=document.createElement('div');actions.className='archive-publication-actions';
    const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.target='_blank';read.rel='noopener noreferrer';read.textContent=a.source==='publication'?'Read full publication →':'Open original article →';
