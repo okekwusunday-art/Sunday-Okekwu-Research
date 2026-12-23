@@ -10,7 +10,7 @@
   const data = await response.json();
   if (!response.ok || !data.publication) throw new Error(data.error || "This publication is not available.");
   const p=data.publication;
-  document.title=p.title+" | Sunday Okekwu Independent Research Centre";
+  document.title=p.title+" | Global Knowledge Exchange";
   $("kind").textContent=p.type==="book"?"BOOK & PUBLICATION":"INDEPENDENT RESEARCH ARTICLE";
   $("title").textContent=p.title;
   $("byline").textContent=p.author?"By "+p.author:"";
