@@ -54,7 +54,7 @@ if(action==="request-password-reset"){
  await env.GKE_DB.prepare("INSERT INTO password_reset_tokens(id,account_id,token_hash,expires_at) VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+30 minutes'))").bind(tokenId,account.id,tokenHash).run();
  const subject="Reset your GKE account password";
  const textBody="A password reset was requested for your Global Knowledge Exchange account. Use this link within 30 minutes: "+resetUrl.toString()+" If you did not request this, ignore this email.";
- const htmlBody="<p>A password reset was requested for your Global Knowledge Exchange account.</p><p><a href=\\""+resetUrl.toString()+"\\">Reset your password</a></p><p>This link expires in 30 minutes and can be used once. If you did not request this, ignore this email.</p>";
+ const htmlBody="<p>A password reset was requested for your Global Knowledge Exchange account.</p><p><a href=\""+resetUrl.toString()+"\\">Reset your password</a></p><p>This link expires in 30 minutes and can be used once. If you did not request this, ignore this email.</p>";
  try{
   if(hasEmailBinding)await env.EMAIL.send({from,to:account.email,subject,text:textBody,html:htmlBody});
   else {const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from,to:[account.email],subject,text:textBody,html:htmlBody})});if(!sent.ok)throw new Error("Email provider rejected the message.");}
