@@ -12,7 +12,7 @@ Official independent research publishing website.
 - `assets/js/site.js` — mobile navigation
 
 ## Publishing
-This repository is configured for GitHub Pages using GitHub Actions. In the repository settings, set **Pages → Build and deployment → Source: GitHub Actions**. Once enabled, pushes to `main` deploy the site.
+This repository is configured for Cloudflare Pages. Connect the repository to a Cloudflare Pages project using the `main` branch, repository root (`.`) as the output directory, and no build command. The GitHub Actions workflow validates the source, SQL migrations, JavaScript and Cloudflare configuration; Cloudflare Pages Git integration performs the actual production deployment.
 
 ## Content integrity
 The legacy article archive has not yet been imported. No article text has been fabricated. Add verified source exports in batches and preserve original titles, dates, chapter structure, references and links.
@@ -56,4 +56,4 @@ This is a client-side migration and archive-preparation tool. It does not upload
 
 
 ## Native AI research service
-The repository now includes a Cloudflare Pages Function for the in-platform AI research assistant. It uses the OpenAI Responses API with web search, source citations and mandatory Cloudflare Turnstile verification. The current GitHub Pages deployment is static and cannot execute this endpoint. See [Native AI deployment](docs/native-ai-deployment.md) for the Cloudflare Pages migration and secure secret configuration. Do not commit API keys or Turnstile secrets to this repository.
+The repository now includes a Cloudflare Pages Function for the in-platform AI research assistant. It uses the OpenAI Responses API with web search, source citations and mandatory Cloudflare Turnstile verification. A static GitHub Pages deployment cannot execute this endpoint. Deploy the repository to Cloudflare Pages and configure the secure secrets described in [Native AI deployment](docs/native-ai-deployment.md). Do not commit API keys or Turnstile secrets to this repository.
