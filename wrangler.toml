@@ -1,0 +1,11 @@
+# Cloudflare Pages configuration for Sunday Okekwu Independent Research Centre.
+# D1 binding is defined here so Pages Functions can access the existing database.
+name = "sunday-okekwu-research"
+pages_build_output_dir = "."
+compatibility_date = "2026-12-22"
+
+[[d1_databases]]
+binding = "GKE_DB"
+database_name = "global-knowledge-exchange"
+database_id = "c4c4a39a-2775-422b-8e31-62f05b89d12f"
+migrations_dir = "migrations"
