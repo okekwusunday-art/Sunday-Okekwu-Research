@@ -77,3 +77,16 @@
 .published-article-content img{max-width:100%;height:auto}
 .published-article-content table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse}
 .published-article-content th,.published-article-content td{padding:8px;border:1px solid #d8d8d8}
+
+
+/* Six-dimension research discovery and directly readable archive articles */
+.research-dimension-filters{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 8px}
+.research-dimension-filters a,.article-dimension-tags a{display:inline-block;border:1px solid #d6c7a5;background:#fffdf8;color:#26364f;padding:9px 12px;font-size:11px;text-decoration:none}
+.research-dimension-filters a[aria-current="page"]{background:#101d35;border-color:#101d35;color:#f0dcae}
+.research-filter-status{font-size:12px;color:#68717e;margin:8px 0 20px}
+.archive-article-title{color:var(--navy);text-decoration:none}
+.archive-article-title:hover,.area-topic-link:hover{text-decoration:underline;text-decoration-color:var(--gold)}
+.article-dimension-tags{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 18px}
+.article-dimension-tags a{padding:6px 9px;font-size:9px;background:#f3efe5}
+.archive-publication-actions{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin-top:18px}
+.archive-publication-actions .button{cursor:pointer}
