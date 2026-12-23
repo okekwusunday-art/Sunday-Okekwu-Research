@@ -1,27 +1,19 @@
-name: Deploy static site to GitHub Pages
+name: Validate Cloudflare Pages source
 on:
   push:
     branches: ["main"]
   workflow_dispatch:
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
-  group: "pages"
+  group: "source-validation"
   cancel-in-progress: true
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Configure Pages
-        id: pages
-        uses: actions/configure-pages@v5
       - name: Validate D1 migrations
         run: python3 scripts/validate_backend.py
       - name: Check JavaScript syntax
@@ -30,12 +22,16 @@ jobs:
             [ -f "$file" ] || continue
             node --input-type=module --check < "$file"
           done
-      - name: Generate SEO metadata, robots.txt and sitemap
-        run: python3 scripts/seo_build.py "${{ steps.pages.outputs.base_url }}"
-      - name: Upload site artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Check Cloudflare Pages configuration
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import tomllib
+          config = tomllib.loads(Path("wrangler.toml").read_text(encoding="utf-8"))
+          assert config.get("pages_build_output_dir") == ".", "Pages output must be repository root"
+          databases = config.get("d1_databases", [])
+          assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in databases), "GKE_DB binding is missing or incorrect"
+          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql"):
+              assert Path("migrations", name).is_file(), f"Missing migration: {name}"
+          print("PASS Cloudflare Pages output, D1 binding and all three migrations")
+          PY
