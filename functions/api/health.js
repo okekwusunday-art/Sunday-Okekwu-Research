@@ -5,10 +5,26 @@ const HEADERS = {
 };
 
 const REQUIRED_TABLES = [
-  "accounts", "account_roles", "author_profiles", "books", "articles",
-  "article_books", "seller_profiles", "products", "orders",
-  "affiliate_referrals", "financial_ledger", "audit_events",
-  "imported_articles", "site_publications"
+  "accounts",
+  "account_roles",
+  "author_profiles",
+  "books",
+  "articles",
+  "article_books",
+  "seller_profiles",
+  "products",
+  "orders",
+  "affiliate_referrals",
+  "financial_ledger",
+  "audit_events",
+  "imported_articles",
+  "site_publications",
+  "password_credentials",
+  "auth_sessions",
+  "support_tickets",
+  "account_reviews",
+  "affiliate_codes",
+  "affiliate_clicks"
 ];
 
 const reply = (data, status = 200) =>
