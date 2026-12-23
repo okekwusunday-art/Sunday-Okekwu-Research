@@ -7,13 +7,16 @@ function fromWordPress(post){
  const taxonomy=value=>value&&typeof value==="object"?Object.values(value).map(item=>item?.name).filter(Boolean):[];
  return{id:"wp-"+String(post.ID),title:post.title||"Untitled",content:rendered(post.content),excerpt:rendered(post.excerpt),originalDate:post.date||"",modifiedDate:post.modified||"",author:post.author?.name||"Sunday Okekwu",type:"post",status:"published",source:"wordpress",sourcePlatform:"wordpress.com",slug:post.slug||"",url:post.URL||"",guid:String(post.ID||""),categories:taxonomy(post.categories),tags:taxonomy(post.tags),metadata:{source:"public WordPress.com REST API"},publishedAt:post.date||""};
 }
-async function publicWordPressArchive(){
- const url="https://public-api.wordpress.com/rest/v1.1/sites/sundayokekwuinsurance.wordpress.com/posts/?number=20&page=1";
+async function publicWordPressArchive(page=1, perPage=20){
+ const safePage=Math.max(1,Math.min(1000,Number.parseInt(page,10)||1));
+ const safePerPage=Math.max(1,Math.min(100,Number.parseInt(perPage,10)||20));
+ const url="https://public-api.wordpress.com/rest/v1.1/sites/sundayokekwuinsurance.wordpress.com/posts/?number="+safePerPage+"&page="+safePage;
  const response=await fetch(url,{headers:{accept:"application/json"}});
  if(!response.ok)throw new Error("WordPress archive request failed: "+response.status);
  const data=await response.json();
  if(!Array.isArray(data.posts))throw new Error("WordPress archive returned an unexpected response.");
- return {articles:data.posts.map(fromWordPress),total:Number(data.found||data.posts.length)};
+ const total=Number(data.found||data.posts.length);
+ return {articles:data.posts.map(fromWordPress),total,page:safePage,perPage:safePerPage,totalPages:Math.max(1,Math.ceil(total/safePerPage))};
 }
 export async function onRequestGet(ctx){
  const {env}=ctx;if(!env.GKE_DB)return reply({error:"Database is not configured."},503);
@@ -26,7 +29,7 @@ export async function onRequestGet(ctx){
   let articles=(result.results||[]).map(unpack);
   let scope=isOwner?"owner":"public";
   if(!isOwner&&articles.length===0){
-   try{const legacy=await publicWordPressArchive();articles=legacy.articles;scope="wordpress-public-fallback";return reply({articles,count:articles.length,scope,archiveTotal:legacy.total});}
+   try{const legacy=await publicWordPressArchive(archivePage,archivePerPage);articles=legacy.articles;scope="wordpress-public-fallback";return reply({articles,count:articles.length,scope,archiveTotal:legacy.total,page:legacy.page,perPage:legacy.perPage,totalPages:legacy.totalPages});}
    catch(error){return reply({articles:[],count:0,scope:"public",fallbackError:"The legacy WordPress archive could not be reached."});}
   }
   return reply({articles,count:articles.length,scope});
