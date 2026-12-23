@@ -30,10 +30,25 @@ export async function onRequestGet(ctx){
  try{
   const result=await env.GKE_DB.prepare(query).bind(...binds).all();
   let articles=(result.results||[]).map(unpack);
-  let scope=isOwner?"owner":"public";
-  if(!isOwner&&articles.length===0){
-   try{const legacy=await publicWordPressArchive(archivePage,archivePerPage);articles=legacy.articles;scope="wordpress-public-fallback";return reply({articles,count:articles.length,scope,archiveTotal:legacy.total,page:legacy.page,perPage:legacy.perPage,totalPages:legacy.totalPages});}
-   catch(error){return reply({articles:[],count:0,scope:"public",fallbackError:"The legacy WordPress archive could not be reached."});}
+  const scope=isOwner?"owner":"public";
+  if(!isOwner){
+   const importedCount=await env.GKE_DB.prepare(
+    "SELECT COUNT(*) AS total FROM imported_articles WHERE source_platform = ? AND publication_status = ?"
+   ).bind("wordpress.com","published").first();
+   const savedCount=Number(importedCount&&importedCount.total||0);
+   try{
+    const legacy=await publicWordPressArchive(archivePage,archivePerPage);
+    if(savedCount<legacy.total){
+     return reply({
+      articles:legacy.articles,count:legacy.articles.length,scope:"wordpress-public-fallback",
+      archiveTotal:legacy.total,page:legacy.page,perPage:legacy.perPage,totalPages:legacy.totalPages,
+      databaseImport:{status:savedCount===0?"not_started":"in_progress",recordsImported:savedCount,recordsExpected:legacy.total}
+     });
+    }
+   }catch(error){
+    if(articles.length===0)return reply({articles:[],count:0,scope:"public",fallbackError:"The legacy WordPress archive could not be reached."});
+    return reply({articles,count:articles.length,scope:"database-partial",archiveWarning:"The WordPress source could not be reached; showing the records currently available in D1.",databaseImport:{status:"in_progress",recordsImported:savedCount}});
+   }
   }
   return reply({articles,count:articles.length,scope});
  }catch(e){return reply({error:"Unable to read the article archive."},500);}
