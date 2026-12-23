@@ -1,0 +1,36 @@
+{
+  "id": "/",
+  "name": "Global Knowledge Exchange",
+  "short_name": "GKE",
+  "description": "A platform for the world's independent voices. Discover research, books and ideas.",
+  "start_url": "/index.html",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7f4ec",
+  "theme_color": "#101d35",
+  "categories": ["education", "books", "business"],
+  "icons": [
+    {
+      "src": "/assets/images/gke-app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Research Library",
+      "short_name": "Research",
+      "url": "/research.html",
+      "icons": [{ "src": "/assets/images/gke-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    },
+    {
+      "name": "Account Sign In",
+      "short_name": "Sign in",
+      "url": "/account.html",
+      "icons": [{ "src": "/assets/images/gke-app-icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+    }
+  ]
+}
