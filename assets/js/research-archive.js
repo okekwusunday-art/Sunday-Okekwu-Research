@@ -100,7 +100,8 @@
   let data;
   try{data=await getJson('/api/articles?page='+page+'&per_page=20');}
   catch(error){root.replaceChildren();const p=document.createElement('p');p.textContent=error.message;root.append(p);root.removeAttribute('aria-busy');return;}
-  const articles=Array.isArray(data.articles)?data.articles:[];\n  ensureFilters();
+  const articles=Array.isArray(data.articles)?data.articles:[];
+  ensureFilters();
   let publicationArticles=[];
   if(page===1){
    try{
@@ -114,8 +115,10 @@
    info.textContent='Showing '+(articles.length?((page-1)*data.perPage+1):0)+'–'+((page-1)*data.perPage+articles.length)+' of '+data.archiveTotal+' legacy WordPress posts. These are displayed read-only; full database import remains pending.';
   }else info.textContent=articles.length+' archived research record(s) loaded from the GKE database.';
   root.append(info);
-  [...articles,...publicationArticles].forEach(item=>root.append(card(item)));
-  if(!articles.length&&!publicationArticles.length){const p=document.createElement('p');p.textContent='No articles are available on this page.';root.append(p);}
+  const allItems=[...articles,...publicationArticles];
+  const visibleItems=allItems.filter(item=>!knownDimension||articleDimensions(item).includes(knownDimension));
+  visibleItems.forEach(item=>root.append(card(item).element));
+  if(!visibleItems.length){const p=document.createElement('p');p.textContent=knownDimension?'No articles in this archive page are classified under this dimension. Use the page controls to check other archive pages, or select All research.':'No articles are available on this page.';root.append(p);}
   if(data.scope==='wordpress-public-fallback'&&data.totalPages>1){
    const controls=document.createElement('div');controls.className='archive-controls';
    const previous=document.createElement('button');previous.type='button';previous.className='button button-outline';previous.textContent='← Previous';previous.disabled=page<=1;previous.addEventListener('click',()=>loadPage(page-1));
