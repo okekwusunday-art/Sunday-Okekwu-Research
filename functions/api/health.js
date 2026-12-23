@@ -25,7 +25,8 @@ const REQUIRED_TABLES = [
   "account_reviews",
   "affiliate_codes",
   "affiliate_clicks",
-  "password_reset_tokens"
+  "password_reset_tokens",
+  "platform_settings"
 ];
 
 const reply = (data, status = 200) =>
