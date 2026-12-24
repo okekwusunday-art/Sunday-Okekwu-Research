@@ -58,18 +58,20 @@ jobs:
           health = None
           last_error = None
 
+          expected_commit = __import__("os").environ.get("GITHUB_SHA")
           for attempt in range(24):
               try:
                   _, health = get_json(base + "/api/health", timeout=15)
-                  if health.get("status") == "database_ready":
+                  deployed_commit = health.get("deployment", {}).get("commit")
+                  if health.get("status") == "database_ready" and deployed_commit == expected_commit:
                       break
-                  last_error = "Health status: " + str(health.get("status"))
+                  last_error = "Waiting for expected production commit " + str(expected_commit) + "; current status=" + str(health.get("status")) + ", deployed commit=" + str(deployed_commit)
               except Exception as exc:
                   last_error = str(exc)
               time.sleep(10)
 
-          if not health or health.get("status") != "database_ready":
-              raise SystemExit("Production D1 health check failed after deployment: " + str(last_error or health))
+          if not health or health.get("status") != "database_ready" or health.get("deployment", {}).get("commit") != expected_commit:
+              raise SystemExit("Production deployment did not reach the workflow commit: " + str(last_error or health))
 
           print("PASS production D1 query and required-table checks")
           print("Founder authentication configuration: " + str(health.get("founderEmailAuthentication")))
