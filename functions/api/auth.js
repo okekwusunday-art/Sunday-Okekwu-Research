@@ -94,7 +94,8 @@ if(action==="bootstrap"){
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'administrator')").bind(accountId),
   env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,'founder_bootstrap','account',?,'{}')").bind(id(),accountId,accountId)
  ]);}catch{return json({error:"Founder account could not be created. Check whether this email is already registered."},409);}
- const token=await createSession(ctx,accountId);return json({ok:true,message:"Founder account created. The recovery email is saved but remains unverified; password recovery will not work until GKE email verification and delivery are configured. Save your password securely; one-time setup is now locked."},201,{"set-cookie":cookie(token)});
+ let token;try{token=await createSession(ctx,accountId);}catch{return json({ok:true,sessionCreated:false,message:"Founder account created, but automatic sign-in could not be started. Use the normal administrator sign-in page with the founder email and password. The one-time founder setup is now locked; do not submit the setup form again."},201);}
+ return json({ok:true,sessionCreated:true,message:"Founder account created. The recovery email is saved but remains unverified; password recovery will not work until GKE email verification and delivery are configured. Save your password securely; one-time setup is now locked."},201,{"set-cookie":cookie(token)});
 }
 return json({error:"Unknown account action."},404);
 }
