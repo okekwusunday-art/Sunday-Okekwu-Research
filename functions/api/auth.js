@@ -91,8 +91,8 @@ if(action==="founder-setup"){
  const suppliedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(setupKey))),x=>x.toString(16).padStart(2,"0")).join("");
  const expectedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(String(env.GKE_OWNER_TOKEN)))),x=>x.toString(16).padStart(2,"0")).join("");
  if(!setupKey||suppliedHash!==expectedHash)return json({error:"The one-time founder setup key is incorrect."},403);
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200)return json({error:"Founder details are invalid. Use a password of at least 12 characters."},400);
- if(recoveryEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recoveryEmail))return json({error:"Enter a valid recovery email address or leave it blank."},400);
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200)return json({error:"Founder details are invalid. Use a password of at least 12 characters."},400);
+ if(recoveryEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail))return json({error:"Enter a valid recovery email address or leave it blank."},400);
  const existing=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();
  if(existing)return json({error:"The founder email already belongs to an account. No account was changed. Contact GKE support for a controlled ownership check."},409);
  const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
