@@ -70,6 +70,7 @@ export async function onRequestGet({ env }) {
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
         founderEmail: founderEmailConfigured ? "available" : "missing",
+        googleOAuth: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? "configured" : "missing",
         openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
