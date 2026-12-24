@@ -72,7 +72,11 @@ jobs:
               raise SystemExit("Production D1 health check failed after deployment: " + str(last_error or health))
 
           print("PASS production D1 query and required-table checks")
-          print("Owner authentication configuration: " + str(health.get("founderEmailAuthentication")))
+          print("Founder authentication configuration: " + str(health.get("founderEmailAuthentication")))
+          oauth = health.get("runtimeConfiguration", {}).get("googleOAuth")
+          if oauth != "configured":
+              raise SystemExit("Google OAuth credentials are not available to the production Pages Function runtime.")
+          print("PASS Google OAuth credentials are present in production (values not exposed)")
 
           for endpoint, key in (("/api/articles", "articles"), ("/api/publications", "publications")):
               status, payload = get_json(base + endpoint, timeout=20)
