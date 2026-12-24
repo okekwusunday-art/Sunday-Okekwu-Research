@@ -83,7 +83,7 @@ if(action==="reset-password"){
 if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"set-cookie":clear});}
 if(action==="bootstrap"){
  if(!env.GKE_OWNER_TOKEN||request.headers.get("x-owner-token")!==env.GKE_OWNER_TOKEN)return json({error:"Founder setup authorization failed."},403);
- const count=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role IN ('owner','administrator')").first();if(Number(count?.n)>0)return json({error:"Founder setup has already been completed. Use the normal login page."},409);
+ let count;try{count=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role IN ('owner','administrator')").first();}catch{return json({error:"Founder setup could not verify the existing administrator record. No account changes were made. Please retry later or contact GKE support."},503);}if(Number(count?.n)>0)return json({error:"Founder setup has already been completed. Use the normal login page."},409);
  const email=String(b.email||"").trim().toLowerCase(),recoveryEmail=String(b.recoveryEmail||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||"");
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)||name.length<2||password.length<12||password.length>200)return json({error:"Provide valid founder and recovery email addresses, a name and a password of at least 12 characters."},400);
  const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
