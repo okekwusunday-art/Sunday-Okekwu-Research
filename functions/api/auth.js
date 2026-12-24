@@ -125,7 +125,7 @@ if(action==="verify-founder-code"){
  if(Number(consumed.meta?.changes)!==1)return json({error:"The verification code has expired or has already been used. Request a new code."},400);
  const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
  try{await env.GKE_DB.batch([
-  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email,email_verified_at) VALUES(?,?,?,?, 'active',?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"local:"+accountId,email,name,recoveryEmail||null),
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email,email_verified_at) VALUES(?,?,?,?, 'active',?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"local:"+accountId,email,name,recoveryEmail||null),
   env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'owner')").bind(accountId),
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'administrator')").bind(accountId),
