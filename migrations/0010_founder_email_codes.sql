@@ -19,3 +19,10 @@ CREATE INDEX IF NOT EXISTS idx_founder_email_codes_requester
   ON founder_email_codes(requester_hash, created_at);
 CREATE INDEX IF NOT EXISTS idx_founder_email_codes_expiry
   ON founder_email_codes(expires_at);
+
+-- A singleton lock prevents two concurrent first-admin requests from creating separate founders.
+CREATE TABLE IF NOT EXISTS founder_setup_lock (
+  lock_id TEXT PRIMARY KEY CHECK (lock_id = 'founder'),
+  account_id TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
