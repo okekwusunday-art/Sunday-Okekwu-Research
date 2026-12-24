@@ -10,6 +10,11 @@ MIGRATIONS = [
     ROOT / "migrations/0003_owner_publications.sql",
     ROOT / "migrations/0004_identity_and_support.sql",
     ROOT / "migrations/0005_affiliate_attribution.sql",
+    ROOT / "migrations/0006_admin_recovery_email.sql",
+    ROOT / "migrations/0007_password_reset_tokens.sql",
+    ROOT / "migrations/0008_account_about_yourself.sql",
+    ROOT / "migrations/0009_platform_commission_setting.sql",
+    ROOT / "migrations/0010_founder_email_verification.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -18,7 +23,7 @@ REQUIRED_TABLES = {
     "affiliate_referrals", "financial_ledger", "audit_events",
     "imported_articles", "site_publications", "password_credentials",
     "auth_sessions", "support_tickets", "account_reviews",
-    "affiliate_codes", "affiliate_clicks",
+    "affiliate_codes", "affiliate_clicks", "password_reset_tokens", "founder_email_codes",
 }
 
 def main():
@@ -39,13 +44,14 @@ def main():
         raise SystemExit("Missing expected tables: " + ", ".join(sorted(missing)))
 
     expected_columns = {
-        "accounts": {"id", "email", "display_name", "account_status"},
+        "accounts": {"id", "email", "display_name", "account_status", "email_verified_at", "recovery_email"},
         "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
         "auth_sessions": {"token_hash", "account_id", "expires_at"},
         "support_tickets": {"id", "email", "category", "message", "status"},
         "account_reviews": {"account_id", "reviewer_account_id", "decision"},
         "affiliate_codes": {"account_id", "referral_code"},
         "affiliate_clicks": {"referral_code", "landing_path", "created_at"},
+        "founder_email_codes": {"email", "code_hash", "attempts", "expires_at", "used_at"},
         "site_publications": {"id", "content_type", "title", "body", "publication_status", "published_at"},
     }
     for table, expected in expected_columns.items():
