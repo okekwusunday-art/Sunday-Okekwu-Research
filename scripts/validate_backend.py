@@ -23,7 +23,7 @@ REQUIRED_TABLES = {
     "affiliate_referrals", "financial_ledger", "audit_events",
     "imported_articles", "site_publications", "password_credentials",
     "auth_sessions", "support_tickets", "account_reviews",
-    "affiliate_codes", "affiliate_clicks", "password_reset_tokens", "founder_email_codes",
+    "affiliate_codes", "affiliate_clicks", "password_reset_tokens", "founder_email_codes", "platform_settings",
 }
 
 def main():
