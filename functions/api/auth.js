@@ -141,6 +141,7 @@ if(action==="bootstrap"){
  try{salt=random(16);hash=await passwordHash(password,salt);}catch{return json({error:"Secure password preparation failed. Request a new verification code and retry."},503);}
  try{
   await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO founder_setup_lock(lock_id,account_id) VALUES('founder',?)").bind(accountId),
    env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email) VALUES(?,?,?,?, 'active',?)").bind(accountId,"local:"+accountId,email,name,recoveryEmail),
    env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
    env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'owner')").bind(accountId),
