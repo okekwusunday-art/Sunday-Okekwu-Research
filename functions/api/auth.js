@@ -14,12 +14,96 @@ async function session(ctx){const token=getCookie(ctx.request);if(!token)return 
 async function createSession(ctx,accountId){const token=random(32),hash=await digest(token);await ctx.env.GKE_DB.prepare("INSERT INTO auth_sessions(token_hash,account_id,expires_at) VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+7 days'))").bind(hash,accountId).run();return token;}
 async function body(r){try{return await r.json()}catch{return null}}
 
+const oauthCookieName="gke_google_oauth";
+const readCookie=(r,n)=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="))?.slice(n.length+1)||"";
+const oauthCookie=(v)=>oauthCookieName+"="+v+"; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=600";
+const clearOauthCookie=oauthCookieName+"=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0";
+const b64json=o=>b64(enc.encode(JSON.stringify(o)));
+const fromB64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+async function signState(value,secret){const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);return b64(await crypto.subtle.sign("HMAC",key,enc.encode(value)));}
+async function verifyState(value,signature,secret){const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["verify"]);return crypto.subtle.verify("HMAC",key,fromB64(signature),enc.encode(value));}
+async function googleIdentity(token,clientId,nonce){
+ const parts=String(token||"").split(".");if(parts.length!==3)throw Error("Google returned an invalid identity token.");
+ const header=JSON.parse(new TextDecoder().decode(fromB64(parts[0]))),claims=JSON.parse(new TextDecoder().decode(fromB64(parts[1])));
+ if(header.alg!=="RS256"||!header.kid)throw Error("Google identity token algorithm is not accepted.");
+ const keysResponse=await fetch("https://www.googleapis.com/oauth2/v3/certs",{headers:{"accept":"application/json"}});
+ if(!keysResponse.ok)throw Error("Google signing keys are temporarily unavailable.");
+ const keys=await keysResponse.json(),jwk=keys.keys?.find(k=>k.kid===header.kid&&k.kty==="RSA");
+ if(!jwk)throw Error("Google signing key could not be verified.");
+ const key=await crypto.subtle.importKey("jwk",jwk,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
+ const valid=await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,fromB64(parts[2]),enc.encode(parts[0]+"."+parts[1]));
+ const now=Math.floor(Date.now()/1000),issuer=["accounts.google.com","https://accounts.google.com"];
+ if(!valid||!issuer.includes(claims.iss)||claims.aud!==clientId||!claims.sub||!claims.email||claims.email_verified!==true&&claims.email_verified!=="true"||Number(claims.exp)<=now||Number(claims.iat)>now+60||claims.nonce!==nonce)throw Error("Google identity verification failed. Please try again.");
+ return {sub:String(claims.sub),email:String(claims.email).trim().toLowerCase(),name:String(claims.name||claims.given_name||"GKE user").slice(0,100)};
+}
+
+
 export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Account database is unavailable."},503);const founderEmail=String(env.GKE_FOUNDER_EMAIL||"okekwusunday@gmail.com").trim().toLowerCase();const ownerCount=async()=>{const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role='owner'").first();return Number(row?.n||0);};const u=new URL(request.url),action=u.searchParams.get("action")||"me";
+
+if(request.method==="GET"&&action==="google-callback"){
+ const raw=readCookie(request,oauthCookieName),parts=raw.split(".");
+ const clearHeaders={"set-cookie":clearOauthCookie};
+ if(parts.length!==2)return new Response("Google sign-in session expired. Return to the Founder Control Centre and try again.",{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});
+ let flow;
+ try{const ok=await verifyState(parts[0],parts[1],String(env.GOOGLE_CLIENT_SECRET||""));if(!ok)throw Error("bad signature");flow=JSON.parse(new TextDecoder().decode(fromB64(parts[0])));}catch{return new Response("Google sign-in verification failed. Please return to the Founder Control Centre and try again.",{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});}
+ if(!flow||Date.now()-Number(flow.createdAt)>600000||!flow.state||u.searchParams.get("state")!==flow.state||!u.searchParams.get("code"))return new Response("Google sign-in request expired or did not match. Please try again.",{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});
+ try{
+  const clientId=String(env.GOOGLE_CLIENT_ID||"").trim(),clientSecret=String(env.GOOGLE_CLIENT_SECRET||"").trim();
+  if(!clientId||!clientSecret)throw Error("Google sign-in is not configured on the server.");
+  const redirectUri=new URL("/api/auth?action=google-callback",u.origin).toString();
+  const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code:u.searchParams.get("code"),client_id:clientId,client_secret:clientSecret,redirect_uri:redirectUri,grant_type:"authorization_code",code_verifier:flow.verifier})});
+  const tokenData=await tokenResponse.json();if(!tokenResponse.ok||!tokenData.id_token)throw Error("Google could not complete sign-in. Check the OAuth client and redirect URI.");
+  const identity=await googleIdentity(tokenData.id_token,clientId,flow.nonce);
+  let account=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status FROM accounts WHERE auth_subject=?").bind("google:"+identity.sub).first();
+  const owners=await ownerCount();
+  if(!account){
+   account=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status,auth_subject FROM accounts WHERE email=?").bind(identity.email).first();
+   if(account){
+    if(String(account.auth_subject||"").startsWith("google:"))throw Error("This account is already linked to a different Google identity. Contact GKE support.");
+    await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
+   }else if(owners===0&&flow.setupKey){
+    const supplied=await digest(String(flow.setupKey)),expected=await digest(String(env.GKE_OWNER_TOKEN||""));
+    if(!env.GKE_OWNER_TOKEN||supplied!==expected||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
+    const accountId=id();
+    await env.GKE_DB.batch([
+     env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,email_verified_at) VALUES(?,?,?,?, 'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"google:"+identity.sub,identity.email,String(flow.name||identity.name).slice(0,100)),
+     env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,'owner')").bind(accountId),
+     env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,'administrator')").bind(accountId),
+     env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,'founder_google_setup','account',?,'{}')").bind(id(),accountId,accountId)
+    ]);
+    account=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status FROM accounts WHERE id=?").bind(accountId).first();
+   }else throw Error("No GKE account is linked to this Google email. Use the registered account email or contact GKE support.");
+  }
+  if(["suspended","closed"].includes(account.account_status))throw Error("This account is not permitted to sign in. Contact GKE support.");
+  const token=await createSession(ctx,account.id);
+  const headers=new Headers({Location:"/admin.html","cache-control":"no-store"});headers.append("Set-Cookie",clearOauthCookie);headers.append("Set-Cookie",cookie(token));
+  return new Response(null,{status:302,headers});
+ }catch(error){return new Response("Google sign-in could not be completed: "+String(error.message||"Please try again."),{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});}
+}
+
 if(request.method==="GET"&&action==="founder-status"){let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});}
 if(request.method==="GET"&&action==="me"){const a=await session(ctx);return json({authenticated:!!a,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null});}
 if(request.method!=="POST")return json({error:"Method not allowed."},405);
 if(!originOK(request))return json({error:"Request origin rejected."},403);
 const b=await body(request);if(!b)return json({error:"Send valid JSON."},400);
+
+if(action==="google-start"){
+ if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)return json({error:"Google sign-in credentials are not configured in Cloudflare Production."},503);
+ const owners=await ownerCount(),setupKey=String(b.setupKey||""),name=String(b.name||"").trim();
+ if(owners===0){
+  if(!env.GKE_OWNER_TOKEN)return json({error:"The existing founder setup key is not configured."},503);
+  if(!setupKey||await digest(setupKey)!==await digest(String(env.GKE_OWNER_TOKEN)))return json({error:"Enter the valid one-time founder setup key."},403);
+  if(name.length<2||name.length>100)return json({error:"Enter the founder name."},400);
+ }
+ const state=random(32),nonce=random(32),verifier=random(48),challenge=b64(await crypto.subtle.digest("SHA-256",enc.encode(verifier)));
+ const flow={state,nonce,verifier,setupKey:owners===0?setupKey:undefined,name:owners===0?name:undefined,createdAt:Date.now()};
+ const payload=b64json(flow),signature=await signState(payload,String(env.GOOGLE_CLIENT_SECRET));
+ const redirectUri=new URL("/api/auth?action=google-callback",u.origin).toString();
+ const authUrl=new URL("https://accounts.google.com/o/oauth2/v2/auth");
+ authUrl.search=new URLSearchParams({client_id:String(env.GOOGLE_CLIENT_ID).trim(),redirect_uri:redirectUri,response_type:"code",scope:"openid email profile",state,nonce,code_challenge:challenge,code_challenge_method:"S256",prompt:"select_account"}).toString();
+ return json({authorizationUrl:authUrl.toString()},200,{"set-cookie":oauthCookie(payload+"."+signature)});
+}
+
 if(action==="register"){
  const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||""),about=String(b.aboutYourself||"").trim();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role)||about.length<30||about.length>2000)return json({error:"Enter a valid name and email, choose publisher or affiliate, use a password of at least 12 characters, and write 30–2,000 characters about yourself."},400);
