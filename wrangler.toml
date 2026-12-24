@@ -4,6 +4,9 @@ name = "sunday-okekwu-research"
 pages_build_output_dir = "."
 compatibility_date = "2026-12-22"
 
+[vars]
+GKE_EMAIL_FROM = "okekwusunday@gmail.com"
+
 [[d1_databases]]
 binding = "GKE_DB"
 database_name = "global-knowledge-exchange"
