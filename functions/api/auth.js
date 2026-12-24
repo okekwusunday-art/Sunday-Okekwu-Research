@@ -13,7 +13,12 @@ const originOK=r=>!r.headers.get("Origin")||r.headers.get("Origin")===new URL(r.
 async function session(ctx){const token=getCookie(ctx.request);if(!token)return null;const row=await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name,a.account_status,s.expires_at FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(await digest(token)).first();if(!row)return null;const roles=await ctx.env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(row.id).all();return {...row,roles:(roles.results||[]).map(x=>x.role)};}
 async function createSession(ctx,accountId){const token=random(32),hash=await digest(token);await ctx.env.GKE_DB.prepare("INSERT INTO auth_sessions(token_hash,account_id,expires_at) VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+7 days'))").bind(hash,accountId).run();return token;}
 async function body(r){try{return await r.json()}catch{return null}}
+const founderEmail=String(env.GKE_FOUNDER_EMAIL||"okekwusunday@gmail.com").trim().toLowerCase();
+const founderSetupKeyHash="5c053ffb8da9092d798d7cad19970a9690d22e2ce355cbf09a409f100cf46d6d";
+const ownerCount=async()=>{const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role='owner'").first();return Number(row?.n||0);};
+
 export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Account database is unavailable."},503);const u=new URL(request.url),action=u.searchParams.get("action")||"me";
+if(request.method==="GET"&&action==="founder-status"){let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});}
 if(request.method==="GET"&&action==="me"){const a=await session(ctx);return json({authenticated:!!a,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null});}
 if(request.method!=="POST")return json({error:"Method not allowed."},405);
 if(!originOK(request))return json({error:"Request origin rejected."},403);
@@ -81,13 +86,7 @@ if(action==="reset-password"){
  return json({ok:true,message:"Your password has been changed. Please sign in using your new password."});
 }
 if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"set-cookie":clear});}
-const founderEmail=String(env.GKE_FOUNDER_EMAIL||"okekwusunday@gmail.com").trim().toLowerCase();
-const founderSetupKeyHash="5c053ffb8da9092d798d7cad19970a9690d22e2ce355cbf09a409f100cf46d6d";
-const ownerCount=async()=>{const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role='owner'").first();return Number(row?.n||0);};
-if(request.method==="GET"&&action==="founder-status"){
- let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}
- return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});
-}
+
 if(action==="founder-setup"){
  if(await ownerCount()>0)return json({error:"One-time founder registration is closed. Sign in with your founder email and password."},409);
  const setupKey=String(b.setupKey||""),email=founderEmail,name=String(b.name||"").trim(),password=String(b.password||""),recoveryEmail=String(b.recoveryEmail||"").trim().toLowerCase();
