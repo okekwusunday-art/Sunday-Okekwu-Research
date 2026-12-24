@@ -61,9 +61,8 @@ if(request.method==="GET"&&action==="google-callback"){
    if(account){
     if(String(account.auth_subject||"").startsWith("google:"))throw Error("This account is already linked to a different Google identity. Contact GKE support.");
     await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
-    if(owners===0&&flow.setupKey){
-     const supplied=await digest(String(flow.setupKey)),expected=await digest(String(env.GKE_OWNER_TOKEN||""));
-     if(!env.GKE_OWNER_TOKEN||supplied!==expected||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
+    if(owners===0&&flow.setupVerified){
+     if(!env.GKE_OWNER_TOKEN||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
      await env.GKE_DB.batch([
       env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(account.id),
       env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner')").bind(account.id,account.id),
@@ -72,9 +71,8 @@ if(request.method==="GET"&&action==="google-callback"){
      const ownerLinked=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role='owner'").bind(account.id).first();
      if(!ownerLinked)throw Error("Founder ownership could not be established. No administrator access was granted.");
     }
-   }else if(owners===0&&flow.setupKey){
-    const supplied=await digest(String(flow.setupKey)),expected=await digest(String(env.GKE_OWNER_TOKEN||""));
-    if(!env.GKE_OWNER_TOKEN||supplied!==expected||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
+   }else if(owners===0&&flow.setupVerified){
+    if(!env.GKE_OWNER_TOKEN||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
     const accountId=id();
     await env.GKE_DB.batch([
      env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,email_verified_at) VALUES(?,?,?,?, 'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"google:"+identity.sub,identity.email,String(flow.name||identity.name).slice(0,100)),
@@ -109,7 +107,7 @@ if(action==="google-start"){
   if(name.length<2||name.length>100)return json({error:"Enter the founder name."},400);
  }
  const state=random(32),nonce=random(32),verifier=random(48),challenge=b64(await crypto.subtle.digest("SHA-256",enc.encode(verifier)));
- const flow={state,nonce,verifier,setupKey:owners===0?setupKey:undefined,name:owners===0?name:undefined,createdAt:Date.now()};
+ const flow={state,nonce,verifier,setupVerified:owners===0,name:owners===0?name:undefined,createdAt:Date.now()};
  const payload=b64json(flow),signature=await signState(payload,String(env.GOOGLE_CLIENT_SECRET));
  const redirectUri=new URL("/api/auth?action=google-callback",u.origin).toString();
  const authUrl=new URL("https://accounts.google.com/o/oauth2/v2/auth");
