@@ -13,11 +13,8 @@ const originOK=r=>!r.headers.get("Origin")||r.headers.get("Origin")===new URL(r.
 async function session(ctx){const token=getCookie(ctx.request);if(!token)return null;const row=await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name,a.account_status,s.expires_at FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(await digest(token)).first();if(!row)return null;const roles=await ctx.env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(row.id).all();return {...row,roles:(roles.results||[]).map(x=>x.role)};}
 async function createSession(ctx,accountId){const token=random(32),hash=await digest(token);await ctx.env.GKE_DB.prepare("INSERT INTO auth_sessions(token_hash,account_id,expires_at) VALUES(?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+7 days'))").bind(hash,accountId).run();return token;}
 async function body(r){try{return await r.json()}catch{return null}}
-const founderEmail=String(env.GKE_FOUNDER_EMAIL||"okekwusunday@gmail.com").trim().toLowerCase();
-const founderSetupKeyHash="5c053ffb8da9092d798d7cad19970a9690d22e2ce355cbf09a409f100cf46d6d";
-const ownerCount=async()=>{const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role='owner'").first();return Number(row?.n||0);};
 
-export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Account database is unavailable."},503);const u=new URL(request.url),action=u.searchParams.get("action")||"me";
+export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Account database is unavailable."},503);const founderEmail=String(env.GKE_FOUNDER_EMAIL||"okekwusunday@gmail.com").trim().toLowerCase();const ownerCount=async()=>{const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role='owner'").first();return Number(row?.n||0);};const u=new URL(request.url),action=u.searchParams.get("action")||"me";
 if(request.method==="GET"&&action==="founder-status"){let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});}
 if(request.method==="GET"&&action==="me"){const a=await session(ctx);return json({authenticated:!!a,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null});}
 if(request.method!=="POST")return json({error:"Method not allowed."},405);
@@ -90,8 +87,10 @@ if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.p
 if(action==="founder-setup"){
  if(await ownerCount()>0)return json({error:"One-time founder registration is closed. Sign in with your founder email and password."},409);
  const setupKey=String(b.setupKey||""),email=founderEmail,name=String(b.name||"").trim(),password=String(b.password||""),recoveryEmail=String(b.recoveryEmail||"").trim().toLowerCase();
+ if(!env.GKE_OWNER_TOKEN)return json({error:"Founder setup is not available because the existing GKE owner token is not configured."},503);
  const suppliedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(setupKey))),x=>x.toString(16).padStart(2,"0")).join("");
- if(!setupKey||suppliedHash!==founderSetupKeyHash)return json({error:"The one-time founder setup key is incorrect."},403);
+ const expectedHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(String(env.GKE_OWNER_TOKEN)))),x=>x.toString(16).padStart(2,"0")).join("");
+ if(!setupKey||suppliedHash!==expectedHash)return json({error:"The one-time founder setup key is incorrect."},403);
  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200)return json({error:"Founder details are invalid. Use a password of at least 12 characters."},400);
  if(recoveryEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recoveryEmail))return json({error:"Enter a valid recovery email address or leave it blank."},400);
  const existing=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();
