@@ -38,7 +38,7 @@ if(action==="login"){
 }
 if(action==="request-password-reset"){
  const email=String(b.email||"").trim().toLowerCase();
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
  const from=String(env.GKE_EMAIL_FROM||"").trim();
  const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
  const hasResend=!!env.RESEND_API_KEY;
