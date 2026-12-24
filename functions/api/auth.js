@@ -81,21 +81,75 @@ if(action==="reset-password"){
  return json({ok:true,message:"Your password has been changed. Please sign in using your new password."});
 }
 if(action==="logout"){const token=getCookie(request);if(token)await env.GKE_DB.prepare("DELETE FROM auth_sessions WHERE token_hash=?").bind(await digest(token)).run();return json({ok:true},200,{"set-cookie":clear});}
+if(action==="request-founder-code"){
+ const email=String(b.email||"").trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address."},400);
+ const from=String(env.GKE_EMAIL_FROM||"").trim(),hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function",hasResend=!!env.RESEND_API_KEY;
+ if(!from||(!hasEmailBinding&&!hasResend))return json({error:"Founder verification email is not configured. GKE needs its private email sender configured before setup can continue."},503);
+ const founderEmail="okekwusunday@gmail.com";
+ const ip=String(request.headers.get("CF-Connecting-IP")||"unknown");
+ const requesterHash=await digest(ip);
+ if(email!==founderEmail)return json({ok:true,message:"If this is the registered founder email, a verification code will be sent shortly."});
+ try{
+  const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM founder_email_codes WHERE (email=? OR requester_hash=?) AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(founderEmail,requesterHash).first();
+  if(Number(recent?.n)>=3)return json({error:"Too many verification requests. Wait before requesting another code."},429);
+  const bytes=new Uint32Array(1);crypto.getRandomValues(bytes);const code=String(bytes[0]%1000000).padStart(6,"0");
+  const challengeId=id(),codeHash=await digest(challengeId+":"+code);
+  await env.GKE_DB.prepare("INSERT INTO founder_email_codes(id,email,code_hash,requester_hash,expires_at) VALUES(?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))").bind(challengeId,founderEmail,codeHash,requesterHash).run();
+  const subject="Your GKE founder verification code";
+  const textBody="Your Global Knowledge Exchange founder verification code is "+code+". It expires in 10 minutes and can be used once. If you did not request this, ignore this email.";
+  const htmlBody="<p>Your Global Knowledge Exchange founder verification code is:</p><p style=\"font-size:28px;font-weight:bold;letter-spacing:6px\">"+code+"</p><p>It expires in 10 minutes and can be used once. If you did not request this, ignore this email.</p>";
+  try{
+   if(hasEmailBinding)await env.EMAIL.send({from,to:founderEmail,subject,text:textBody,html:htmlBody});
+   else {const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from,to:[founderEmail],subject,text:textBody,html:htmlBody})});if(!sent.ok)throw new Error("Email provider rejected the message.");}
+  }catch{
+   await env.GKE_DB.prepare("UPDATE founder_email_codes SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(challengeId).run();
+   return json({error:"GKE could not deliver the verification email. Check the configured sender and email-provider credentials."},503);
+  }
+  return json({ok:true,challengeId,message:"A six-digit verification code has been sent to the registered founder email. It expires in 10 minutes."});
+ }catch{return json({error:"Founder verification is temporarily unavailable. The database may need the founder email-code migration applied."},503);}
+}
+if(action==="verify-founder-code"){
+ const challengeId=String(b.challengeId||""),code=String(b.code||"").trim();
+ if(!/^[0-9]{6}$/.test(code)||challengeId.length<20||challengeId.length>80)return json({error:"Enter the six-digit code from your email."},400);
+ try{
+  const row=await env.GKE_DB.prepare("SELECT id,email,code_hash,attempt_count,verified_at FROM founder_email_codes WHERE id=? AND email='okekwusunday@gmail.com' AND consumed_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(challengeId).first();
+  if(!row||row.verified_at||Number(row.attempt_count)>=5)return json({error:"This verification code is invalid, expired or already used. Request a new code."},400);
+  const attempt=await env.GKE_DB.prepare("UPDATE founder_email_codes SET attempt_count=attempt_count+1 WHERE id=? AND consumed_at IS NULL AND verified_at IS NULL AND attempt_count<5").bind(challengeId).run();
+  if(Number(attempt.meta?.changes)!==1)return json({error:"This verification code has expired or reached its attempt limit. Request a new code."},400);
+  if(await digest(challengeId+":"+code)!==row.code_hash)return json({error:"The verification code is incorrect. Check the email and try again."},400);
+  const grant=random(32),grantHash=await digest(grant);
+  const verified=await env.GKE_DB.prepare("UPDATE founder_email_codes SET verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),grant_hash=?,grant_expires_at=strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes') WHERE id=? AND verified_at IS NULL AND consumed_at IS NULL AND attempt_count<=5").bind(grantHash,challengeId).run();
+  if(Number(verified.meta?.changes)!==1)return json({error:"This verification code has already been used. Request a new code."},400);
+  return json({ok:true,verificationGrant:grant,message:"Email verified. Complete the founder account setup."});
+ }catch{return json({error:"Founder verification is temporarily unavailable. Please retry after the database migration is applied."},503);}
+}
 if(action==="bootstrap"){
- if(!env.GKE_OWNER_TOKEN||request.headers.get("x-owner-token")!==env.GKE_OWNER_TOKEN)return json({error:"Founder setup authorization failed."},403);
- let count;try{count=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role IN ('owner','administrator')").first();}catch{return json({error:"Founder setup could not verify the existing administrator record. No account changes were made. Please retry later or contact GKE support."},503);}if(Number(count?.n)>0)return json({error:"Founder setup has already been completed. Use the normal login page."},409);
- const email=String(b.email||"").trim().toLowerCase(),recoveryEmail=String(b.recoveryEmail||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||"");
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)||name.length<2||password.length<12||password.length>200)return json({error:"Provide valid founder and recovery email addresses, a name and a password of at least 12 characters."},400);
- const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
- try{await env.GKE_DB.batch([
-  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email) VALUES(?,?,?,?, 'active',?)").bind(accountId,"local:"+accountId,email,name,recoveryEmail),
-  env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
-  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'owner')").bind(accountId),
-  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'administrator')").bind(accountId),
-  env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,'founder_bootstrap','account',?,'{}')").bind(id(),accountId,accountId)
- ]);}catch{return json({error:"Founder account could not be created. Check whether this email is already registered."},409);}
- let token;try{token=await createSession(ctx,accountId);}catch{return json({ok:true,sessionCreated:false,message:"Founder account created, but automatic sign-in could not be started. Use the normal administrator sign-in page with the founder email and password. The one-time founder setup is now locked; do not submit the setup form again."},201);}
- return json({ok:true,sessionCreated:true,message:"Founder account created. The recovery email is saved but remains unverified; password recovery will not work until GKE email verification and delivery are configured. Save your password securely; one-time setup is now locked."},201,{"set-cookie":cookie(token)});
+ const email=String(b.email||"").trim().toLowerCase(),recoveryEmail=String(b.recoveryEmail||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),grant=String(b.verificationGrant||"");
+ if(email!=="okekwusunday@gmail.com"||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)||name.length<2||name.length>100||password.length<12||password.length>200||grant.length<30||grant.length>100)return json({error:"Complete all founder details and verify the registered founder email first."},400);
+ let count,grantRow;
+ try{
+  count=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role IN ('owner','administrator')").first();
+  if(Number(count?.n)>0)return json({error:"Founder setup has already been completed. Use the normal administrator sign-in page."},409);
+  grantRow=await env.GKE_DB.prepare("SELECT id FROM founder_email_codes WHERE email=? AND grant_hash=? AND verified_at IS NOT NULL AND consumed_at IS NULL AND grant_expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') ORDER BY verified_at DESC LIMIT 1").bind(email,await digest(grant)).first();
+ }catch{return json({error:"Founder setup could not verify the email code or administrator record. Apply the founder email-code database migration and retry."},503);}
+ if(!grantRow)return json({error:"Your email verification has expired or was already used. Request and verify a new code."},403);
+ let consumed;
+ try{consumed=await env.GKE_DB.prepare("UPDATE founder_email_codes SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND consumed_at IS NULL AND grant_expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(grantRow.id).run();}catch{return json({error:"Founder verification could not be completed. No account changes were made."},503);}
+ if(Number(consumed.meta?.changes)!==1)return json({error:"Your email verification has expired or was already used. Request a new code."},403);
+ const accountId=id();let salt,hash;
+ try{salt=random(16);hash=await passwordHash(password,salt);}catch{return json({error:"Secure password preparation failed. Request a new verification code and retry."},503);}
+ try{
+  await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email) VALUES(?,?,?,?, 'active',?)").bind(accountId,"local:"+accountId,email,name,recoveryEmail),
+   env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
+   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'owner')").bind(accountId),
+   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?, 'administrator')").bind(accountId),
+   env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,'founder_bootstrap_email_verified','account',?,'{}')").bind(id(),accountId,accountId)
+  ]);
+ }catch{return json({error:"Founder account could not be created. The verification has been consumed; if the account was not created, request a new code and retry. No existing accounts were changed."},409);}
+ let token;try{token=await createSession(ctx,accountId);}catch{return json({ok:true,sessionCreated:false,message:"Founder account created. Automatic sign-in could not start; use the normal administrator sign-in page with your founder email and password. Founder setup is now locked."},201);}
+ return json({ok:true,sessionCreated:true,message:"Founder account created and email verified. Founder setup is now locked."},201,{"set-cookie":cookie(token)});
 }
 return json({error:"Unknown account action."},404);
 }
