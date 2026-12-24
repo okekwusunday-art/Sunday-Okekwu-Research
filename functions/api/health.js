@@ -26,6 +26,7 @@ const REQUIRED_TABLES = [
   "affiliate_codes",
   "affiliate_clicks",
   "password_reset_tokens",
+  "founder_email_codes",
   "platform_settings"
 ];
 
@@ -33,13 +34,15 @@ const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: HEADERS });
 
 export async function onRequestGet({ env }) {
-  const ownerConfigured = Boolean(env && env.GKE_OWNER_TOKEN);
+  const founderEmailConfigured = Boolean(env && (env.GKE_FOUNDER_EMAIL || "okekwusunday@gmail.com"));
+  const emailProviderConfigured = Boolean(env && (env.RESEND_API_KEY || env.EMAIL));
+  const emailSenderConfigured = Boolean(env && env.GKE_EMAIL_FROM);
   if (!env || !env.GKE_DB) {
     return reply({
       service: "Global Knowledge Exchange API",
       status: "backend_not_configured",
       database: "not_connected",
-      ownerAuthentication: ownerConfigured ? "configured" : "not_configured",
+      founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       note: "The production Pages environment needs the GKE_DB D1 binding."
     }, 503);
   }
@@ -64,27 +67,27 @@ export async function onRequestGet({ env }) {
         present: REQUIRED_TABLES.length - missing.length,
         missing
       },
-      ownerAuthentication: ownerConfigured ? "secret_configured_not_tested" : "secret_not_configured",
+      founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
-        ownerToken: ownerConfigured ? "available" : "missing",
+        founderEmail: founderEmailConfigured ? "available" : "missing",
         openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
-        passwordResetEmailProvider: (env.RESEND_API_KEY || env.EMAIL) ? "available" : "missing",
-        passwordResetSender: env.GKE_EMAIL_FROM ? "configured" : "missing"
+        transactionalEmailProvider: emailProviderConfigured ? "available_not_delivery_tested" : "missing",
+        transactionalEmailSender: emailSenderConfigured ? "configured_not_delivery_tested" : "missing"
       },
       deployment: {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration names only. It never returns secret values and does not test token validity, email delivery, archive import, publication writes, payments or payouts."
+      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration names only. It never returns secret values and does not test email delivery, archive import, publication writes, payments or payouts."
     }, ready ? 200 : 503);
   } catch {
     return reply({
       service: "Global Knowledge Exchange API",
       status: "database_query_failed",
       database: "unavailable",
-      ownerAuthentication: ownerConfigured ? "secret_configured_not_tested" : "secret_not_configured",
+      founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       note: "The D1 binding exists, but a database query failed. Check the production binding and database availability."
     }, 503);
   }
