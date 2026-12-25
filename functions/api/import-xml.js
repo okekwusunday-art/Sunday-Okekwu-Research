@@ -29,7 +29,7 @@ export async function onRequestPost(ctx) {
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
     const rows = body.posts.map(post => {
       const originalId = String(post.originalId || "").trim();
-      if (!originalId || !/^\\d+$/.test(originalId)) throw new Error("An article is missing a valid WordPress post ID.");
+      if (!originalId || !/^[0-9]+$/.test(originalId)) throw new Error("An article is missing a valid WordPress post ID.");
       if (String(post.type || "post") !== "post" || String(post.status || "") !== "publish") {
         throw new Error("Only published WordPress articles can be imported through this archive route.");
       }
