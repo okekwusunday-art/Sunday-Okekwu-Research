@@ -87,11 +87,12 @@ export async function onRequestPost({ request, env }) {
     status === "published" ? new Date().toISOString() : null
   ];
   try {
+    const owner = await env.GKE_DB.prepare("SELECT account_id FROM account_roles WHERE role='owner' ORDER BY granted_at LIMIT 1").first();
     await env.GKE_DB.prepare(`INSERT INTO site_publications
       (id,slug,content_type,title,author,summary,body,cover_url,price,currency,purchase_url,format,
        related_book_title,related_book_author,related_book_note,related_book_cover_url,related_book_price,
-       related_book_currency,related_book_purchase_url,publication_status,published_at)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...values).run();
+       related_book_currency,related_book_purchase_url,publication_status,published_at,owner_account_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...values, owner?.account_id || null).run();
     return reply({ ok: true, id, slug, status, url: "/publication.html?id=" + encodeURIComponent(id) }, 201);
   } catch (error) {
     return reply({ error: "Unable to save publication.", detail: String(error.message || error) }, 500);
