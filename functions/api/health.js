@@ -27,7 +27,9 @@ const REQUIRED_TABLES = [
   "affiliate_clicks",
   "password_reset_tokens",
   "founder_email_codes",
-  "platform_settings"
+  "platform_settings",
+  "publication_orders",
+  "payment_webhook_events"
 ];
 
 const reply = (data, status = 200) =>
