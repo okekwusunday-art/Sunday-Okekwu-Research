@@ -17,6 +17,7 @@ MIGRATIONS = [
     ROOT / "migrations/0010_founder_email_verification.sql",
     ROOT / "migrations/0011_paystack_checkout.sql",
     ROOT / "migrations/0012_publisher_sales_attribution.sql",
+    ROOT / "migrations/0013_affiliate_commission_setting.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -72,7 +73,10 @@ def main():
         if not db.execute(sql).fetchone():
             raise SystemExit(f"Missing schema definition for {table}")
 
-    print(f"PASS all {len(REQUIRED_TABLES)} required tables and key columns")
+    affiliate_default = db.execute("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").fetchone()
+    if not affiliate_default or affiliate_default[0] != "0":
+        raise SystemExit("Affiliate commission must default to zero until the founder configures a rate")
+    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns and commission defaults")
     db.close()
 
 if __name__ == "__main__":
