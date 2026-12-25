@@ -48,12 +48,10 @@ test("D1 adapter supports bind, first, all, run and atomic batch", async () => {
   assert.equal(results[0].meta.changes, 1);
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sample").get().n, 3);
 
-  assert.throws(() => {
-    d1.batch([
-      d1.prepare("INSERT INTO sample(id,value) VALUES(?,?)").bind("d", "delta"),
-      d1.prepare("INSERT INTO sample(id,value) VALUES(?,?)").bind("a", "duplicate")
-    ]);
-  });
+  await assert.rejects(d1.batch([
+    d1.prepare("INSERT INTO sample(id,value) VALUES(?,?)").bind("d", "delta"),
+    d1.prepare("INSERT INTO sample(id,value) VALUES(?,?)").bind("a", "duplicate")
+  ]));
   assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sample").get().n, 3);
   sqlite.close();
 });
