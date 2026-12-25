@@ -116,7 +116,15 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
-    # SchoolPay must not contain a payment deadline or automated late-payment enforcement field.\n    schoolpay_tables = [name for name in tables if name.startswith("gke_school") or name.startswith("gke_student")]\n    for table in schoolpay_tables:\n        columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}\n        forbidden = {name for name in columns if name.lower() in {"due_date", "payment_deadline", "late_fee", "penalty_date"}}\n        if forbidden:\n            raise SystemExit(f"{table} contains prohibited payment-deadline fields: " + ", ".join(sorted(forbidden)))\n    # SchoolPay must begin with no automatic school fee commission.\n    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns, SchoolPay no-deadline schema and safe-default controls")
+    # SchoolPay must not contain a payment deadline or automated late-payment enforcement field.
+    schoolpay_tables = [name for name in tables if name.startswith("gke_school") or name.startswith("gke_student")]
+    for table in schoolpay_tables:
+        columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
+        forbidden = {name for name in columns if name.lower() in {"due_date", "payment_deadline", "late_fee", "penalty_date"}}
+        if forbidden:
+            raise SystemExit(f"{table} contains prohibited payment-deadline fields: " + ", ".join(sorted(forbidden)))
+    # SchoolPay starts with no automatic school fee commission.
+    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns, SchoolPay no-deadline schema and safe-default controls")
     db.close()
 
 if __name__ == "__main__":
