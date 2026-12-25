@@ -275,3 +275,21 @@ Calendar templates must be country-aware and, where available, state/province-aw
 8. Changes to dates or charges are versioned, authorised, auditable and communicated to affected guardians.
 9. A school in one state or country cannot accidentally inherit another jurisdiction's calendar or currency.
 10. The system supports schools whose calendars do not follow the default three-term pattern.
+
+
+## 15. Implemented pilot workspace components — branch status
+
+The current SchoolPay development branch contains the following implementation components:
+
+- A responsive school-owner workspace for school registration, academic terms, classes, fee items and student enrolment.
+- Server-generated random student codes, stored as hashes; the complete code is displayed once at enrolment.
+- Guardian contact records and a school-staff relationship-review action with an audit event.
+- A parent statement portal that requires an active GKE account with a verified email address or telephone number matching a school-verified guardian record. A student code alone does not reveal student information.
+- Parent statement views for the academic calendar, fee assessments and student ledger, with a printable statement.
+- An IP-fingerprint-based failed-lookup rate limit for the parent code endpoint.
+- Encrypted school collection-account submission using AES-GCM, with only a masked account number displayed in the school workspace. The encryption key must be configured as a Cloudflare secret before the form can accept account details.
+- School-recorded offline payment entries, clearly distinguished from provider-confirmed online payments and protected by role checks and audit events.
+
+**Not yet enabled:** online payment initiation, provider-side school merchant/subaccount onboarding, signed SchoolPay payment webhooks, provider verification, automatic receipts, refunds/reversals, and settlement reconciliation. School collection-account submissions remain pending manual verification. No school-fee payment is accepted by this branch.
+
+The parent statement and school workspace are development work, not evidence of production deployment, regulatory approval, or successful end-to-end testing. The database migrations must be applied and the required Cloudflare secrets configured before these workflows can operate in a deployed environment.
