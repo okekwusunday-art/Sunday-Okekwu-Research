@@ -69,7 +69,9 @@ export async function onRequest(ctx){
   if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can enrol students."},403);
   const first=clean(b.firstName,80),last=clean(b.lastName,80),other=clean(b.otherNames,100),admission=clean(b.admissionReference,80)||null,classId=clean(b.classId,80)||null,guardianName=clean(b.guardianName,160),guardianEmail=clean(b.guardianEmail,254).toLowerCase(),guardianPhoneInput=clean(b.guardianPhone,30).replace(/[ ()-]/g,""),guardianRelationship=clean(b.guardianRelationship||"parent",40),termId=clean(b.termId,80)||null;
   if(first.length<1||last.length<1)return json({error:"Enter the student's first and last name."},400);
-  const schoolCountry=await env.GKE_DB.prepare("SELECT country_code FROM gke_schools WHERE id=?").bind(schoolId).first();\n  const guardianPhone=schoolCountry?.country_code==="NG"?(guardianPhoneInput.startsWith("+")?guardianPhoneInput:guardianPhoneInput.startsWith("234")?"+"+guardianPhoneInput:guardianPhoneInput.startsWith("0")?"+234"+guardianPhoneInput.slice(1):guardianPhoneInput):guardianPhoneInput;\n  const hasGuardian=!!(guardianName||guardianEmail||guardianPhone);
+  const schoolCountry=await env.GKE_DB.prepare("SELECT country_code FROM gke_schools WHERE id=?").bind(schoolId).first();
+  const guardianPhone=schoolCountry?.country_code==="NG"?(guardianPhoneInput.startsWith("+")?guardianPhoneInput:guardianPhoneInput.startsWith("234")?"+"+guardianPhoneInput:guardianPhoneInput.startsWith("0")?"+234"+guardianPhoneInput.slice(1):guardianPhoneInput):guardianPhoneInput;
+  const hasGuardian=!!(guardianName||guardianEmail||guardianPhone);
   if(hasGuardian&&!guardianName)return json({error:"Enter the parent/guardian name when adding contact details."},400);
   if(guardianName&&(!guardianPhone&&!guardianEmail))return json({error:"Add a parent/guardian phone number or email when entering guardian details."},400);
   if(guardianEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail))return json({error:"Enter a valid parent/guardian email address."},400);
