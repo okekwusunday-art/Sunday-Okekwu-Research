@@ -98,6 +98,50 @@ if(request.method!=="POST")return json({error:"Method not allowed."},405);
 if(!originOK(request))return json({error:"Request origin rejected."},403);
 const b=await body(request);if(!b)return json({error:"Send valid JSON."},400);
 
+if(action==="phone-send-otp"){
+ const phone=String(b.phoneE164||"").trim();
+ if(!/^\\+[1-9]\\d{7,14}$/.test(phone))return json({error:"Enter your mobile number in international format, including + and your country calling code."},400);
+ const apiKey=String(env.TERMII_API_KEY||"").trim(),base=String(env.TERMII_BASE_URL||"").trim().replace(/\\/$/,""),sender=String(env.TERMII_SENDER_ID||"").trim();
+ if(!apiKey||!base||!sender)return json({error:"Telephone verification is not configured yet. GKE must finish its Termii account setup before registrations can be verified."},503);
+ const existing=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE phone_e164=?").bind(phone).first();
+ if(existing)return json({error:"This telephone number is already registered. Sign in or contact GKE support."},409);
+ const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM phone_verification_challenges WHERE phone_e164=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(phone).first();
+ if(Number(recent?.n||0)>=5)return json({error:"Too many verification requests for this number. Try again later."},429);
+ const last=await env.GKE_DB.prepare("SELECT created_at FROM phone_verification_challenges WHERE phone_e164=? ORDER BY created_at DESC LIMIT 1").bind(phone).first();
+ if(last&&Date.now()-Date.parse(last.created_at)<60000)return json({error:"Wait at least 60 seconds before requesting another code."},429);
+ const challengeId=id(),otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
+ const otpHash=await digest(apiKey+":"+challengeId+":"+otp);
+ await env.GKE_DB.prepare("INSERT INTO phone_verification_challenges(id,phone_e164,otp_hash,expires_at) VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))").bind(challengeId,phone,otpHash).run();
+ try{
+  const response=await fetch(base+"/api/sms/send",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({api_key:apiKey,to:phone.replace(/^\\+/,""),from:sender,sms:"Your Global Knowledge Exchange verification code is "+otp+". It expires in 10 minutes. Do not share this code.",type:"plain",channel:"dnd"})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||String(result.code||"").toLowerCase()!=="ok")throw new Error("SMS provider rejected the request.");
+  await env.GKE_DB.prepare("UPDATE phone_verification_challenges SET provider_message_reference=? WHERE id=?").bind(String(result.message_id||result.message_id_str||"").slice(0,160),challengeId).run();
+ }catch{
+  await env.GKE_DB.prepare("DELETE FROM phone_verification_challenges WHERE id=?").bind(challengeId).run();
+  return json({error:"GKE could not deliver the verification SMS. Check Termii balance, sender approval and transactional DND-route activation."},503);
+ }
+ return json({ok:true,challengeId,message:"A verification code has been sent to your mobile number. It expires in 10 minutes."});
+}
+
+if(action==="phone-verify-otp"){
+ const challengeId=String(b.challengeId||""),otp=String(b.otp||"").trim();
+ if(!/^[0-9a-f-]{36}$/i.test(challengeId)||!/^\\d{6}$/.test(otp))return json({error:"Enter the six-digit code sent to your telephone."},400);
+ const challenge=await env.GKE_DB.prepare("SELECT id,phone_e164,otp_hash,attempts,expires_at,verified_at,consumed_at FROM phone_verification_challenges WHERE id=?").bind(challengeId).first();
+ if(!challenge||challenge.consumed_at||Date.parse(challenge.expires_at)<=Date.now())return json({error:"This verification code has expired. Request a new code."},403);
+ if(challenge.verified_at)return json({ok:true,phoneE164:challenge.phone_e164,message:"Telephone number already verified."});
+ if(Number(challenge.attempts)>=5)return json({error:"Too many incorrect attempts. Request a new verification code."},429);
+ const apiKey=String(env.TERMII_API_KEY||"").trim();
+ if(!apiKey)return json({error:"Telephone verification is temporarily unavailable."},503);
+ if(await digest(apiKey+":"+challengeId+":"+otp)!==challenge.otp_hash){
+  await env.GKE_DB.prepare("UPDATE phone_verification_challenges SET attempts=attempts+1 WHERE id=? AND attempts<5").bind(challengeId).run();
+  return json({error:"The verification code is incorrect. Check the SMS and try again."},403);
+ }
+ await env.GKE_DB.prepare("UPDATE phone_verification_challenges SET verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND verified_at IS NULL AND consumed_at IS NULL").bind(challengeId).run();
+ return json({ok:true,phoneE164:challenge.phone_e164,message:"Telephone number verified. You can now submit your GKE application."});
+}
+
+
 if(action==="google-start"){
  if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)return json({error:"Google sign-in credentials are not configured in Cloudflare Production."},503);
  const owners=await ownerCount(),setupKey=String(b.setupKey||""),name=String(b.name||"").trim();
@@ -116,16 +160,20 @@ if(action==="google-start"){
 }
 
 if(action==="register"){
- const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||""),about=String(b.aboutYourself||"").trim();
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role)||about.length<30||about.length>2000)return json({error:"Enter a valid name and email, choose publisher or affiliate, use a password of at least 12 characters, and write 30–2,000 characters about yourself."},400);
+ const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||""),about=String(b.aboutYourself||"").trim(),phone=String(b.phoneE164||"").trim(),challengeId=String(b.phoneChallengeId||"");
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role)||about.length<30||about.length>2000||!/^\\+[1-9]\\d{7,14}$/.test(phone)||!/^[0-9a-f-]{36}$/i.test(challengeId))return json({error:"Complete all required fields, enter a valid international mobile number, verify it by SMS, and use a password of at least 12 characters."},400);
+ const challenge=await env.GKE_DB.prepare("SELECT id FROM phone_verification_challenges WHERE id=? AND phone_e164=? AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(challengeId,phone).first();
+ if(!challenge)return json({error:"Verify your telephone number again before submitting this application."},403);
  const exists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();if(exists)return json({error:"An account with this email already exists."},409);
+ const phoneExists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE phone_e164=?").bind(phone).first();if(phoneExists)return json({error:"This telephone number is already registered."},409);
  const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
  try{await env.GKE_DB.batch([
-  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,about_yourself) VALUES(?,?,?,?, 'pending',?)").bind(accountId,"local:"+accountId,email,name,about),
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,about_yourself,phone_e164,phone_verified_at) VALUES(?,?,?,?, 'pending',?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"local:"+accountId,email,name,about,phone),
   env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
-  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,?)").bind(accountId,role)
- ]);}catch{return json({error:"Registration could not be completed. The email may already be registered."},409);}
- return json({ok:true,status:"pending",message:"Your application has been received. GKE administration must approve the account before publishing or using affiliate tools."},201);
+  env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,?)").bind(accountId,role),
+  env.GKE_DB.prepare("UPDATE phone_verification_challenges SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND verified_at IS NOT NULL AND consumed_at IS NULL").bind(challengeId)
+ ]);}catch{return json({error:"Registration could not be completed. The email or telephone number may already be registered."},409);}
+ return json({ok:true,status:"pending",message:"Your application has been received and your telephone number is verified. GKE administration must approve the account before publishing or using affiliate tools."},201);
 }
 if(action==="login"){
  const email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");const row=await env.GKE_DB.prepare("SELECT a.id,a.account_status,c.password_salt,c.password_hash,c.iterations FROM accounts a JOIN password_credentials c ON c.account_id=a.id WHERE a.email=?").bind(email).first();
