@@ -1,0 +1,16 @@
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+const enc=new TextEncoder(),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
+async function user(ctx){const token=(ctx.request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12);if(!token)return null;const a=await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(await digest(token)).first();if(!a||a.account_status!=="active")return null;const r=await ctx.env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();return {...a,roles:(r.results||[]).map(x=>x.role)};}
+export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Publisher database unavailable."},503);const a=await user(ctx);if(!a)return json({error:"Sign in with your approved publisher account."},401);if(!a.roles.some(x=>["publisher","author","owner"].includes(x)))return json({error:"This account does not have publishing permissions."},403);if(request.method!=="GET")return json({error:"Method not allowed."},405);
+try{
+ const [books,articles,sales]=await Promise.all([
+  env.GKE_DB.prepare("SELECT id,slug,title,author_name AS author,description AS summary,currency,price_minor,purchase_url,format,publication_status,created_at,published_at FROM books WHERE owner_account_id=? ORDER BY updated_at DESC LIMIT 100").bind(a.id).all(),
+  env.GKE_DB.prepare("SELECT id,slug,title,summary,publication_status,created_at,published_at FROM articles WHERE owner_account_id=? ORDER BY updated_at DESC LIMIT 100").bind(a.id).all(),
+  env.GKE_DB.prepare("SELECT COUNT(*) AS paid_orders,COALESCE(SUM(amount_minor),0) AS gross_minor,COALESCE(SUM(platform_fee_minor),0) AS platform_fee_minor,COALESCE(SUM(publisher_amount_minor),0) AS publisher_earnings_minor,MAX(paid_at) AS last_sale_at FROM publication_orders WHERE seller_account_id=? AND order_status='paid'").bind(a.id).first()
+ ]);
+ const orders=await env.GKE_DB.prepare("SELECT o.id,o.amount_minor,o.currency,o.platform_fee_minor,o.publisher_amount_minor,o.order_status,o.paid_at,p.title FROM publication_orders o JOIN site_publications p ON p.id=o.publication_id WHERE o.seller_account_id=? ORDER BY o.created_at DESC LIMIT 30").bind(a.id).all();
+ return json({account:{id:a.id,email:a.email,name:a.display_name,roles:a.roles},books:books.results||[],articles:articles.results||[],sales:{paidOrders:Number(sales?.paid_orders||0),grossMinor:Number(sales?.gross_minor||0),platformFeeMinor:Number(sales?.platform_fee_minor||0),publisherEarningsMinor:Number(sales?.publisher_earnings_minor||0),lastSaleAt:sales?.last_sale_at||null},orders:orders.results||[]});
+}catch{return json({error:"Publisher records are not available. Confirm migrations 0011 and 0012 have been applied."},503);}
+}
