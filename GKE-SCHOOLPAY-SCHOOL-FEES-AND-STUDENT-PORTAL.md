@@ -15,7 +15,7 @@ The initial market may be Nigeria, but the product must support other African an
 3. The school creates academic years, terms, fee categories, class levels and student records.
 4. Each student receives a unique, non-sequential Student Payment Code. The code identifies the student account for payment allocation; it is not a password and must not by itself reveal private records or authorise account changes.
 5. The parent/guardian accesses a secure portal using the Student Payment Code plus a verified phone/email one-time code or another approved authentication method.
-6. The parent sees the child's approved fee statement, amounts due, payments received, receipts, credits and current balance.
+6. The parent sees the child's approved fee statement, fees assessed, payments received, receipts, credits and current balance.
 7. The parent chooses a fee item or amount payable and pays through an approved payment provider using supported payment methods.
 8. The provider confirms payment by a verified server-to-server webhook. GKE matches the transaction to the student account and posts it once only.
 9. The school dashboard updates the student's ledger and the school's reconciliation report. The school receives settlement to its verified collection account according to the provider's settlement rules.
@@ -39,7 +39,7 @@ The initial market may be Nigeria, but the product must support other African an
 - Record authorised adjustments, scholarships, discounts, waivers and approved offline payments with reason and staff identity.
 - View each child's account and full audit history.
 - Search and filter by student code, student name, class, term and payment status.
-- Class-level and school-wide fee summaries, arrears reports and provider settlement reconciliation.
+- Class-level and school-wide fee summaries, outstanding-balance reports and provider settlement reconciliation.
 - Manage authorised staff roles; no shared owner password.
 - Export reports with appropriate access controls.
 - Suspend access when a student leaves, while retaining legally required accounting records.
@@ -102,7 +102,7 @@ The implementation should use dedicated, tenant-isolated records, including:
 - `gke_school_users`: owner, bursar, administrator and authorised staff roles.
 - `gke_school_bank_accounts`: encrypted/tokenised account details, masked account display, verification and version history.
 - `gke_school_terms`: academic year, term and dates.
-- `gke_school_fee_items`: fee categories, class applicability, currency and due dates.
+- `gke_school_fee_items`: fee categories, class applicability and currency.
 - `gke_students`: school-scoped student profile and lifecycle status.
 - `gke_student_guardians`: verified parent/guardian relationships and consent records.
 - `gke_student_access_codes`: hashed code or secure token representation, status, expiry/rotation and audit history.
@@ -190,6 +190,21 @@ Schools must be able to add students individually or import an authorised spread
 6. Only authorised school roles can view, print, share, revoke or rotate codes.
 
 
+## 14. No compulsory payment deadlines — governing product rule
+
+SchoolPay is a school administration and payment-record system, not a debt-collection or student-discipline mechanism. A school may publish its academic calendar and its approved fee structure, but SchoolPay must not require the school to set payment deadlines.
+
+- Academic session dates, term opening/closing dates and resumption dates remain configurable by the school.
+- Fee assessments become visible when the school configures or activates them. A payment due date is not required and must not be generated automatically.
+- Parents may pay at any time. Full payment and instalments may be supported according to the school's own fee policy and the parent's arrangement with the school.
+- The dashboard may show assessed fees, payments, credits, refunds and the outstanding balance. It must not label a balance as overdue solely because time has passed.
+- No automatic late fee, interest, penalty, student access restriction, examination restriction, class restriction or school-service restriction may be triggered by an unpaid balance.
+- Optional reminders may be sent only as neutral account notifications and must not imply a compulsory platform deadline.
+- A school may record a separately agreed payment arrangement for its own administration, but that arrangement does not create a GKE-enforced deadline or automated penalty.
+- Legacy due-date fields must not be used for enforcement. New SchoolPay schemas and interfaces should omit payment-deadline fields.
+
+This rule applies to onboarding, fee setup, parent portal, notifications, reports, API validation, payment logic, documentation and acceptance tests. Any later change requires an explicit product decision by the platform owner.
+
 ## 13. School calendar, term setup and student-specific fee configuration
 
 The school onboarding and student-enrolment workflow must include a clear academic calendar and fee-configuration process. The school provides its actual operating dates and charges; GKE structures, validates, stores and applies them automatically.
@@ -200,8 +215,8 @@ During school registration or first-time SchoolPay setup, the authorised school 
 - Country and state/province/region, plus the relevant local education area where applicable.
 - Academic session name (for example, 2027/2028).
 - The school's term structure: Term 1, Term 2 and Term 3 by default, with configurable names or additional periods where the country's school system requires them.
-- For each term: opening/start date, closing/end date, resumption date or resumption month, payment due date and status (planned, open, closed).
-- Optional holidays, mid-term breaks and examination periods where they affect fee deadlines or school operations.
+- For each term: opening/start date, closing/end date, resumption date or resumption month, and status (planned, open, closed).
+- Optional holidays, mid-term breaks and examination periods where they affect school operations.
 - The date on which the next term's fee assessment should become visible to parents.
 
 GKE must provide a country- and state-aware calendar template or suggested dates where reliable official education-calendar data is available. A state calendar is a reference, not an automatic legal or operational assumption: public and private schools may follow different calendars, and schools may have approved variations. The school administrator must review and confirm its actual dates before the calendar becomes active. GKE must display the source and applicable school year for any official calendar template and must not invent dates where no verified source exists.
@@ -213,7 +228,7 @@ For each academic session and term, the school administrator configures the fee 
 - Amount and currency.
 - Whether it is compulsory, optional or conditional.
 - Applicable class, campus or student group.
-- Due date and any approved instalment schedule.
+- Whether the school permits instalments and the agreed instalment arrangement, if applicable.
 - Whether the charge is recurring or one-off.
 
 The school may use a standard class fee schedule and apply it to many students, then make authorised student-specific adjustments for scholarships, discounts, agreed instalments or special services. GKE must preserve the original assessment and record every adjustment, its reason, the authorised staff member and timestamp.
