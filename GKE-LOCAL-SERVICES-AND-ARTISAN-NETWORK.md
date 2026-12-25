@@ -165,18 +165,25 @@ Reviews:
 
 ## 8. Business model and fairness
 
-GKE Local's first objective is to create real work opportunities and useful local discovery, not to extract a fee before providers have customers.
+GKE Local uses a registration-and-advertising model for its initial Nigeria launch.
 
-Recommended launch policy:
-- Free basic provider registration and profile.
-- Free basic search visibility.
+### Approved starting commercial policy
+- One-time artisan registration fee: **₦5,000**. This is paid once for the artisan's GKE Local registration, not for every job, enquiry or customer.
+- Basic profile and ordinary directory visibility are covered by the one-time registration.
 - No mandatory commission on jobs arranged and paid directly between customer and provider.
-- Later optional paid services may include clearly labelled promoted placement, enhanced business pages, verified portfolio features or subscription tools.
-- If GKE later processes a booking or payment, any service fee/commission must be disclosed before the customer confirms and must be governed by a separate provider agreement.
-- Do not automatically apply the existing 10% book marketplace commission to local service work.
-- Do not introduce a 3–5% fee without a separate commercial decision and cost analysis.
+- Customers and artisans may agree to settle directly through POS, bank transfer or cash. GKE Local does not claim a commission on private transactions it does not process.
+- Optional recurring Premium Advertising Mode is separate from registration. Initial Nigeria launch prices:
+  - Premium Visibility: ₦3,000 per month.
+  - Featured Artisan: ₦5,000 per month.
+  - Business Promotion: ₦10,000 per month.
+- Premium placements must be visibly labelled as sponsored/featured and must not override relevance, service capability, verification status or customer safety.
+- Prices are initial commercial settings for testing and may be revised by the platform owner. Country-specific prices and tax treatment require separate configuration.
+- Registration payment and premium subscriptions must be processed through an approved payment provider. Do not mark a provider as paid or activate premium benefits from a browser-only confirmation; verify provider webhooks server-to-server and reconcile every payment.
+- Refund, cancellation, renewal, tax and consumer disclosures must be shown before payment. No recurring charge without explicit opt-in and clear renewal terms.
+- The existing 10% book marketplace commission does not apply to GKE Local.
+- Any future GKE-mediated service booking fee requires a separate commercial decision, provider agreement, payment integration and legal review.
 
-This approach allows low-income artisans and informal but lawful enterprises to participate without being excluded by an upfront subscription or a charge on every customer conversation.
+The one-time fee and optional advertising model lets GKE earn without trying to collect money from every artisan's private POS or cash transaction. The platform must deliver real profile, discovery and promotion value for the fees charged.
 
 ## 9. Proposed platform data model
 
