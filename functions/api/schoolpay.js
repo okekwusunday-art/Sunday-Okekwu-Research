@@ -108,6 +108,47 @@ export async function onRequest(ctx){
    return json({ok:true,message:"Collection-account details were encrypted and submitted for manual verification. Online payments remain disabled until verification and an approved provider route are completed."},201);
   }catch{return json({error:"The collection-account submission could not be saved. No payment route was activated."},409);}
  }
+ if(action==="edit-school-record"){
+  const type=clean(b.recordType,30),recordId=clean(b.recordId,80);
+  if(!recordId)return json({error:"Record ID is required."},400);
+  const roles={student:["owner","administrator","registrar"],guardian:["owner","administrator","registrar"],class:["owner","administrator","registrar"],term:["owner","administrator","registrar"],fee:["owner","administrator","registrar","bursar"]};
+  if(!roles[type])return json({error:"This record type cannot be edited here."},400);
+  if(!roles[type].includes(member.school_role))return json({error:"Your school role does not permit editing this record."},403);
+  try{
+   if(type==="student"){
+    const first=clean(b.firstName,80),last=clean(b.lastName,80),other=clean(b.otherNames,100),admission=clean(b.admissionReference,80)||null,classId=clean(b.classId,80)||null,status=clean(b.studentStatus,20);
+    if(!first||!last||!["active","transferred","graduated","withdrawn","archived"].includes(status))return json({error:"Enter a first name, last name and valid student status."},400);
+    if(classId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(classId,schoolId).first())return json({error:"Selected class does not belong to this school."},400);
+    const old=await env.GKE_DB.prepare("SELECT id FROM gke_students WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Student record not found."},404);
+    await env.GKE_DB.prepare("UPDATE gke_students SET first_name=?,last_name=?,other_names=?,admission_reference=?,class_id=?,student_status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND school_id=?").bind(first,last,other,admission,classId,status,recordId,schoolId).run();
+   }else if(type==="guardian"){
+    const name=clean(b.guardianName,160),email=clean(b.guardianEmail,254).toLowerCase(),phone=clean(b.guardianPhone,30).replace(/[ ()-]/g,""),relationship=clean(b.relationship,40);
+    if(!name||(!email&&!phone)|| (email&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) || (phone&&!/^\\+?[0-9]{7,24}$/.test(phone)) || !["parent","guardian","other_authorised_adult"].includes(relationship))return json({error:"Enter a name, valid email or phone number, and relationship."},400);
+    const old=await env.GKE_DB.prepare("SELECT id,guardian_email,guardian_phone FROM gke_student_guardians WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Guardian record not found."},404);
+    const changed=String(old.guardian_email||"").toLowerCase()!==email||String(old.guardian_phone||"")!==phone;
+    await env.GKE_DB.prepare("UPDATE gke_student_guardians SET guardian_name=?,guardian_email=?,guardian_phone=?,relationship=?,verification_status=CASE WHEN ?=1 THEN 'unverified' ELSE verification_status END,consent_recorded_at=CASE WHEN ?=1 THEN NULL ELSE consent_recorded_at END WHERE id=? AND school_id=?").bind(name,email||null,phone||null,relationship,changed?1:0,changed?1:0,recordId,schoolId).run();
+   }else if(type==="class"){
+    const name=clean(b.className,80),campus=clean(b.campusName,100);if(!name)return json({error:"Class name is required."},400);
+    const old=await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Class record not found."},404);
+    await env.GKE_DB.prepare("UPDATE gke_school_classes SET class_name=?,campus_name=? WHERE id=? AND school_id=?").bind(name,campus,recordId,schoolId).run();
+   }else if(type==="term"){
+    const session=clean(b.academicSession,40),term=clean(b.termName,40),start=clean(b.startsOn,10),end=clean(b.endsOn,10),resume=clean(b.resumesOn,10);
+    const validDate=v=>{if(!v)return true;if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(v))return false;const [y,m,d]=v.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;};
+    if(!session||!term||!validDate(start)||!validDate(end)||!validDate(resume)||(start&&end&&start>end))return json({error:"Enter a valid session, term and calendar dates."},400);
+    const old=await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Academic term not found."},404);
+    await env.GKE_DB.prepare("UPDATE gke_school_terms SET academic_session=?,term_name=?,starts_on=?,ends_on=?,resumes_on=? WHERE id=? AND school_id=?").bind(session,term,start||null,end||null,resume||null,recordId,schoolId).run();
+   }else if(type==="fee"){
+    const name=clean(b.feeName,120),category=clean(b.category,50),amount=Number(b.amount),currency=clean(b.currency,3).toUpperCase(),feeType=clean(b.feeType,20),termId=clean(b.termId,80)||null,classId=clean(b.classId,80)||null;
+    if(!name||!Number.isSafeInteger(amount)||amount<0||amount>100000000000||!/^[A-Z]{3}$/.test(currency)||!["compulsory","optional","conditional"].includes(feeType))return json({error:"Enter a valid fee name, amount in minor units, currency and fee type."},400);
+    if(termId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"Selected term does not belong to this school."},400);
+    if(classId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(classId,schoolId).first())return json({error:"Selected class does not belong to this school."},400);
+    const old=await env.GKE_DB.prepare("SELECT id FROM gke_school_fee_items WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Fee item not found."},404);
+    await env.GKE_DB.prepare("UPDATE gke_school_fee_items SET fee_name=?,fee_category=?,amount_minor=?,currency=?,fee_type=?,term_id=?,class_id=? WHERE id=? AND school_id=?").bind(name,category,amount,currency,feeType,termId,classId,recordId,schoolId).run();
+   }
+   await audit(env,schoolId,a.id,"school_record_edited",type,recordId,{changedFields:Object.keys(b).filter(k=>!["action","schoolId","recordType","recordId"].includes(k))});
+   return json({ok:true,message:type==="fee"?"Fee item updated. Existing student assessments and ledger entries were not changed. New fee settings apply to future assessments.":type==="guardian"?"Guardian details updated. If the verified email or phone changed, guardian verification was reset and must be completed again.":"Record updated successfully."});
+  }catch{return json({error:"The record could not be updated. Check for duplicate values and try again."},409);}
+ }
  if(action==="verify-guardian"){
   if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can verify a parent/guardian relationship."},403);
   const guardianId=clean(b.guardianId,80);
