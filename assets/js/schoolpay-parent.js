@@ -51,3 +51,6 @@ if(disputeForm)disputeForm.addEventListener("submit",async e=>{
  }catch(err){target.textContent=err.message;}
  finally{button.disabled=false;button.textContent="Send report to school";}
 });
+
+function parentPortalConnectivity(){const online=navigator.onLine;const lookup=form?.querySelector("button[type=submit]");const dispute=disputeForm?.querySelector("button[type=submit]");if(lookup)lookup.disabled=!online;if(dispute)dispute.disabled=!online;if(!online)showStatus("You are offline. Parent authentication, statement access and account reports require a live connection.","error");else if(status.textContent.startsWith("You are offline."))showStatus("Connection restored. You can now request the current student statement.");}
+addEventListener("online",parentPortalConnectivity);addEventListener("offline",parentPortalConnectivity);parentPortalConnectivity();
