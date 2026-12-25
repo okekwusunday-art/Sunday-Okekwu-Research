@@ -15,6 +15,8 @@ MIGRATIONS = [
     ROOT / "migrations/0008_account_about_yourself.sql",
     ROOT / "migrations/0009_platform_commission_setting.sql",
     ROOT / "migrations/0010_founder_email_verification.sql",
+    ROOT / "migrations/0011_paystack_checkout.sql",
+    ROOT / "migrations/0012_publisher_sales_attribution.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -24,6 +26,7 @@ REQUIRED_TABLES = {
     "imported_articles", "site_publications", "password_credentials",
     "auth_sessions", "support_tickets", "account_reviews",
     "affiliate_codes", "affiliate_clicks", "password_reset_tokens", "founder_email_codes", "platform_settings",
+    "publication_orders", "payment_webhook_events",
 }
 
 def main():
@@ -52,7 +55,8 @@ def main():
         "affiliate_codes": {"account_id", "referral_code"},
         "affiliate_clicks": {"referral_code", "landing_path", "created_at"},
         "founder_email_codes": {"email", "code_hash", "attempts", "expires_at", "used_at"},
-        "site_publications": {"id", "content_type", "title", "body", "publication_status", "published_at"},
+        "site_publications": {"id", "content_type", "title", "body", "publication_status", "published_at", "owner_account_id"},
+        "publication_orders": {"id", "publication_id", "buyer_email", "amount_minor", "payment_reference", "seller_account_id"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
