@@ -1,0 +1,256 @@
+# GKE Local — Local Services and Artisan Network
+**Product design specification | 25 December 2026**
+
+## 1. Purpose and positioning
+
+GKE Local is a location-aware service-discovery and business-opportunity network connecting people who need practical work done with artisans, technicians, independent professionals, mobile service operators and small local businesses.
+
+It is a distinct GKE division. It is not merely a classified-advertising page and it is not the same transaction model as the books and products marketplace.
+
+The core proposition is: **find a capable service provider near the place where the work is needed, understand what they do, and contact them directly.**
+
+It serves both customers who need a service, including people stranded in unfamiliar towns or travelling between states, and artisans and small enterprises that need visibility, customers and a credible digital record of their work.
+
+## 2. Core use case: roadside breakdown
+
+A driver travelling from Lagos towards Kogi experiences a vehicle breakdown in an unfamiliar town.
+
+1. The driver opens GKE Local.
+2. The driver allows device location access, or enters the current state, LGA, town or community manually.
+3. The driver selects Mechanic → Roadside vehicle repair.
+4. GKE searches active provider listings around that location.
+5. The driver sees the closest relevant providers, distance, service coverage, mobile/roadside capability, working status, indicative call-out fee and verified contact methods.
+6. The driver calls, opens WhatsApp or emails the provider.
+7. The driver and provider agree the call-out fee, inspection, parts and labour before work begins.
+8. After the service, the customer may submit feedback linked to the service interaction.
+
+A mechanic who only works from a fixed workshop must not be presented as a roadside-response provider. Listings must distinguish workshop-only, mobile/home-visit and roadside assistance.
+
+## 3. Service categories
+
+Start with broad categories and searchable specialisations. The taxonomy must be editable by GKE administrators so it can expand without a code rewrite.
+
+### Vehicle and transport
+- Motor mechanics: engine, transmission, diagnostics, electrical faults.
+- Auto electricians, battery technicians and vehicle AC technicians.
+- Tyre repair, vulcanising, wheel alignment and roadside tyre assistance.
+- Panel beaters, spray painters, towing and recovery.
+- Motorcycle and tricycle mechanics.
+- Dispatch riders, courier operators and local delivery businesses.
+
+### Construction, installation and repairs
+- Electricians, plumbers, welders, fabricators.
+- Carpenters, furniture makers, roofers, tilers and masons.
+- Painters, POP/ceiling installers, aluminium and glass workers.
+- Solar, inverter, generator and appliance technicians.
+- CCTV, networking and other approved installation services.
+
+### Clothing and personal services
+- Tailors, fashion designers, garment repair and alterations.
+- Shoemakers, leather workers, laundry and dry cleaning.
+- Barbers, hairdressers, makeup artists and event service providers.
+
+### Home, office and business services
+- Cleaners, fumigators/pest-control operators, movers and relocation providers.
+- Phone and computer repairers, IT support and business equipment repair.
+- Caterers, cooks, decorators, photographers and event suppliers.
+- Other lawful trades and independent professional services.
+
+Some categories may require specific licences, permits or professional credentials. GKE must not represent an unverified provider as licensed.
+
+## 4. Provider registration and professional profile
+
+A provider profile should be a practical business asset and work portfolio, not a minimal classified advert.
+
+Required profile data:
+- Full legal/contact name and verified mobile telephone number.
+- Public display name or business/trading name.
+- Primary occupation, specialisations and additional skills.
+- State, LGA, town/community and operating base.
+- Service mode: fixed workshop/premises, mobile/home visit, roadside response, delivery/collection or remote service.
+- Service areas and maximum travel radius.
+- Working days, opening hours and current availability.
+- Telephone contact; optional WhatsApp and email contacts.
+- Short professional/business description and experience.
+- Indicative price, call-out fee or quotation-on-request setting.
+- Portfolio photographs, captions and examples of completed work.
+- Optional business registration, trade certificate, professional licence, references and other evidence where relevant.
+- Consent to publish chosen contact and business information.
+
+The provider should be able to edit skills, portfolio, availability, service area, fees and contact methods. Material changes to identity or verification evidence should trigger review.
+
+### Portfolio rules
+- Providers upload only work they own or have permission to display.
+- Images must not expose customers' private information, vehicle registration details, home addresses or faces without permission.
+- GKE may remove misleading, stolen, unlawful or unsafe content.
+- A photograph is evidence of displayed work, not automatic proof of competence.
+
+## 5. Customer discovery and search
+
+Search must support multiple location methods because GPS can be unavailable, inaccurate or denied.
+
+### Location modes
+1. Current device location, only after clear user permission.
+2. Manual state, LGA, town, community or landmark selection.
+3. Search around a named business/workshop location.
+4. Later phase: route-aware discovery along an inter-state journey.
+
+### Search filters
+- Service category and exact skill.
+- Distance radius, for example 5, 10, 25, 50 or 100 km, subject to available data.
+- Mobile/roadside versus fixed-premises service.
+- Open now / accepting jobs.
+- Price or call-out fee range, when supplied.
+- Verified contact and verification level.
+- Customer rating and review count, once genuine reviews exist.
+
+### Ranking
+Rank relevance before distance alone:
+1. Exact skill/category match.
+2. Whether the provider actually serves the requested location.
+3. Mobile/roadside capability when the job requires it.
+4. Availability.
+5. Distance.
+6. Trust and review signals.
+
+Paid promotion must never secretly override safety or relevance. Sponsored placement, if later introduced, must be clearly labelled and must not make an unqualified provider appear verified.
+
+### Result card
+Display provider/business name and occupation; main skills and short work description; approximate distance and service area; fixed workshop, mobile, home visit or roadside capability; open/availability status and last updated time; indicative call-out fee or quotation-on-request; verification labels with exact meaning; portfolio preview and genuine review information; and call, WhatsApp and email actions where each contact method is supplied and verified as appropriate.
+
+Do not publish a provider's private home address by default. Show a workshop/business address only when the provider explicitly chooses to publish it. Public discovery should use an approximate location or service-area centroid; exact coordinates are used internally for proximity calculations and protected from public scraping.
+
+## 6. Contact and service workflow
+
+GKE Local should not require a customer to pay online merely to obtain a provider's telephone number.
+
+Initial contact options:
+- Tap-to-call using the provider's published telephone number.
+- WhatsApp link, if the provider has supplied and confirmed that number.
+- Email link, if supplied.
+- Optional in-platform service request form in a later release.
+
+A service request, when enabled, should record the customer's requested service and description; requested location and preferred time; optional customer photographs; provider selected and contact channel; and status: sent, accepted, declined, customer contacted, completed, cancelled or disputed.
+
+The parties agree the scope, parts, labour, travel fee, timing and payment method. GKE must clearly distinguish an indicative price from a binding quote.
+
+## 7. Trust, safety and verification
+
+Verification must be tiered and accurately described. Phone verification alone is not proof of skill, identity or professional licensing.
+
+Suggested labels:
+- **Phone verified:** control of the mobile number has been confirmed by OTP.
+- **Identity checked:** identity documents or an approved identity-check result have been reviewed.
+- **Business details checked:** submitted business details have been reviewed.
+- **Credential checked:** a specified trade/professional certificate or licence has been checked, including issuer and expiry where applicable.
+- **Customer feedback:** rating/review evidence from recorded service interactions.
+
+GKE must not display a generic fully verified badge unless the exact checks are defined and completed.
+
+Safety controls:
+- Provider reporting and customer reporting.
+- Block and moderation process for impersonation, fraud, harassment, threats and unsafe work.
+- Evidence retention and an auditable complaint case.
+- Rate limits against fake accounts, spam and contact scraping.
+- Clear warnings to agree fees and scope before work starts.
+- No public display of identity documents, private home coordinates or bank details.
+- Category-specific licence/permit checks where Nigerian or destination-country law requires them.
+- Emergency disclaimer: GKE Local is a discovery/contact platform, not an emergency-response service and does not guarantee provider availability, arrival time, safety or quality.
+
+Reviews:
+- Reviews should be linked to a recorded service request or a verified interaction.
+- No purchased reviews, self-reviews or review manipulation.
+- Providers may respond to reviews and request moderation of abusive or demonstrably false content.
+- Ratings must be shown with review counts and should not be treated as proof of competence.
+
+## 8. Business model and fairness
+
+GKE Local's first objective is to create real work opportunities and useful local discovery, not to extract a fee before providers have customers.
+
+Recommended launch policy:
+- Free basic provider registration and profile.
+- Free basic search visibility.
+- No mandatory commission on jobs arranged and paid directly between customer and provider.
+- Later optional paid services may include clearly labelled promoted placement, enhanced business pages, verified portfolio features or subscription tools.
+- If GKE later processes a booking or payment, any service fee/commission must be disclosed before the customer confirms and must be governed by a separate provider agreement.
+- Do not automatically apply the existing 10% book marketplace commission to local service work.
+- Do not introduce a 3–5% fee without a separate commercial decision and cost analysis.
+
+This approach allows low-income artisans and informal but lawful enterprises to participate without being excluded by an upfront subscription or a charge on every customer conversation.
+
+## 9. Proposed platform data model
+
+Build the service network as separate modules, with foreign keys to the existing GKE account system where practical.
+
+Proposed records:
+- gke_service_categories: hierarchical category and skill taxonomy, active/inactive status.
+- gke_service_providers: provider profile, account ownership, display name, description, verification state, publication status.
+- gke_provider_skills: provider-to-category/specialisation mapping.
+- gke_provider_locations: workshop/service base coordinates, address visibility, location precision and public-display settings.
+- gke_provider_service_areas: states, LGAs, towns and radius/coverage settings.
+- gke_provider_contacts: phone, WhatsApp, email and verification/visibility status.
+- gke_provider_hours: working hours and availability settings.
+- gke_provider_portfolio: image/file reference, caption, ownership/permission declaration, moderation state.
+- gke_service_requests: customer request, provider, service location, schedule and status.
+- gke_service_reviews: rating, review, linked request and moderation status.
+- gke_service_reports: abuse, fraud, safety and dispute reports.
+- gke_provider_verification: evidence type, reviewer, result, expiry and audit trail.
+
+The data model is a proposal. Before creating migrations, inspect the latest production schema and authentication/ownership rules. Do not store identity documents or sensitive location data in publicly readable tables.
+
+## 10. Geospatial design
+
+For the initial Nigerian release, store latitude and longitude for a provider's business/service base and use a server-side distance calculation (Haversine) with a bounding-box pre-filter to reduce candidates. Filter by service area and service mode before ranking.
+
+Location safeguards:
+- Ask for location permission only when the customer chooses nearby search.
+- Provide manual location entry as an equal alternative.
+- Do not retain a customer's live location longer than needed for the search/request.
+- Never expose raw provider coordinates in public API responses.
+- Do not treat GPS accuracy as guaranteed; show approximate distance.
+- Add route-aware search as a later feature after ordinary nearby discovery works reliably.
+
+## 11. Initial rollout
+
+### Phase 1 — Local discovery foundation
+- Service categories and specialisations.
+- Provider registration using existing verified account/phone controls.
+- Provider profile and portfolio.
+- State/LGA/town search plus optional nearby GPS search.
+- Results with call, WhatsApp and email contact.
+- Basic admin moderation and provider status.
+- Free basic listing.
+
+### Phase 2 — Trust and work records
+- Tiered identity/business/credential checks.
+- Service request records.
+- Completed-service confirmation.
+- Genuine reviews, provider responses and complaints.
+- Provider dashboard for enquiries and profile performance.
+
+### Phase 3 — Advanced commerce
+- Route-aware discovery for travellers.
+- Appointment scheduling and dispatch coordination.
+- Optional in-platform deposits/payments through approved payment partners.
+- Transparent booking fees/commission only where GKE actually facilitates the transaction.
+- Business analytics and optional promoted listings.
+
+Do not build a nationwide directory with fake seed providers. Launch with real provider registrations, clear coverage and honest availability.
+
+## 12. Launch acceptance criteria
+
+GKE Local is not ready to launch until:
+1. A provider can register, verify a mobile number, create a profile and submit it for review.
+2. An administrator can approve, reject, suspend or request corrections with an audit record.
+3. A customer can search by service and manual location without enabling GPS.
+4. A customer can optionally search near their current location after granting permission.
+5. Results show relevant providers and approximate distance without exposing private coordinates.
+6. Call, WhatsApp and email actions work only for contact methods the provider has chosen to publish.
+7. A provider can accurately state whether they are workshop-only, mobile or roadside.
+8. Reporting, moderation, privacy controls and abuse rate limits work.
+9. No false claims are made about provider certification, guaranteed arrival, job quality or payment protection.
+10. Service listings and fees are kept separate from the existing book/product commission rules.
+
+## 13. Operating principle
+
+GKE Local should make local skill economically visible. A skilled person in a small town should have a fair opportunity to be found by a customer who needs that skill. The platform should reward accurate information, real work, safe conduct and reliable contact—not merely the ability to pay for advertising.
