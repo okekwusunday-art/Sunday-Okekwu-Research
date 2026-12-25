@@ -3,11 +3,11 @@ const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
-async function encryptAccountReference(value,secret){
+async function encryptAccountReference(value,secret,schoolId){
  const raw=Uint8Array.from(atob(secret.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-secret.length%4)%4)),x=>x.charCodeAt(0));
  if(raw.length!==32)throw new Error("GKE_SCHOOLPAY_ENCRYPTION_KEY must decode to exactly 32 bytes.");
  const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
- const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(value));
+ const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode(schoolId)},key,enc.encode(value));
  return b64(new Uint8Array([...iv,...new Uint8Array(cipher)]));
 }
 const clean=(v,n=200)=>String(v??"").trim().slice(0,n);
@@ -99,7 +99,7 @@ export async function onRequest(ctx){
   if(bankName.length<2||accountName.length<2||accountNumber.length<8||accountNumber.length>34||!/^[A-Z]{3}$/.test(currency))return json({error:"Enter a valid bank name, account name, account number and three-letter currency."},400);
   const secret=String(env.GKE_SCHOOLPAY_ENCRYPTION_KEY||"").trim();
   if(!secret)return json({error:"Secure collection-account storage is not configured yet. GKE must first add the SchoolPay encryption key in Cloudflare Pages secrets. No bank details were stored."},503);
-  let encrypted;try{encrypted=await encryptAccountReference(accountNumber,secret);}catch{return json({error:"The SchoolPay encryption key is invalid. No bank details were stored."},503);}
+  let encrypted;try{encrypted=await encryptAccountReference(accountNumber,secret,schoolId);}catch{return json({error:"The SchoolPay encryption key is invalid. No bank details were stored."},503);}
   const recordId=id(),masked="••••"+accountNumber.slice(-4);
   try{
    await env.GKE_DB.prepare("INSERT INTO gke_school_bank_accounts(id,school_id,provider_name,encrypted_account_reference,masked_account_number,account_name,bank_name,currency,verification_status,is_active,created_by) VALUES(?,?,'manual_review',?,?,?,?,?,'pending',0,?)").bind(recordId,schoolId,encrypted,masked,accountName,bankName,currency,a.id).run();
