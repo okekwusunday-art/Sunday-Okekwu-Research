@@ -119,6 +119,19 @@ export async function onRequest(ctx){
   await audit(env,schoolId,a.id,"guardian_relationship_verified","guardian",guardianId,{studentId:guardian.student_id,verificationMethod:"school_staff_review"});
   return json({ok:true,message:"Guardian relationship marked as school-verified. Parent portal access still requires a signed-in GKE account with a verified matching contact."});
  }
+ if(action==="record-offline-payment"){
+  if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only school owners, administrators or bursars can record a school-received payment."},403);
+  const studentId=clean(b.studentId,80),amount=Number(b.amount),currency=clean(b.currency||"NGN",3).toUpperCase(),reference=clean(b.receiptReference,100),description=clean(b.description||"School-recorded offline payment",180);
+  if(!studentId||!Number.isSafeInteger(amount)||amount<1||amount>100000000000||!/^[A-Z]{3}$/.test(currency)||reference.length<3)return json({error:"Choose a student and enter a positive amount in minor units, currency and a unique receipt or bank reference."},400);
+  const student=await env.GKE_DB.prepare("SELECT id FROM gke_students WHERE id=? AND school_id=?").bind(studentId,schoolId).first();
+  if(!student)return json({error:"Student not found in this school."},404);
+  const entryId=id(),sourceReference="offline:"+reference;
+  try{
+   await env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,'offline_payment',?,?,0,?,?,?)").bind(entryId,schoolId,studentId,sourceReference,description,amount,currency,a.id).run();
+   await audit(env,schoolId,a.id,"offline_payment_recorded","student_ledger_entry",entryId,{studentId,amountMinor:amount,currency,receiptReference:reference});
+   return json({ok:true,message:"Offline payment recorded as a school-entered credit. It is not represented as a provider-confirmed online payment.",entryId},201);
+  }catch{return json({error:"This receipt or bank reference may already have been recorded. No duplicate credit was created."},409);}
+ }
  if(action==="assess-fees"){
   if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only school owners, administrators or bursars can assess fees."},403);
   const studentId=clean(b.studentId,80),termId=clean(b.termId,80)||null;
