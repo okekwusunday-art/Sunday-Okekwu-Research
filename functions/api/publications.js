@@ -66,7 +66,12 @@ export async function onRequestPost({ request, env }) {
   const relatedCoverUrl = validUrl(body.relatedBookCoverUrl);
   const relatedPurchaseUrl = validUrl(body.relatedBookPurchaseUrl);
   if ([purchaseUrl, coverUrl, relatedCoverUrl, relatedPurchaseUrl].includes(null)) return reply({ error: "Cover and purchase links must be valid HTTP or HTTPS URLs." }, 400);
-  if (type === "book" && !purchaseUrl) return reply({ error: "A book must have a valid purchase destination." }, 400);
+  const priceText = clean(body.price, 40);
+  const currency = clean(body.currency, 8).toUpperCase() || "NGN";
+  const numericPrice = Number(priceText);
+  const hasGkeCheckoutPrice = currency === "NGN" && Number.isFinite(numericPrice) && numericPrice > 0 && Math.round(numericPrice * 100) > 0;
+  if (type === "book" && !purchaseUrl && !hasGkeCheckoutPrice) return reply({ error: "Add a verified external purchase link, or set a positive NGN price to enable GKE Paystack checkout." }, 400);
+  if (type === "book" && priceText && (!Number.isFinite(numericPrice) || numericPrice < 0)) return reply({ error: "Enter a valid non-negative book price." }, 400);
   const relatedTitle = clean(body.relatedBookTitle, 180);
   if (type === "article" && relatedTitle && (!clean(body.relatedBookNote, 1000) || !relatedPurchaseUrl)) {
     return reply({ error: "A related book requires its relevance note and a valid purchase link." }, 400);
@@ -75,7 +80,7 @@ export async function onRequestPost({ request, env }) {
   const slug = slugify(title) + "-" + id.slice(0, 8);
   const values = [
     id, slug, type, title, author, clean(body.summary, 3000), clean(body.body, 50000),
-    coverUrl || "", clean(body.price, 40), clean(body.currency, 8) || "NGN",
+    coverUrl || "", priceText, currency,
     purchaseUrl || "", clean(body.format, 80), relatedTitle, clean(body.relatedBookAuthor, 120),
     clean(body.relatedBookNote, 1000), relatedCoverUrl || "", clean(body.relatedBookPrice, 40),
     clean(body.relatedBookCurrency, 8) || "NGN", relatedPurchaseUrl || "", status,
