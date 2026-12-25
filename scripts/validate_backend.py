@@ -18,6 +18,7 @@ MIGRATIONS = [
     ROOT / "migrations/0011_paystack_checkout.sql",
     ROOT / "migrations/0012_publisher_sales_attribution.sql",
     ROOT / "migrations/0013_affiliate_commission_setting.sql",
+    ROOT / "migrations/0014_gke_global_network_foundation.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -28,6 +29,10 @@ REQUIRED_TABLES = {
     "auth_sessions", "support_tickets", "account_reviews",
     "affiliate_codes", "affiliate_clicks", "password_reset_tokens", "founder_email_codes", "platform_settings",
     "publication_orders", "payment_webhook_events",
+    "gke_country_profiles", "gke_payment_providers", "gke_payment_routes",
+    "gke_commission_policies", "gke_beneficiaries", "gke_verification_cases",
+    "gke_settlement_requests", "gke_personal_transfers", "gke_ledger_transactions",
+    "gke_ledger_entries", "gke_digital_asset_controls", "gke_compliance_events",
 }
 
 def main():
@@ -58,6 +63,13 @@ def main():
         "founder_email_codes": {"email", "code_hash", "attempts", "expires_at", "used_at"},
         "site_publications": {"id", "content_type", "title", "body", "publication_status", "published_at", "owner_account_id"},
         "publication_orders": {"id", "publication_id", "buyer_email", "amount_minor", "payment_reference", "seller_account_id"},
+        "gke_country_profiles": {"country_code", "local_currency", "checkout_enabled", "personal_transfer_enabled"},
+        "gke_payment_routes": {"origin_country", "destination_country", "collection_currency", "settlement_currency", "route_status"},
+        "gke_beneficiaries": {"account_id", "encrypted_legal_name", "verification_status", "version_number"},
+        "gke_settlement_requests": {"account_id", "beneficiary_id", "idempotency_key", "settlement_status"},
+        "gke_personal_transfers": {"sender_account_id", "recipient_beneficiary_id", "transfer_status", "source_of_funds_status"},
+        "gke_ledger_entries": {"transaction_id", "ledger_account_code", "direction", "amount_minor", "currency"},
+        "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
@@ -76,7 +88,16 @@ def main():
     affiliate_default = db.execute("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").fetchone()
     if not affiliate_default or affiliate_default[0] != "0":
         raise SystemExit("Affiliate commission must default to zero until the founder configures a rate")
-    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns and commission defaults")
+    disabled_routes = db.execute("SELECT COUNT(*) FROM gke_payment_routes WHERE route_status != 'disabled'").fetchone()[0]
+    if disabled_routes:
+        raise SystemExit("New global payment routes must remain disabled until legal and provider approval")
+    crypto_enabled = db.execute("SELECT COUNT(*) FROM gke_digital_asset_controls WHERE asset_status != 'disabled' OR approved_payment_instrument != 0 OR custody_enabled != 0 OR transfer_enabled != 0").fetchone()[0]
+    if crypto_enabled:
+        raise SystemExit("Digital asset services must remain disabled by default")
+    remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
+    if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
+        raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
+    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns and safe-default controls")
     db.close()
 
 if __name__ == "__main__":
