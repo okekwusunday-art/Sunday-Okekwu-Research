@@ -233,7 +233,11 @@ if(action==="founder-setup"){
   if(existing){
    if(["suspended","closed"].includes(existing.account_status))return json({error:"The existing founder account is not active. Contact GKE support; no account details were changed."},403);
    const credentials=await env.GKE_DB.prepare("SELECT account_id FROM password_credentials WHERE account_id=?").bind(existing.id).first();
-   if(!credentials)return json({error:"The existing founder record has no password credential. It has been preserved; use the controlled account-recovery process before granting access."},409);
+   if(!credentials){
+    if(password.length<12||password.length>200)return json({error:"This existing founder record has no password yet. Enter a new password of at least 12 characters; no existing password will be replaced."},400);
+    const salt=random(16),hash=await passwordHash(password,salt);
+    await env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(existing.id,salt,hash).run();
+   }
    accountId=existing.id;
    await env.GKE_DB.batch([
     env.GKE_DB.prepare("UPDATE accounts SET account_status='active',email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),recovery_email=COALESCE(recovery_email,?),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(recoveryEmail,accountId),
