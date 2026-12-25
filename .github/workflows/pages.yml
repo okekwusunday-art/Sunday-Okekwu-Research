@@ -33,9 +33,9 @@ jobs:
           assert config.get("pages_build_output_dir") == ".", "Pages output must be repository root"
           databases = config.get("d1_databases", [])
           assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in databases), "GKE_DB binding is missing or incorrect"
-          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql"):
+          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql"):
               assert Path("migrations", name).is_file(), f"Missing migration: {name}"
-          print("PASS Cloudflare Pages output, D1 binding and all ten migrations")
+          print("PASS Cloudflare Pages output, D1 binding and all fourteen migrations")
           PY
 
       - name: Verify live production backend
