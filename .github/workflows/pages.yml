@@ -66,8 +66,14 @@ jobs:
                   if health.get("status") == "database_ready" and deployed_commit == expected_commit:
                       break
                   last_error = "Waiting for expected production commit " + str(expected_commit) + "; current status=" + str(health.get("status")) + ", deployed commit=" + str(deployed_commit)
+              except urllib.error.HTTPError as exc:
+                  try:
+                      response_body = exc.read().decode("utf-8", errors="replace")
+                  except Exception:
+                      response_body = "<response body unavailable>"
+                  last_error = "HTTP " + str(exc.code) + " from /api/health: " + response_body[:2000]
               except Exception as exc:
-                  last_error = str(exc)
+                  last_error = type(exc).__name__ + ": " + str(exc)
               time.sleep(10)
 
           if not health or health.get("status") != "database_ready" or health.get("deployment", {}).get("commit") != expected_commit:
