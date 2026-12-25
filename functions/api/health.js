@@ -53,6 +53,12 @@ export async function onRequestGet({ env }) {
       status: "backend_not_configured",
       database: "not_connected",
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
+      runtimeConfiguration: { d1Binding: "missing" },
+      deployment: {
+        branch: env && env.CF_PAGES_BRANCH || "unknown",
+        commit: env && env.CF_PAGES_COMMIT_SHA || "unknown"
+      },
+      diagnosticCode: "D1_BINDING_MISSING",
       note: "The production Pages environment needs the GKE_DB D1 binding."
     }, 503);
   }
@@ -97,13 +103,27 @@ export async function onRequestGet({ env }) {
       },
       note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email is sent by this diagnostic."
     }, ready ? 200 : 503);
-  } catch {
+  } catch (error) {
+    const errorName = error && typeof error.name === "string"
+      ? error.name.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60)
+      : "UnknownError";
+    const rawCode = error && (error.code || error.cause && error.cause.code);
+    const errorCode = typeof rawCode === "string"
+      ? rawCode.replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 60)
+      : null;
     return reply({
       service: "Global Knowledge Exchange API",
       status: "database_query_failed",
       database: "unavailable",
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
-      note: "The D1 binding exists, but a database query failed. Check the production binding and database availability."
+      runtimeConfiguration: { d1Binding: "present_but_query_failed" },
+      deployment: {
+        branch: env.CF_PAGES_BRANCH || "unknown",
+        commit: env.CF_PAGES_COMMIT_SHA || "unknown"
+      },
+      diagnosticCode: "D1_QUERY_FAILED",
+      databaseError: { name: errorName, code: errorCode },
+      note: "The D1 binding exists, but a database query failed. The error name and code are provided for diagnosis; secret values and raw database messages are withheld."
     }, 503);
   }
 }
