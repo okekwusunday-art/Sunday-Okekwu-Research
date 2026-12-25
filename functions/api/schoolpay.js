@@ -3,6 +3,13 @@ const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
+async function encryptAccountReference(value,secret){
+ const raw=Uint8Array.from(atob(secret.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-secret.length%4)%4)),x=>x.charCodeAt(0));
+ if(raw.length!==32)throw new Error("GKE_SCHOOLPAY_ENCRYPTION_KEY must decode to exactly 32 bytes.");
+ const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
+ const iv=crypto.getRandomValues(new Uint8Array(12)),cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,enc.encode(value));
+ return b64(new Uint8Array([...iv,...new Uint8Array(cipher)]));
+}
 const clean=(v,n=200)=>String(v??"").trim().slice(0,n);
 const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
 function randomCode(bytes=10){const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const a=new Uint8Array(bytes);crypto.getRandomValues(a);return Array.from(a,x=>alphabet[x%alphabet.length]).join("");}
@@ -17,14 +24,14 @@ export async function onRequest(ctx){
   const schools=await env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.verification_status,s.operating_status,m.school_role FROM gke_school_users m JOIN gke_schools s ON s.id=m.school_id WHERE m.account_id=? AND m.membership_status='active' ORDER BY s.created_at DESC").bind(a.id).all();
   const selected=clean(u.searchParams.get("schoolId"),80);if(!selected)return json({schools:schools.results||[]});
   const selectedMembership=await membership(env,selected,a.id);if(!selectedMembership)return json({error:"School access denied."},403);
-  const [terms,classes,students,fees,guardians]=await Promise.all([
+  const [terms,classes,students,fees,guardians,bankAccounts]=await Promise.all([
    env.GKE_DB.prepare("SELECT id,academic_session,term_name,starts_on,ends_on,resumes_on,term_status FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(selected).all(),
    env.GKE_DB.prepare("SELECT id,class_name,campus_name FROM gke_school_classes WHERE school_id=? ORDER BY class_name").bind(selected).all(),
    env.GKE_DB.prepare("SELECT st.id,st.first_name,st.last_name,st.other_names,st.admission_reference,st.student_status,cl.class_name,ac.code_hint FROM gke_students st LEFT JOIN gke_school_classes cl ON cl.id=st.class_id LEFT JOIN gke_student_access_codes ac ON ac.student_id=st.id AND ac.code_status='active' WHERE st.school_id=? ORDER BY st.last_name,st.first_name LIMIT 500").bind(selected).all(),
    env.GKE_DB.prepare("SELECT id,fee_name,fee_category,amount_minor,currency,fee_type,term_id,class_id,is_active FROM gke_school_fee_items WHERE school_id=? ORDER BY created_at DESC").bind(selected).all(),
-   ["owner","administrator","registrar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,student_id,guardian_name,guardian_email,guardian_phone,relationship,verification_status FROM gke_student_guardians WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]})
+   ["owner","administrator","registrar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,student_id,guardian_name,guardian_email,guardian_phone,relationship,verification_status FROM gke_student_guardians WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]}),\n   ["owner","administrator"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,provider_name,masked_account_number,account_name,bank_name,currency,verification_status,is_active,created_at FROM gke_school_bank_accounts WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]})
   ]);
-  return json({schools:schools.results||[],selectedSchoolId:selected,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[]});
+  return json({schools:schools.results||[],selectedSchoolId:selected,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[]});
  }
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400)}
@@ -82,6 +89,20 @@ export async function onRequest(ctx){
    env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,'assessment',?,?,?,0,?,?)").bind(id(),schoolId,studentId,assessmentId,fee.fee_name,fee.amount_minor,fee.currency,a.id)
   );}
   try{await env.GKE_DB.batch(batch);await audit(env,schoolId,a.id,"student_created_and_code_issued","student",studentId,{classId,assessedFeeCount:(fees.results||[]).length,guardianAdded:hasGuardian,codeHint:rawCode.slice(-4)});return json({ok:true,student:{id:studentId,firstName:first,lastName:last,classId},studentPaymentCode:rawCode,assessedFeeCount:(fees.results||[]).length,codeNotice:"Copy or print this code now and share it privately with the verified parent/guardian. The full code is shown only once."},201);}catch{return json({error:"Student record could not be saved. Check for a duplicate admission reference or fee configuration."},409);}
+ }
+ if(action==="submit-collection-account"){
+  if(!["owner","administrator"].includes(member.school_role))return json({error:"Only the school owner or an administrator can submit collection-account details."},403);
+  const bankName=clean(b.bankName,120),accountName=clean(b.accountName,160),accountNumber=clean(b.accountNumber,34).replace(/[^0-9]/g,""),currency=clean(b.currency||"NGN",3).toUpperCase();
+  if(bankName.length<2||accountName.length<2||accountNumber.length<8||accountNumber.length>34||!/^[A-Z]{3}$/.test(currency))return json({error:"Enter a valid bank name, account name, account number and three-letter currency."},400);
+  const secret=String(env.GKE_SCHOOLPAY_ENCRYPTION_KEY||"").trim();
+  if(!secret)return json({error:"Secure collection-account storage is not configured yet. GKE must first add the SchoolPay encryption key in Cloudflare Pages secrets. No bank details were stored."},503);
+  let encrypted;try{encrypted=await encryptAccountReference(accountNumber,secret);}catch{return json({error:"The SchoolPay encryption key is invalid. No bank details were stored."},503);}
+  const recordId=id(),masked="••••"+accountNumber.slice(-4);
+  try{
+   await env.GKE_DB.prepare("INSERT INTO gke_school_bank_accounts(id,school_id,provider_name,encrypted_account_reference,masked_account_number,account_name,bank_name,currency,verification_status,is_active,created_by) VALUES(?,?,'manual_review',?,?,?,?,?,'pending',0,?)").bind(recordId,schoolId,encrypted,masked,accountName,bankName,currency,a.id).run();
+   await audit(env,schoolId,a.id,"school_collection_account_submitted","collection_account",recordId,{bankName,accountName,maskedAccountNumber:masked,currency});
+   return json({ok:true,message:"Collection-account details were encrypted and submitted for manual verification. Online payments remain disabled until verification and an approved provider route are completed."},201);
+  }catch{return json({error:"The collection-account submission could not be saved. No payment route was activated."},409);}
  }
  if(action==="verify-guardian"){
   if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can verify a parent/guardian relationship."},403);
