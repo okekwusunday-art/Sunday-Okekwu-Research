@@ -1,0 +1,39 @@
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+const enc=new TextEncoder();
+const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
+const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
+const clean=(v,n=120)=>String(v??"").trim().slice(0,n);
+const id=()=>crypto.randomUUID();
+async function currentAccount(ctx){
+ const token=cookie(ctx.request);if(!token)return null;
+ const hash=await digest(token);
+ return await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.email_verified_at,a.phone_e164,a.phone_verified_at,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(hash).first();
+}
+export async function onRequest(ctx){
+ const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
+ const u=new URL(request.url);
+ if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
+ if(request.method!=="POST")return json({error:"Method not allowed."},405);
+ const account=await currentAccount(ctx);
+ if(!account||account.account_status!=="active")return json({error:"Sign in to your active GKE account to access the parent portal."},401);
+ const email=account.email_verified_at?String(account.email||"").toLowerCase():"";
+ const phone=account.phone_verified_at?String(account.phone_e164||""):"";
+ if(!email&&!phone)return json({error:"Verify the email address or telephone number on your GKE account before accessing a child's school record."},403);
+ let body;try{body=await request.json()}catch{return json({error:"Send a valid request."},400);}
+ const code=clean(body.studentPaymentCode,32).replace(/\s+/g,"").toUpperCase();
+ if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code))return json({error:"Enter the 12-character Student Payment Code supplied privately by the school."},400);
+ const codeHash=await digest(code);
+ const access=await env.GKE_DB.prepare("SELECT st.id AS student_id,st.first_name,st.last_name,st.other_names,st.student_status,cl.class_name,cl.campus_name,s.id AS school_id,s.display_name AS school_name,s.school_code,g.id AS guardian_id FROM gke_student_access_codes ac JOIN gke_students st ON st.id=ac.student_id AND st.school_id=ac.school_id JOIN gke_schools s ON s.id=st.school_id LEFT JOIN gke_school_classes cl ON cl.id=st.class_id JOIN gke_student_guardians g ON g.student_id=st.id AND g.school_id=st.school_id WHERE ac.code_hash=? AND ac.code_status='active' AND g.verification_status='verified' AND ((?<>'' AND lower(COALESCE(g.guardian_email,''))=?) OR (?<>'' AND COALESCE(g.guardian_phone,'')=?)) LIMIT 1").bind(codeHash,email,email,phone,phone).first();
+ if(!access)return json({error:"We could not verify access to this student account. Check the code and ensure the school has verified your parent/guardian contact. No student information has been disclosed."},403);
+ const [terms,assessments,ledger]=await Promise.all([
+  env.GKE_DB.prepare("SELECT academic_session,term_name,starts_on,ends_on,resumes_on FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(access.school_id).all(),
+  env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status='active' ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
+  env.GKE_DB.prepare("SELECT source_type,description,debit_minor,credit_minor,currency,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 250").bind(access.school_id,access.student_id).all()
+ ]);
+ const totals={};
+ for(const row of ledger.results||[]){const currency=row.currency;totals[currency]??={assessedMinor:0,paidAndCreditedMinor:0,balanceMinor:0};totals[currency].assessedMinor+=Number(row.debit_minor||0);totals[currency].paidAndCreditedMinor+=Number(row.credit_minor||0);totals[currency].balanceMinor+=Number(row.debit_minor||0)-Number(row.credit_minor||0);}
+ const eventId=id();
+ await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'parent_statement_accessed','student',?,?)").bind(eventId,access.school_id,account.id,access.student_id,JSON.stringify({accessMethod:"verified_guardian_account"})).run();
+ return json({ok:true,student:{firstName:access.first_name,lastName:access.last_name,otherNames:access.other_names,className:access.class_name,campusName:access.campus_name,status:access.student_status},school:{name:access.school_name,schoolCode:access.school_code},terms:terms.results||[],assessments:assessments.results||[],ledger:ledger.results||[],totals,collectionStatus:"not_enabled",message:"This is a read-only statement. Online school-fee collection will become available only after the school's collection account and payment-provider route have been verified."});
+}
