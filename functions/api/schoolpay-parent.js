@@ -20,12 +20,24 @@ export async function onRequest(ctx){
  const email=account.email_verified_at?String(account.email||"").toLowerCase():"";
  const phone=account.phone_verified_at?String(account.phone_e164||""):"";
  if(!email&&!phone)return json({error:"Verify the email address or telephone number on your GKE account before accessing a child's school record."},403);
+ const clientIp=request.headers.get("CF-Connecting-IP")||"";
+ if(!clientIp)return json({error:"Secure request verification is unavailable. Please retry through the official GKE website."},503);
+ const ipHash=await digest("schoolpay-parent-access:"+clientIp);
+ let limit;
+ try{limit=await env.GKE_DB.prepare("SELECT failed_attempts,blocked_until FROM gke_schoolpay_parent_access_limits WHERE ip_hash=?").bind(ipHash).first();}
+ catch{return json({error:"Parent portal access controls are not ready. The required database migration must be applied first."},503);}
+ if(limit?.blocked_until&&new Date(limit.blocked_until).getTime()>Date.now())return json({error:"Too many unsuccessful student-code attempts. Please wait 15 minutes before trying again."},429);
  let body;try{body=await request.json()}catch{return json({error:"Send a valid request."},400);}
  const code=clean(body.studentPaymentCode,32).replace(/\s+/g,"").toUpperCase();
- if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code))return json({error:"Enter the 12-character Student Payment Code supplied privately by the school."},400);
+ if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code)){await env.GKE_DB.prepare("INSERT INTO gke_schoolpay_parent_access_limits(ip_hash,failed_attempts,window_started_at) VALUES(?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(ip_hash) DO UPDATE SET failed_attempts=CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN 1 ELSE failed_attempts+1 END,window_started_at=CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE window_started_at END,blocked_until=CASE WHEN (CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN 1 ELSE failed_attempts+1 END)>=10 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now','+15 minutes') ELSE blocked_until END,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(ipHash).run();
+  return json({error:"Enter the 12-character Student Payment Code supplied privately by the school."},400);
+ }
  const codeHash=await digest(code);
  const access=await env.GKE_DB.prepare("SELECT st.id AS student_id,st.first_name,st.last_name,st.other_names,st.student_status,cl.class_name,cl.campus_name,s.id AS school_id,s.display_name AS school_name,s.school_code,g.id AS guardian_id FROM gke_student_access_codes ac JOIN gke_students st ON st.id=ac.student_id AND st.school_id=ac.school_id JOIN gke_schools s ON s.id=st.school_id LEFT JOIN gke_school_classes cl ON cl.id=st.class_id JOIN gke_student_guardians g ON g.student_id=st.id AND g.school_id=st.school_id WHERE ac.code_hash=? AND ac.code_status='active' AND g.verification_status='verified' AND ((?<>'' AND lower(COALESCE(g.guardian_email,''))=?) OR (?<>'' AND COALESCE(g.guardian_phone,'')=?)) LIMIT 1").bind(codeHash,email,email,phone,phone).first();
- if(!access)return json({error:"We could not verify access to this student account. Check the code and ensure the school has verified your parent/guardian contact. No student information has been disclosed."},403);
+ if(!access){await env.GKE_DB.prepare("INSERT INTO gke_schoolpay_parent_access_limits(ip_hash,failed_attempts,window_started_at) VALUES(?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(ip_hash) DO UPDATE SET failed_attempts=CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN 1 ELSE failed_attempts+1 END,window_started_at=CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE window_started_at END,blocked_until=CASE WHEN (CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN 1 ELSE failed_attempts+1 END)>=10 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now','+15 minutes') ELSE blocked_until END,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(ipHash).run();
+  return json({error:"We could not verify access to this student account. Check the code and ensure the school has verified your parent/guardian contact. No student information has been disclosed."},403);
+ }
+ await env.GKE_DB.prepare("DELETE FROM gke_schoolpay_parent_access_limits WHERE ip_hash=?").bind(ipHash).run();
  const [terms,assessments,ledger]=await Promise.all([
   env.GKE_DB.prepare("SELECT academic_session,term_name,starts_on,ends_on,resumes_on FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(access.school_id).all(),
   env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status='active' ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
