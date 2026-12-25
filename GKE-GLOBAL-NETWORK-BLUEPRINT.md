@@ -25,6 +25,31 @@ GKE is designed as a country-aware network for cross-border commerce, personal t
 - Provider charges, FX costs, taxes and GKE revenue are separate ledger components.
 - Never describe a provider charge as GKE revenue.
 
+## Approved commercial direction — international marketplace and business payments
+
+The initial GKE platform fee for both international marketplace transactions and business-to-business commercial payments is **2% of the eligible transaction value**, subject to country-specific legal review, provider capability, and activation approval for each route. This is a commercial policy decision for the product design; it does not mean that a payment route is live or that GKE is authorised to provide regulated payment services.
+
+### Fee allocation
+
+- **International marketplace sale:** the 2% GKE fee is deducted from the seller's disclosed sale proceeds. For a 100,000-unit transaction in the settlement currency, GKE's fee is 2,000 and the seller's amount before provider charges, taxes, refunds or other disclosed adjustments is 98,000.
+- **Business-to-business payment:** the 2% GKE fee is charged to the paying business in addition to the agreed supplier invoice amount. For a 100,000-unit supplier invoice, the payer pays 102,000 before any separately disclosed provider charges or taxes, and the supplier receives the agreed 100,000 through the authorised provider.
+- The checkout/invoice must show the commercial amount, GKE fee, provider charges, FX cost/rate where applicable, taxes and recipient net amount separately before the payer authorises payment.
+- The fee must be collected through a provider-supported platform commission, application-fee or split-settlement facility. GKE must not collect by secretly diverting recipient funds, holding customer deposits, or relying on an unverified browser redirect.
+- If a provider or country route cannot deduct and settle the GKE fee lawfully and reliably, that route must remain unavailable for GKE-mediated payment until a compliant collection method is implemented. Do not manually invoice users after the transaction as the default fee-collection mechanism.
+- The 2% is GKE revenue, not a provider fee. Provider processing charges, FX spread/fees and taxes are separate ledger entries and must not be counted as GKE commission.
+- No fee is earned on failed, cancelled or fully reversed transactions. Refunds, partial refunds, chargebacks and fee reversals must follow a documented policy and be reconciled against provider records.
+- **Existing book-sales policy conflict control:** the repository's existing 10% book marketplace commission is a separate established setting. Do not stack 2% and 10% on the same book transaction. Until the founder explicitly changes the book-sales setting, the existing 10% book commission remains in force for transactions governed by that policy; the new 2% rule applies to other eligible international marketplace transactions and B2B payments. Any later consolidation of book fees requires an explicit policy change and checkout disclosure.
+- Rates may be reviewed by country and service category, but no rate change may be activated without founder approval, updated disclosures, provider configuration and applicable legal review.
+
+### Collection and settlement flow
+
+1. The payer reviews the transaction, recipient, currency, GKE fee, provider/FX charges, taxes and expected recipient amount.
+2. GKE creates a unique transaction reference and sends the payment instruction to an approved provider for an enabled country/currency route.
+3. The provider processes collection and, where contractually supported, deducts the GKE platform fee and routes the recipient's proceeds to the recipient's verified bank account or provider account.
+4. The provider settles GKE's fee to GKE's designated business settlement account under the provider agreement. GKE does not take custody of the recipient's funds.
+5. Server-to-server provider notifications are authenticated and processed idempotently. GKE reconciles the payer amount, GKE fee, provider charges, FX legs, tax and recipient settlement against provider statements.
+6. GKE displays confirmed statuses and receipts. It must not describe a payment as completed or a recipient as paid until supported by authoritative provider confirmation.
+
 ## Country and provider routing
 A route can be activated only after recording:
 - origin and destination countries;
