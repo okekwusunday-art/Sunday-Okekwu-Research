@@ -103,6 +103,10 @@ if(action==="phone-send-otp"){
  if(!/^\+[1-9]\d{7,14}$/.test(phone))return json({error:"Enter your mobile number in international format, including + and your country calling code."},400);
  const apiKey=String(env.TERMII_API_KEY||"").trim(),base=String(env.TERMII_BASE_URL||"").trim().replace(/\/$/,""),sender=String(env.TERMII_SENDER_ID||"").trim();
  if(!apiKey||!base||!sender)return json({error:"Telephone verification is not configured yet. GKE must finish its Termii account setup before registrations can be verified."},503);
+ const requestIp=String(request.headers.get("CF-Connecting-IP")||"unknown");
+ const requestFingerprint=await digest(apiKey+":ip:"+requestIp);
+ const ipRecent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM phone_verification_challenges WHERE request_fingerprint=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(requestFingerprint).first();
+ if(Number(ipRecent?.n||0)>=10)return json({error:"Too many verification requests from this connection. Try again later."},429);
  const existing=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE phone_e164=?").bind(phone).first();
  if(existing)return json({error:"This telephone number is already registered. Sign in or contact GKE support."},409);
  const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM phone_verification_challenges WHERE phone_e164=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(phone).first();
@@ -111,7 +115,7 @@ if(action==="phone-send-otp"){
  if(last&&Date.now()-Date.parse(last.created_at)<60000)return json({error:"Wait at least 60 seconds before requesting another code."},429);
  const challengeId=id(),otp=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
  const otpHash=await digest(apiKey+":"+challengeId+":"+otp);
- await env.GKE_DB.prepare("INSERT INTO phone_verification_challenges(id,phone_e164,otp_hash,expires_at) VALUES(?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))").bind(challengeId,phone,otpHash).run();
+ await env.GKE_DB.prepare("INSERT INTO phone_verification_challenges(id,phone_e164,request_fingerprint,otp_hash,expires_at) VALUES(?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))").bind(challengeId,phone,requestFingerprint,otpHash).run();
  try{
   const response=await fetch(base+"/api/sms/send",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({api_key:apiKey,to:phone.replace(/^\+/,""),from:sender,sms:"Your Global Knowledge Exchange verification code is "+otp+". It expires in 10 minutes. Do not share this code.",type:"plain",channel:"dnd"})});
   const result=await response.json().catch(()=>({}));
