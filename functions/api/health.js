@@ -41,7 +41,8 @@ const REQUIRED_TABLES = [
   "gke_ledger_transactions",
   "gke_ledger_entries",
   "gke_digital_asset_controls",
-  "gke_compliance_events"
+  "gke_compliance_events",
+  "phone_verification_challenges"
 ];
 
 const reply = (data, status = 200) =>
@@ -107,13 +108,14 @@ export async function onRequestGet({ env }) {
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
         transactionalEmailProvider: emailProviderStatus,
-        transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing"
+        transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing",
+        phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing"
       },
       deployment: {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email is sent by this diagnostic."
+      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
     }, ready ? 200 : 503);
   } catch (error) {
     const errorName = error && typeof error.name === "string"
