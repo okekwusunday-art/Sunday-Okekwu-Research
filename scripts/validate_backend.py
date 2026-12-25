@@ -19,6 +19,7 @@ MIGRATIONS = [
     ROOT / "migrations/0012_publisher_sales_attribution.sql",
     ROOT / "migrations/0013_affiliate_commission_setting.sql",
     ROOT / "migrations/0014_gke_global_network_foundation.sql",
+    ROOT / "migrations/0015_account_phone_verification.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -33,6 +34,7 @@ REQUIRED_TABLES = {
     "gke_commission_policies", "gke_beneficiaries", "gke_verification_cases",
     "gke_settlement_requests", "gke_personal_transfers", "gke_ledger_transactions",
     "gke_ledger_entries", "gke_digital_asset_controls", "gke_compliance_events",
+    "phone_verification_challenges",
 }
 
 def main():
@@ -53,9 +55,10 @@ def main():
         raise SystemExit("Missing expected tables: " + ", ".join(sorted(missing)))
 
     expected_columns = {
-        "accounts": {"id", "email", "display_name", "account_status", "email_verified_at", "recovery_email"},
+        "accounts": {"id", "email", "display_name", "account_status", "email_verified_at", "recovery_email", "phone_e164", "phone_verified_at"},
         "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
         "auth_sessions": {"token_hash", "account_id", "expires_at"},
+        "phone_verification_challenges": {"id", "phone_e164", "otp_hash", "attempts", "expires_at", "verified_at", "consumed_at"},
         "support_tickets": {"id", "email", "category", "message", "status"},
         "account_reviews": {"account_id", "reviewer_account_id", "decision"},
         "affiliate_codes": {"account_id", "referral_code"},
