@@ -16,4 +16,5 @@ function render(d){
  $("#pp-assessments").innerHTML=table(["Fee item","Academic term","Amount","Recorded"],(d.assessments||[]).map(x=>'<tr><td>'+esc(x.description)+'</td><td>'+esc([x.academic_session,x.term_name].filter(Boolean).join(" · ")||"General")+'</td><td>'+esc(money(x.amount_minor,x.currency))+'</td><td>'+esc(new Date(x.created_at).toLocaleDateString())+'</td></tr>'),"No fee assessments have been recorded.");
  $("#pp-ledger").innerHTML=table(["Date","Description","Record type","Debit","Credit"],(d.ledger||[]).map(x=>'<tr><td>'+esc(new Date(x.created_at).toLocaleString())+'</td><td>'+esc(x.description)+'</td><td>'+esc(x.source_type.replace(/_/g," "))+'</td><td>'+esc(money(x.debit_minor,x.currency))+'</td><td>'+esc(money(x.credit_minor,x.currency))+'</td></tr>'),"No account activity has been recorded.");
 }
-\nconst printButton=$("#pp-print");if(printButton)printButton.addEventListener("click",()=>window.print());\n
+
+const printButton=$("#pp-print");if(printButton)printButton.addEventListener("click",()=>window.print());
