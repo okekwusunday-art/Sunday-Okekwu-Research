@@ -22,7 +22,7 @@ export async function onRequest(ctx){
    env.GKE_DB.prepare("SELECT id,class_name,campus_name FROM gke_school_classes WHERE school_id=? ORDER BY class_name").bind(selected).all(),
    env.GKE_DB.prepare("SELECT st.id,st.first_name,st.last_name,st.other_names,st.admission_reference,st.student_status,cl.class_name,ac.code_hint FROM gke_students st LEFT JOIN gke_school_classes cl ON cl.id=st.class_id LEFT JOIN gke_student_access_codes ac ON ac.student_id=st.id AND ac.code_status='active' WHERE st.school_id=? ORDER BY st.last_name,st.first_name LIMIT 500").bind(selected).all(),
    env.GKE_DB.prepare("SELECT id,fee_name,fee_category,amount_minor,currency,fee_type,term_id,class_id,is_active FROM gke_school_fee_items WHERE school_id=? ORDER BY created_at DESC").bind(selected).all(),
-   ["owner","administrator","registrar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT student_id,guardian_name,guardian_email,guardian_phone,relationship,verification_status FROM gke_student_guardians WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]})
+   ["owner","administrator","registrar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,student_id,guardian_name,guardian_email,guardian_phone,relationship,verification_status FROM gke_student_guardians WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]})
   ]);
   return json({schools:schools.results||[],selectedSchoolId:selected,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[]});
  }
@@ -82,6 +82,18 @@ export async function onRequest(ctx){
    env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,'assessment',?,?,?,0,?,?)").bind(id(),schoolId,studentId,assessmentId,fee.fee_name,fee.amount_minor,fee.currency,a.id)
   );}
   try{await env.GKE_DB.batch(batch);await audit(env,schoolId,a.id,"student_created_and_code_issued","student",studentId,{classId,assessedFeeCount:(fees.results||[]).length,guardianAdded:hasGuardian,codeHint:rawCode.slice(-4)});return json({ok:true,student:{id:studentId,firstName:first,lastName:last,classId},studentPaymentCode:rawCode,assessedFeeCount:(fees.results||[]).length,codeNotice:"Copy or print this code now and share it privately with the verified parent/guardian. The full code is shown only once."},201);}catch{return json({error:"Student record could not be saved. Check for a duplicate admission reference or fee configuration."},409);}
+ }
+ if(action==="verify-guardian"){
+  if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can verify a parent/guardian relationship."},403);
+  const guardianId=clean(b.guardianId,80);
+  if(!guardianId)return json({error:"Guardian record is required."},400);
+  const guardian=await env.GKE_DB.prepare("SELECT id,student_id,guardian_name,guardian_email,guardian_phone,verification_status FROM gke_student_guardians WHERE id=? AND school_id=?").bind(guardianId,schoolId).first();
+  if(!guardian)return json({error:"Guardian record was not found in this school."},404);
+  if(!guardian.guardian_email&&!guardian.guardian_phone)return json({error:"Add a parent/guardian email or telephone number before verification."},400);
+  if(guardian.verification_status==="verified")return json({ok:true,message:"This guardian is already verified."});
+  await env.GKE_DB.prepare("UPDATE gke_student_guardians SET verification_status='verified',consent_recorded_at=COALESCE(consent_recorded_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=? AND school_id=?").bind(guardianId,schoolId).run();
+  await audit(env,schoolId,a.id,"guardian_relationship_verified","guardian",guardianId,{studentId:guardian.student_id,verificationMethod:"school_staff_review"});
+  return json({ok:true,message:"Guardian relationship marked as school-verified. Parent portal access still requires a signed-in GKE account with a verified matching contact."});
  }
  if(action==="assess-fees"){
   if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only school owners, administrators or bursars can assess fees."},403);
