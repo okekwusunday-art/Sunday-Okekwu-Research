@@ -65,7 +65,6 @@
   const stable=String(a.id||a.slug||index).replace(/[^a-zA-Z0-9_-]/g,'-');article.id='research-'+stable;
   const navigation=document.createElement('div');navigation.className='archive-reading-navigation';
   const back=document.createElement('a');back.href='research.html#published-archive';back.textContent='← Back to Research Library';navigation.append(back);
-  if(index>0){const previous=document.createElement('a');previous.href='#research-'+String(index>0?'': '').replace(/x/,'') ;previous.textContent='';}
   article.append(navigation);
   const meta=document.createElement('small');meta.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
   const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
