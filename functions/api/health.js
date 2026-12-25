@@ -35,8 +35,16 @@ const reply = (data, status = 200) =>
 
 export async function onRequestGet({ env }) {
   const founderEmailConfigured = Boolean(env && (env.GKE_FOUNDER_EMAIL || "okekwusunday@gmail.com"));
-  const emailProviderConfigured = Boolean(env && (env.RESEND_API_KEY || env.EMAIL));
-  const emailSenderConfigured = Boolean(env && env.GKE_EMAIL_FROM);
+  const cloudflareEmailBindingConfigured = Boolean(
+    env && env.EMAIL && typeof env.EMAIL.send === "function"
+  );
+  const resendConfigured = Boolean(
+    env && typeof env.RESEND_API_KEY === "string" && env.RESEND_API_KEY.trim()
+  );
+  const emailProviderConfigured = cloudflareEmailBindingConfigured || resendConfigured;
+  const emailSender = String(env && env.GKE_EMAIL_FROM || "").trim();
+  const emailSenderConfigured = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailSender);
+
   if (!env || !env.GKE_DB) {
     return reply({
       service: "Global Knowledge Exchange API",
@@ -57,6 +65,10 @@ export async function onRequestGet({ env }) {
     const missing = REQUIRED_TABLES.filter(name => !present.has(name));
     const ready = probe && probe.ok === 1 && missing.length === 0;
 
+    let emailProviderStatus = "missing";
+    if (cloudflareEmailBindingConfigured) emailProviderStatus = "cloudflare_binding_available_not_delivery_tested";
+    else if (resendConfigured) emailProviderStatus = "resend_key_available_not_delivery_tested";
+
     return reply({
       service: "Global Knowledge Exchange API",
       status: ready ? "database_ready" : "database_schema_incomplete",
@@ -74,14 +86,14 @@ export async function onRequestGet({ env }) {
         openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
-        transactionalEmailProvider: emailProviderConfigured ? "available_not_delivery_tested" : "missing",
-        transactionalEmailSender: emailSenderConfigured ? "configured_not_delivery_tested" : "missing"
+        transactionalEmailProvider: emailProviderStatus,
+        transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing"
       },
       deployment: {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration names only. It never returns secret values and does not test email delivery, archive import, publication writes, payments or payouts."
+      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email is sent by this diagnostic."
     }, ready ? 200 : 503);
   } catch {
     return reply({
