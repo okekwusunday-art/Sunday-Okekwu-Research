@@ -24,15 +24,15 @@ export async function onRequest(ctx){
   const schools=await env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.verification_status,s.operating_status,m.school_role FROM gke_school_users m JOIN gke_schools s ON s.id=m.school_id WHERE m.account_id=? AND m.membership_status='active' ORDER BY s.created_at DESC").bind(a.id).all();
   const selected=clean(u.searchParams.get("schoolId"),80);if(!selected)return json({schools:schools.results||[]});
   const selectedMembership=await membership(env,selected,a.id);if(!selectedMembership)return json({error:"School access denied."},403);
-  const [terms,classes,students,fees,guardians,bankAccounts]=await Promise.all([
+  const [terms,classes,students,fees,guardians,bankAccounts,disputes]=await Promise.all([
    env.GKE_DB.prepare("SELECT id,academic_session,term_name,starts_on,ends_on,resumes_on,term_status FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(selected).all(),
    env.GKE_DB.prepare("SELECT id,class_name,campus_name FROM gke_school_classes WHERE school_id=? ORDER BY class_name").bind(selected).all(),
    env.GKE_DB.prepare("SELECT st.id,st.first_name,st.last_name,st.other_names,st.admission_reference,st.student_status,cl.class_name,ac.code_hint FROM gke_students st LEFT JOIN gke_school_classes cl ON cl.id=st.class_id LEFT JOIN gke_student_access_codes ac ON ac.student_id=st.id AND ac.code_status='active' WHERE st.school_id=? ORDER BY st.last_name,st.first_name LIMIT 500").bind(selected).all(),
    env.GKE_DB.prepare("SELECT id,fee_name,fee_category,amount_minor,currency,fee_type,term_id,class_id,is_active FROM gke_school_fee_items WHERE school_id=? ORDER BY created_at DESC").bind(selected).all(),
    ["owner","administrator","registrar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,student_id,guardian_name,guardian_email,guardian_phone,relationship,verification_status FROM gke_student_guardians WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]}),
-   ["owner","administrator"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,provider_name,masked_account_number,account_name,bank_name,currency,verification_status,is_active,created_at FROM gke_school_bank_accounts WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]})
+   ["owner","administrator"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT id,provider_name,masked_account_number,account_name,bank_name,currency,verification_status,is_active,created_at FROM gke_school_bank_accounts WHERE school_id=? ORDER BY created_at DESC").bind(selected).all():Promise.resolve({results:[]}),\n   ["owner","administrator","bursar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT d.id,d.category,d.description,d.dispute_status,d.created_at,st.first_name,st.last_name FROM gke_school_disputes d LEFT JOIN gke_students st ON st.id=d.student_id WHERE d.school_id=? ORDER BY d.created_at DESC LIMIT 100").bind(selected).all():Promise.resolve({results:[]})
   ]);
-  return json({schools:schools.results||[],selectedSchoolId:selected,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[]});
+  return json({schools:schools.results||[],selectedSchoolId:selected,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[],disputes:disputes.results||[]});
  }
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400)}
@@ -118,6 +118,17 @@ export async function onRequest(ctx){
   await env.GKE_DB.prepare("UPDATE gke_student_guardians SET verification_status='verified',consent_recorded_at=COALESCE(consent_recorded_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')) WHERE id=? AND school_id=?").bind(guardianId,schoolId).run();
   await audit(env,schoolId,a.id,"guardian_relationship_verified","guardian",guardianId,{studentId:guardian.student_id,verificationMethod:"school_staff_review"});
   return json({ok:true,message:"Guardian relationship marked as school-verified. Parent portal access still requires a signed-in GKE account with a verified matching contact."});
+ }
+ if(action==="update-dispute"){
+  if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only school owners, administrators or bursars can update a payment report."},403);
+  const disputeId=clean(b.disputeId,80),nextStatus=clean(b.status,30),note=clean(b.resolutionNote,2000);
+  if(!["in_review","resolved","rejected"].includes(nextStatus))return json({error:"Choose a valid report status."},400);
+  if(["resolved","rejected"].includes(nextStatus)&&note.length<10)return json({error:"Enter a resolution note of at least 10 characters."},400);
+  const existing=await env.GKE_DB.prepare("SELECT id FROM gke_school_disputes WHERE id=? AND school_id=?").bind(disputeId,schoolId).first();
+  if(!existing)return json({error:"Payment report not found in this school."},404);
+  await env.GKE_DB.prepare("UPDATE gke_school_disputes SET dispute_status=?,resolution_note=?,resolved_at=CASE WHEN ? IN ('resolved','rejected') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END,assigned_to=? WHERE id=? AND school_id=?").bind(nextStatus,note,nextStatus,a.id,disputeId,schoolId).run();
+  await audit(env,schoolId,a.id,"school_dispute_updated","dispute",disputeId,{status:nextStatus,resolutionNote:note});
+  return json({ok:true,message:"Payment report status updated."});
  }
  if(action==="record-offline-payment"){
   if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only school owners, administrators or bursars can record a school-received payment."},403);
