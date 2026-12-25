@@ -103,6 +103,24 @@
     }
     list.appendChild(item);
    });
+   try {
+    const archive = await request('/api/articles?status=all', {method:'GET'});
+    const imported = Array.isArray(archive.articles) ? archive.articles : [];
+    if (imported.length) {
+     const heading = document.createElement('h3'); heading.textContent = 'Imported WordPress research (' + imported.length + ')'; list.appendChild(heading);
+     imported.forEach(article => {
+      const item = document.createElement('div'); item.className = 'notice';
+      const title = document.createElement('strong'); title.textContent = article.title || 'Untitled article'; item.appendChild(title);
+      const meta = document.createElement('p'); meta.textContent = 'Original date: ' + (article.originalDate || 'Not supplied') + ' · Status: ' + (article.status || 'published'); item.appendChild(meta);
+      const slug = String(article.id || article.slug || '').replace(/[^a-zA-Z0-9_-]/g, '-');
+      const url = new URL('research.html#research-' + slug, location.href).href;
+      const link = document.createElement('a'); link.href = url; link.textContent = 'Open public article'; item.appendChild(link);
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'button button-outline'; copy.textContent = 'Copy public article link';
+      copy.addEventListener('click', async () => { try { await navigator.clipboard.writeText(url); copy.textContent = 'Link copied'; } catch { copy.textContent = 'Select link manually'; } });
+      item.appendChild(copy); list.appendChild(item);
+     });
+    }
+   } catch (error) { setStatus('Loaded saved publications. Imported archive links could not be retrieved: ' + error.message); }
    setStatus("Loaded " + records.length + " saved publication record(s).");
   } catch (error) { setStatus(error.message); }
  }
