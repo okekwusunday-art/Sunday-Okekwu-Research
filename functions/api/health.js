@@ -29,7 +29,19 @@ const REQUIRED_TABLES = [
   "founder_email_codes",
   "platform_settings",
   "publication_orders",
-  "payment_webhook_events"
+  "payment_webhook_events",
+  "gke_country_profiles",
+  "gke_payment_providers",
+  "gke_payment_routes",
+  "gke_commission_policies",
+  "gke_beneficiaries",
+  "gke_verification_cases",
+  "gke_settlement_requests",
+  "gke_personal_transfers",
+  "gke_ledger_transactions",
+  "gke_ledger_entries",
+  "gke_digital_asset_controls",
+  "gke_compliance_events"
 ];
 
 const reply = (data, status = 200) =>
