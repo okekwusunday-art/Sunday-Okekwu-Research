@@ -48,13 +48,14 @@ export async function onRequest(ctx){
    return json({ok:true,message:"Your report has been sent to the school. Keep any bank or payment reference for follow-up.",disputeReference:disputeId},201);
   }catch{return json({error:"Your report could not be saved. Please try again later."},503);}
  }
- const [terms,assessments,ledger]=await Promise.all([
+ const [terms,assessments,ledger,ledgerTotals]=await Promise.all([
   env.GKE_DB.prepare("SELECT academic_session,term_name,starts_on,ends_on,resumes_on FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(access.school_id).all(),
   env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status='active' ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
-  env.GKE_DB.prepare("SELECT source_type,description,debit_minor,credit_minor,currency,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 250").bind(access.school_id,access.student_id).all()
+  env.GKE_DB.prepare("SELECT source_type,description,debit_minor,credit_minor,currency,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 250").bind(access.school_id,access.student_id).all(),
+  env.GKE_DB.prepare("SELECT currency,SUM(debit_minor) AS assessed_minor,SUM(credit_minor) AS credited_minor,SUM(debit_minor-credit_minor) AS balance_minor FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? GROUP BY currency").bind(access.school_id,access.student_id).all()
  ]);
  const totals={};
- for(const row of ledger.results||[]){const currency=row.currency;totals[currency]??={assessedMinor:0,paidAndCreditedMinor:0,balanceMinor:0};totals[currency].assessedMinor+=Number(row.debit_minor||0);totals[currency].paidAndCreditedMinor+=Number(row.credit_minor||0);totals[currency].balanceMinor+=Number(row.debit_minor||0)-Number(row.credit_minor||0);}
+ for(const row of ledgerTotals.results||[]){totals[row.currency]={assessedMinor:Number(row.assessed_minor||0),paidAndCreditedMinor:Number(row.credited_minor||0),balanceMinor:Number(row.balance_minor||0)};}
  const eventId=id();
  await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'parent_statement_accessed','student',?,?)").bind(eventId,access.school_id,account.id,access.student_id,JSON.stringify({accessMethod:"verified_guardian_account"})).run();
  return json({ok:true,student:{firstName:access.first_name,lastName:access.last_name,otherNames:access.other_names,className:access.class_name,campusName:access.campus_name,status:access.student_status},school:{name:access.school_name,schoolCode:access.school_code},terms:terms.results||[],assessments:assessments.results||[],ledger:ledger.results||[],totals,collectionStatus:"not_enabled",message:"This is a read-only statement. Online school-fee collection will become available only after the school's collection account and payment-provider route have been verified."});
