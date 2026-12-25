@@ -1,0 +1,156 @@
+# GKE SchoolPay — School Fees, Student Accounts and Parent Payment Portal
+
+**Product design specification | 25 December 2026**
+
+## 1. Purpose
+
+GKE SchoolPay is a school-fee administration and payment-reconciliation service for schools, parents and guardians. Its purpose is to replace uncertain fee-payment conversations with a reliable, student-specific record showing charges, payments, credits, refunds and the outstanding balance.
+
+The initial market may be Nigeria, but the product must support other African and international markets through country-specific configuration. Nigeria is a launch market, not a permanent geographical restriction.
+
+## 2. Core operating model
+
+1. A school owner or authorised administrator registers the school, its legal/trading identity, country, campus details and authorised representatives.
+2. The school submits a collection bank account held in the school's legal or approved business name. GKE verifies the account through an approved payment provider or regulated financial partner. A bank account number alone is not proof of school ownership.
+3. The school creates academic years, terms, fee categories, class levels and student records.
+4. Each student receives a unique, non-sequential Student Payment Code. The code identifies the student account for payment allocation; it is not a password and must not by itself reveal private records or authorise account changes.
+5. The parent/guardian accesses a secure portal using the Student Payment Code plus a verified phone/email one-time code or another approved authentication method.
+6. The parent sees the child's approved fee statement, amounts due, payments received, receipts, credits and current balance.
+7. The parent chooses a fee item or amount payable and pays through an approved payment provider using supported payment methods.
+8. The provider confirms payment by a verified server-to-server webhook. GKE matches the transaction to the student account and posts it once only.
+9. The school dashboard updates the student's ledger and the school's reconciliation report. The school receives settlement to its verified collection account according to the provider's settlement rules.
+10. Parent and school can download or print receipts and account statements. Corrections, reversals and refunds are recorded as auditable entries, not silent edits.
+
+## 3. Student portal and school dashboard
+
+### Parent/guardian portal
+- Student identity summary limited to the information needed to identify the correct child.
+- School, campus, academic year, term, class and fee schedule.
+- Total fees assessed, total successfully paid, approved discounts/credits, refunds/reversals and outstanding balance.
+- Itemised payment history with date, amount, currency, payment channel, provider reference and receipt status.
+- Downloadable/printable receipts and term statements.
+- Clear pending, successful, failed, reversed and refunded statuses.
+- Multiple children can be linked to one verified parent/guardian account, with separate student ledgers.
+- Dispute/report-a-payment option with transaction reference and support route.
+
+### School owner/administrator dashboard
+- Create and manage student profiles and issue/revoke student payment codes.
+- Set fee schedules by academic year, term, class and fee category.
+- Record authorised adjustments, scholarships, discounts, waivers and approved offline payments with reason and staff identity.
+- View each child's account and full audit history.
+- Search and filter by student code, student name, class, term and payment status.
+- Class-level and school-wide fee summaries, arrears reports and provider settlement reconciliation.
+- Manage authorised staff roles; no shared owner password.
+- Export reports with appropriate access controls.
+- Suspend access when a student leaves, while retaining legally required accounting records.
+
+## 4. Student code and privacy safeguards
+
+- Codes must be generated with cryptographically secure randomness, be unique, non-sequential and resistant to guessing.
+- A code is an account locator, not an authentication secret. Knowing the code alone must not expose balances, names, school details beyond what is necessary, or payment history.
+- Require a second factor for private account access and any sensitive action. Rate-limit attempts, detect enumeration and provide safe recovery.
+- A school may print or send a code securely to the verified parent/guardian. Avoid displaying full codes on public class lists or open noticeboards.
+- Child users must not be asked to manage bank credentials or sensitive financial actions. The parent/guardian is the payer and account controller; a school may provide a restricted read-only student view only where age-appropriate and lawful.
+- Apply child-data minimisation, parental/guardian consent where required, retention limits, access logs and a process for correcting inaccurate records.
+- Never expose one child's records to another parent. Enforce school, campus and student-level authorisation on every API request.
+
+## 5. Payment, settlement and reconciliation
+
+- GKE should integrate with licensed/approved payment providers for the relevant country and payment method.
+- The school is the identified merchant/beneficiary for school fees. The payment provider collects and settles funds to the verified school account under its contract and applicable rules.
+- GKE must not hold pooled school funds, operate an unlicensed wallet or promise instant settlement. Display provider-confirmed settlement status and timing.
+- Payment initiation must show the school, child/student code, fee purpose, amount, currency, provider fee (if any) and total before the payer confirms.
+- A verified webhook and provider-side verification—not the browser redirect—must determine whether a payment succeeded.
+- Use idempotency keys and unique provider references to prevent duplicate posting. Handle delayed webhooks, retries, reversals, chargebacks and refunds.
+- Maintain a double-entry or equivalently controlled financial ledger, daily reconciliation, exception queue and immutable audit events.
+- If a parent pays the wrong student code, the amount must enter a controlled exception process; only authorised school staff can request a reallocation, with approval and a complete audit trail.
+- Cash, bank transfer or other offline payments may be recorded by authorised school staff as offline entries, clearly labelled as school-recorded and not provider-confirmed GKE payments. Require evidence/reference and maker-checker approval above configured thresholds.
+
+## 6. School verification and governance
+
+School onboarding should collect only information required for the jurisdiction and risk level, which may include:
+- Registered or recognised school name and operating address.
+- Country-specific school registration/approval details where required.
+- Owner/director or authorised signatory identity and verified contact details.
+- Evidence of authority to operate the school account.
+- Bank account name, bank, account number or provider token, verification result and masked display.
+- Staff roles and approval limits.
+
+Changes to the collection bank account require renewed verification, dual approval where appropriate, a cooling-off period or payout hold based on risk, and notification to existing authorised school contacts. No bank details or identity documents should be displayed publicly.
+
+## 7. Fees and GKE commercial model
+
+- The school product should initially launch with the GKE service commission set to **0% / disabled** while the product is tested and regulatory/provider approvals are obtained.
+- No new GKE SchoolPay commission is to be charged merely because this proposal is approved or the software is deployed.
+- A future service charge or commission may be introduced only after the product is operational, the relevant payment and legal arrangements are approved, costs are understood, and the school is given clear advance disclosure and accepts the applicable terms.
+- The fee policy must be configurable by country, school plan, transaction type and effective date. Do not silently deduct a fee from school collections.
+- Any payment-provider processing charge, FX charge, refund fee or GKE service charge must be separately identified before payment. The school contract must state who bears each charge.
+- The existing 10% GKE book marketplace commission does not automatically apply to school fees. SchoolPay has a separate fee policy.
+
+## 8. Country and international readiness
+
+- Country-aware school addresses, currencies, payment methods, tax rules, school registration requirements and privacy obligations.
+- Country activation flags for school onboarding, payment collection, refunds and settlement.
+- A country may be view-only or unavailable for payments until approved providers and legal requirements are confirmed.
+- Do not assume a Nigerian payment provider or bank account can serve schools in every other country.
+- Support local languages and formats according to actual market rollout capacity.
+
+## 9. Proposed data entities
+
+The implementation should use dedicated, tenant-isolated records, including:
+- `gke_schools`: school identity, country, campus and verification status.
+- `gke_school_users`: owner, bursar, administrator and authorised staff roles.
+- `gke_school_bank_accounts`: encrypted/tokenised account details, masked account display, verification and version history.
+- `gke_school_terms`: academic year, term and dates.
+- `gke_school_fee_items`: fee categories, class applicability, currency and due dates.
+- `gke_students`: school-scoped student profile and lifecycle status.
+- `gke_student_guardians`: verified parent/guardian relationships and consent records.
+- `gke_student_access_codes`: hashed code or secure token representation, status, expiry/rotation and audit history.
+- `gke_student_fee_assessments`: assessed charges and authorised adjustments.
+- `gke_school_payment_orders`: payment initiation, provider, amount, currency, status and idempotency.
+- `gke_school_payment_events`: verified provider webhooks and event deduplication.
+- `gke_student_ledger_entries`: immutable student-level debits, credits, payments, reversals and refunds.
+- `gke_school_settlements`: provider settlement references, expected/actual amounts and reconciliation status.
+- `gke_school_audit_events`: sensitive access, edits, code changes, staff actions and approvals.
+- `gke_school_disputes`: payment allocation complaints, evidence, decisions and resolution history.
+
+All school-owned data must be tenant-scoped. Enforce access controls in server-side queries, not only in the user interface.
+
+## 10. Delivery stages and acceptance criteria
+
+### Stage 1 — controlled school pilot
+- School registration and manual school/bank-account verification.
+- School dashboard, classes/terms, student creation and unique code issuance.
+- Secure parent portal showing fee statement and payment history.
+- One approved payment provider and one supported currency/country.
+- Verified webhook, receipt generation, student ledger and school reconciliation.
+- Commission disabled at 0%.
+- Pilot with a small number of schools before wider onboarding.
+
+### Stage 2 — operational scale
+- Multiple campuses, staff roles and maker-checker approvals.
+- Multiple children per guardian, refunds, reversals and payment disputes.
+- Automated reconciliation, downloadable reports and configurable notifications.
+- Additional approved providers and country routes.
+- Independent security testing and child-data/privacy review.
+
+### Stage 3 — commercial expansion
+- Optional school subscriptions or disclosed per-transaction service charges after approval.
+- Country-specific rollout beyond the initial pilot.
+- Accounting-system integrations and approved additional payment channels.
+
+### Minimum launch tests
+1. A school cannot receive payments until its identity and collection account pass required verification.
+2. A parent using a valid code plus authentication sees only the correct child's account.
+3. A code alone cannot reveal a balance or payment history.
+4. One successful provider payment posts exactly once to the correct student ledger.
+5. Failed, pending, duplicated, reversed and refunded transactions are represented accurately.
+6. School totals reconcile to provider transactions and settlements, including fees.
+7. Bank-account changes trigger renewed verification and an audit trail.
+8. Staff permissions prevent unauthorised fee edits, payment reallocations and refunds.
+9. The service charge remains zero until separately approved and explicitly activated.
+10. Parent and school can retrieve matching receipts and statements.
+
+## 11. Product boundary
+
+GKE SchoolPay is a school administration and payment-reconciliation product, not a school, bank, deposit-taking institution or independent payment processor. GKE must use approved payment providers and comply with the applicable country-specific rules for payments, personal data, child protection, consumer protection, tax and education records. The product specification is not evidence of regulatory approval or live payment capability.
