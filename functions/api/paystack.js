@@ -60,13 +60,13 @@ export async function onRequest(ctx){
   let b;try{b=await request.json()}catch{return json({error:"Send valid JSON."},400);}
   const publicationId=clean(b.publicationId,100),email=clean(b.email,254).toLowerCase(),affiliateCode=clean(b.affiliateCode,64);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address for your receipt."},400);
-  const publication=await env.GKE_DB.prepare("SELECT id,title,author,price,currency,publication_status,content_type FROM site_publications WHERE id=? LIMIT 1").bind(publicationId).first();
+  const publication=await env.GKE_DB.prepare("SELECT id,title,author,price,currency,publication_status,content_type,owner_account_id FROM site_publications WHERE id=? LIMIT 1").bind(publicationId).first();
   if(!publication||publication.publication_status!=="published"||publication.content_type!=="book")return json({error:"This book is not available for GKE checkout."},404);
   if(String(publication.currency||"NGN").toUpperCase()!=="NGN")return json({error:"GKE Paystack checkout currently accepts NGN prices. Keep other currency purchase links connected to their original distributors."},400);
   const amount=minorAmount(publication.price);if(!amount)return json({error:"This book needs a valid price greater than zero before GKE checkout can be used."},400);
   let affiliateAccountId=null;if(affiliateCode){const a=await env.GKE_DB.prepare("SELECT account_id FROM affiliate_codes WHERE referral_code=? COLLATE NOCASE").bind(affiliateCode).first();if(a)affiliateAccountId=a.account_id;}
   const orderId=id(),reference="GKE-"+crypto.randomUUID().replace(/-/g,"");
-  await env.GKE_DB.prepare("INSERT INTO publication_orders(id,publication_id,buyer_email,currency,amount_minor,affiliate_code,affiliate_account_id,payment_reference) VALUES(?,?,?,'NGN',?,?,?,?)").bind(orderId,publication.id,email,amount,affiliateCode||null,affiliateAccountId,reference).run();
+  await env.GKE_DB.prepare("INSERT INTO publication_orders(id,publication_id,buyer_email,currency,amount_minor,affiliate_code,affiliate_account_id,payment_reference,seller_account_id) VALUES(?,?,?,'NGN',?,?,?,?,?)").bind(orderId,publication.id,email,amount,affiliateCode||null,affiliateAccountId,reference,publication.owner_account_id||null).run();
   try{
    const data=await paystack("/transaction/initialize",secret,{method:"POST",body:JSON.stringify({email,amount,currency:"NGN",reference,callback_url:new URL("/payment-callback.html",url.origin).toString(),metadata:{gke_order_id:orderId,publication_id:publication.id,publication_title:publication.title,affiliate_code:affiliateCode||null}})});
    if(!data.authorization_url||!data.reference)throw new Error("Paystack did not return a checkout URL.");
