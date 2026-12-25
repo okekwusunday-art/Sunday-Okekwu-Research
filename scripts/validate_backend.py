@@ -20,6 +20,8 @@ MIGRATIONS = [
     ROOT / "migrations/0013_affiliate_commission_setting.sql",
     ROOT / "migrations/0014_gke_global_network_foundation.sql",
     ROOT / "migrations/0015_account_phone_verification.sql",
+    ROOT / "migrations/0016_schoolpay_core.sql",
+    ROOT / "migrations/0017_schoolpay_settlement_controls.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -35,6 +37,11 @@ REQUIRED_TABLES = {
     "gke_settlement_requests", "gke_personal_transfers", "gke_ledger_transactions",
     "gke_ledger_entries", "gke_digital_asset_controls", "gke_compliance_events",
     "phone_verification_challenges",
+    "gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes",
+    "gke_school_fee_items", "gke_students", "gke_student_access_codes",
+    "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders",
+    "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events",
+    "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
 }
 
 def main():
@@ -73,6 +80,15 @@ def main():
         "gke_personal_transfers": {"sender_account_id", "recipient_beneficiary_id", "transfer_status", "source_of_funds_status"},
         "gke_ledger_entries": {"transaction_id", "ledger_account_code", "direction", "amount_minor", "currency"},
         "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
+        "gke_schools": {"id", "school_code", "owner_account_id", "verification_status", "operating_status"},
+        "gke_school_users": {"school_id", "account_id", "school_role", "membership_status"},
+        "gke_school_terms": {"school_id", "academic_session", "term_name", "starts_on", "ends_on", "resumes_on"},
+        "gke_students": {"school_id", "first_name", "last_name", "student_status"},
+        "gke_student_access_codes": {"student_id", "code_hash", "code_hint", "code_status"},
+        "gke_school_payment_orders": {"school_id", "student_id", "provider_reference", "idempotency_key", "order_status"},
+        "gke_student_ledger_entries": {"student_id", "source_type", "debit_minor", "credit_minor", "currency"},
+        "gke_school_bank_accounts": {"school_id", "provider_recipient_code", "verification_status", "is_active"},
+        "gke_school_settlements": {"school_id", "gross_amount_minor", "net_amount_minor", "settlement_status"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
@@ -100,7 +116,7 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
-    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns and safe-default controls")
+    # SchoolPay must not contain a payment deadline or automated late-payment enforcement field.\n    schoolpay_tables = [name for name in tables if name.startswith("gke_school") or name.startswith("gke_student")]\n    for table in schoolpay_tables:\n        columns = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}\n        forbidden = {name for name in columns if name.lower() in {"due_date", "payment_deadline", "late_fee", "penalty_date"}}\n        if forbidden:\n            raise SystemExit(f"{table} contains prohibited payment-deadline fields: " + ", ".join(sorted(forbidden)))\n    # SchoolPay must begin with no automatic school fee commission.\n    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns, SchoolPay no-deadline schema and safe-default controls")
     db.close()
 
 if __name__ == "__main__":
