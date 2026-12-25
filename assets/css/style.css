@@ -110,3 +110,9 @@
 #loginPanel{background:#f2eee5}
 #bootstrapPanel{border-top:3px solid var(--gold)}
 @media(max-width:760px){.admin-access-layout{grid-template-columns:1fr;gap:16px;margin-bottom:26px}.admin-access-layout .contact-card{padding:23px 20px}.admin-access-layout .contact-card h2{font-size:21px}}
+
+/* Founder OTP control: keep the verification action visible, stable and easy to click. */
+.admin-access-layout #requestFounderOtpButton,.admin-access-layout #requestFounderOtpButton:hover,.admin-access-layout #requestFounderOtpButton:focus,.admin-access-layout #requestFounderOtpButton:active{display:block!important;visibility:visible!important;opacity:1!important;position:relative!important;z-index:20!important;width:100%!important;min-height:50px!important;margin:8px 0 14px!important;padding:14px 18px!important;background:#c7a45a!important;color:#101d35!important;border:2px solid #9d7c39!important;border-radius:3px!important;box-shadow:0 3px 10px rgba(16,29,53,.14)!important;transform:none!important;clip:auto!important;overflow:visible!important;cursor:pointer!important;pointer-events:auto!important;text-align:center!important;font-weight:800!important;}
+.admin-access-layout #requestFounderOtpButton:hover{background:#e7d4a6!important;border-color:#8c6d32!important;color:#101d35!important;}
+.admin-access-layout #requestFounderOtpButton:focus-visible{outline:3px solid #182b4b!important;outline-offset:3px!important;}
+.admin-access-layout #requestFounderOtpButton:disabled{opacity:.75!important;cursor:wait!important;}
