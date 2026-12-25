@@ -89,7 +89,7 @@
    const list = $("ownerPublicationList");
    list.replaceChildren();
    const records = data.publications || [];
-   if (!records.length) { setStatus("The database is connected. No saved publications were found yet."); return; }
+   if (records.length) {
    const heading = document.createElement("h3"); heading.textContent = "Saved publications (" + records.length + ")"; list.appendChild(heading);
    records.forEach(record => {
     const item = document.createElement("div");
@@ -103,6 +103,7 @@
     }
     list.appendChild(item);
    });
+   }
    try {
     const archive = await request('/api/articles?status=all', {method:'GET'});
     const imported = Array.isArray(archive.articles) ? archive.articles : [];
