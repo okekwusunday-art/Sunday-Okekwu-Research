@@ -65,3 +65,14 @@ GKE's future ledger is double-entry and append-only by application policy. Each 
 
 ## Current implementation status
 The migration adds configuration and accounting records only. It does not activate payment routes, personal remittances, conversion, payouts, custody or crypto. A database table is not a licence, provider contract, production integration or evidence of successful settlement.
+
+
+## GKE SchoolPay — school fees and student accounts
+
+GKE SchoolPay is a separate education-payment and reconciliation product for schools, parents and guardians. Each verified school registers its institution and verified collection bank account, creates student accounts and issues a unique Student Payment Code. Parents authenticate securely, use the code to identify the child account, pay through an approved provider and view the itemised amount assessed, amount successfully paid and outstanding balance. Schools receive student-level ledgers, receipts and reconciliation reports.
+
+A Student Payment Code is an account locator, not a password. Code-only access to a child's financial records is prohibited; parent/guardian authentication, child-data minimisation and strict school/guardian/student access controls are required. School funds should settle through an approved payment provider to the verified school account; GKE must not hold pooled school funds or promise instant settlement.
+
+The initial SchoolPay GKE service commission is 0% and disabled. Any future service charge requires a separate decision, country/provider/legal approval, operational testing, transparent advance disclosure and explicit activation. The existing 10% book marketplace commission does not apply automatically to school-fee payments.
+
+Full product design, workflows, security controls, proposed data entities, rollout stages and acceptance tests: [GKE SchoolPay specification](GKE-SCHOOLPAY-SCHOOL-FEES-AND-STUDENT-PORTAL.md). The specification is not a live implementation or evidence of regulatory approval.
