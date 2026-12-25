@@ -29,13 +29,14 @@ export async function onRequest(ctx){
   const prior=await env.GKE_DB.prepare("SELECT id,withdrawal_status FROM gke_marketplace_withdrawals WHERE idempotency_key=?").bind(key).first();if(prior)return json({ok:true,withdrawal:prior,duplicate:true});
   const beneficiary=await env.GKE_DB.prepare("SELECT id,verification_status,payout_currency FROM gke_beneficiaries WHERE id=? AND account_id=? AND country_code='NG'").bind(beneficiaryId,a.id).first();
   if(!beneficiary||beneficiary.verification_status!=="verified"||beneficiary.payout_currency!=="NGN")return json({error:"A verified Nigerian NGN bank beneficiary is required before withdrawal."},403);
-  const balance=await env.GKE_DB.prepare("SELECT COALESCE(SUM(CASE WHEN direction='credit' THEN amount_minor ELSE -amount_minor END),0) AS available_minor FROM gke_marketplace_wallet_entries WHERE account_id=? AND currency='NGN' AND entry_status='posted'").bind(a.id).first();
-  if(Number(balance?.available_minor||0)<minor)return json({error:"Insufficient available seller balance."},409);
   const wid=id(),hold=id();
-  await env.GKE_DB.batch([
-   env.GKE_DB.prepare("INSERT INTO gke_marketplace_withdrawals(id,account_id,beneficiary_id,amount_minor,currency,idempotency_key) VALUES(?,?,?,?,'NGN',?)").bind(wid,a.id,beneficiaryId,minor,key),
-   env.GKE_DB.prepare("INSERT INTO gke_marketplace_wallet_entries(id,account_id,entry_type,direction,amount_minor,currency,entry_status,idempotency_key,description) VALUES(?,?,'withdrawal_hold','debit',?,'NGN','posted',?,'Seller withdrawal request hold')").bind(hold,a.id,minor,"withdrawal-hold:"+key)
+  // Conditional INSERT checks the posted balance inside the same D1 batch that records the hold.
+  // This prevents two simultaneous requests from spending the same available balance.
+  const results=await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO gke_marketplace_withdrawals(id,account_id,beneficiary_id,amount_minor,currency,idempotency_key) SELECT ?,?,?,?,'NGN',? WHERE COALESCE((SELECT SUM(CASE WHEN direction='credit' THEN amount_minor ELSE -amount_minor END) FROM gke_marketplace_wallet_entries WHERE account_id=? AND currency='NGN' AND entry_status='posted'),0)>=?").bind(wid,a.id,beneficiaryId,minor,key,a.id,minor),
+   env.GKE_DB.prepare("INSERT INTO gke_marketplace_wallet_entries(id,account_id,entry_type,direction,amount_minor,currency,entry_status,idempotency_key,description) SELECT ?,?,'withdrawal_hold','debit',?,'NGN','posted',?,'Seller withdrawal request hold' WHERE EXISTS(SELECT 1 FROM gke_marketplace_withdrawals WHERE id=?)").bind(hold,a.id,minor,"withdrawal-hold:"+key,wid)
   ]);
+  if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"Insufficient available seller balance. Refresh your wallet and try again."},409);
   return json({ok:true,withdrawal:{id:wid,amountMinor:minor,currency:"NGN",status:"requested"},message:"Withdrawal request recorded. It will be reviewed; no money has been transferred yet."},201);
  }catch{return json({error:"Withdrawal request could not be recorded. Check that migration 0016 is applied and retry with a new request."},503);}
 }
