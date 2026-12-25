@@ -10,10 +10,12 @@ async function bind(id,action,after){$(id).addEventListener("submit",async e=>{e
 bind("#sp-school-form","create-school",async d=>{await loadSchools();$("#sp-school-select").value=d.school.id;schoolId=d.school.id;await refresh();});
 bind("#sp-term-form","create-term",refresh);
 bind("#sp-class-form","create-class",refresh);
-bind("#sp-fee-form","create-fee",refresh);\nbind("#sp-bank-form","submit-collection-account",refresh);
+bind("#sp-fee-form","create-fee",refresh);
+bind("#sp-bank-form","submit-collection-account",refresh);
 bind("#sp-assess-form","assess-fees",async d=>{status("Applied "+d.assessedFeeCount+" compulsory fee item(s) to the selected student. No payment deadline has been created.","success");await refresh();});
 bind("#sp-student-form","add-student",async d=>{lastCode=d.studentPaymentCode;$("#sp-code-value").textContent=lastCode;$("#sp-new-code").classList.remove("sp-hidden");await refresh();});
-$("#sp-dashboard").addEventListener("click",async e=>{const btn=e.target.closest(".sp-verify-guardian");if(!btn)return;if(!confirm("Confirm that the school has checked this parent/guardian relationship and contact details?"))return;btn.disabled=true;try{const d=await api("verify-guardian",{guardianId:btn.dataset.guardian});status(d.message||"Guardian verified.","success");await refresh();}catch(err){status(err.message,"error");btn.disabled=false;}});\n$("#sp-school-select").addEventListener("change",async e=>{schoolId=e.target.value;try{await refresh();}catch(err){status(err.message,"error");}});
+$("#sp-dashboard").addEventListener("click",async e=>{const btn=e.target.closest(".sp-verify-guardian");if(!btn)return;if(!confirm("Confirm that the school has checked this parent/guardian relationship and contact details?"))return;btn.disabled=true;try{const d=await api("verify-guardian",{guardianId:btn.dataset.guardian});status(d.message||"Guardian verified.","success");await refresh();}catch(err){status(err.message,"error");btn.disabled=false;}});
+$("#sp-school-select").addEventListener("change",async e=>{schoolId=e.target.value;try{await refresh();}catch(err){status(err.message,"error");}});
 $("#sp-copy-code").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(lastCode);status("Student Payment Code copied. Share it privately with the verified parent or guardian.","success");}catch{status("Copy was blocked by the browser. Select and copy the displayed code manually.","error");}});
 $("#sp-print-code").addEventListener("click",()=>{if(!lastCode)return;window.print();});
 loadSchools().catch(e=>status(e.message,"error"));
