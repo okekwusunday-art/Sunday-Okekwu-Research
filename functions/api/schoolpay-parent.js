@@ -16,7 +16,7 @@ export async function onRequest(ctx){
  if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  const account=await currentAccount(ctx);
- if(!account||account.account_status!=="active")return json({error:"Sign in to your active GKE account to access the parent portal."},401);
+ if(!account||!["active","pending"].includes(account.account_status))return json({error:"Sign in to your GKE account to access the parent portal."},401);
  const email=account.email_verified_at?String(account.email||"").toLowerCase():"";
  const phone=account.phone_verified_at?String(account.phone_e164||""):"";
  if(!email&&!phone)return json({error:"Verify the email address or telephone number on your GKE account before accessing a child's school record."},403);
