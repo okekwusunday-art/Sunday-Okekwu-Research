@@ -38,6 +38,16 @@ export async function onRequest(ctx){
   return json({error:"We could not verify access to this student account. Check the code and ensure the school has verified your parent/guardian contact. No student information has been disclosed."},403);
  }
  await env.GKE_DB.prepare("DELETE FROM gke_schoolpay_parent_access_limits WHERE ip_hash=?").bind(ipHash).run();
+ if(clean(body.action,40)==="raise-dispute"){
+  const category=clean(body.category,60),description=clean(body.description,2000);
+  if(!["payment_not_reflected","wrong_amount","wrong_student","duplicate_payment","refund_request","other"].includes(category)||description.length<15)return json({error:"Choose a valid issue category and describe the problem in at least 15 characters."},400);
+  const disputeId=id();
+  try{
+   await env.GKE_DB.prepare("INSERT INTO gke_school_disputes(id,school_id,student_id,raised_by_type,category,description) VALUES(?,?,?,'parent_guardian',?,?)").bind(disputeId,access.school_id,access.student_id,category,description).run();
+   await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'parent_dispute_opened','dispute',?,?)").bind(id(),access.school_id,account.id,disputeId,JSON.stringify({studentId:access.student_id,category})).run();
+   return json({ok:true,message:"Your report has been sent to the school. Keep any bank or payment reference for follow-up.",disputeReference:disputeId},201);
+  }catch{return json({error:"Your report could not be saved. Please try again later."},503);}
+ }
  const [terms,assessments,ledger]=await Promise.all([
   env.GKE_DB.prepare("SELECT academic_session,term_name,starts_on,ends_on,resumes_on FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(access.school_id).all(),
   env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status='active' ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
