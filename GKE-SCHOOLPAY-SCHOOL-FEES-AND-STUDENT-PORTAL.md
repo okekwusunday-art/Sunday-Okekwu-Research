@@ -80,11 +80,12 @@ Changes to the collection bank account require renewed verification, dual approv
 
 ## 7. Fees and GKE commercial model
 
-- The school product should initially launch with the GKE service commission set to **0% / disabled** while the product is tested and regulatory/provider approvals are obtained.
-- No new GKE SchoolPay commission is to be charged merely because this proposal is approved or the software is deployed.
-- A future service charge or commission may be introduced only after the product is operational, the relevant payment and legal arrangements are approved, costs are understood, and the school is given clear advance disclosure and accepts the applicable terms.
-- The fee policy must be configurable by country, school plan, transaction type and effective date. Do not silently deduct a fee from school collections.
-- Any payment-provider processing charge, FX charge, refund fee or GKE service charge must be separately identified before payment. The school contract must state who bears each charge.
+- The controlled SchoolPay sample test uses a **2% service charge added on top of the school fee**, paid by the parent and separately disclosed before confirmation. Example: ₦100 school fee + ₦2 service charge = **₦102 total payable**.
+- This 2% test rule is not permission to activate live collection. Online collection remains disabled until a separate school-specific merchant/settlement arrangement, provider approval, legal review and production configuration are completed.
+- The 2% charge must be calculated from the school-fee amount in minor currency units using integer arithmetic, rounded to the nearest minor unit under a documented rounding rule, and stored separately from the school-fee principal. For NGN: ₦100.00 = 10,000 kobo; 2% = 200 kobo; total = 10,200 kobo.
+- The parent checkout must show the school-fee principal, 2% service charge, and total payable as three separate values before payment confirmation. The student ledger must credit only the school-fee principal; the service charge must be separately accounted for and must not inflate the school's fee balance or school settlement entitlement.
+- The service charge must be configurable, versioned by effective date and disclosed in the applicable school/parent terms. No silent deductions are permitted. Any payment-provider processing charge, FX charge, refund fee or tax must be separately identified and accounted for.
+- The existing research-centre Paystack account must never be used as the school-fee collection account. Use a separate, approved school-specific provider route and verified settlement beneficiary.
 - The existing 10% GKE book marketplace commission does not automatically apply to school fees. SchoolPay has a separate fee policy.
 
 ## 8. Country and international readiness
