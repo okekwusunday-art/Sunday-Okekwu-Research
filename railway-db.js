@@ -67,7 +67,7 @@ export function runMigrations(database, migrationsDirectory) {
     database.prepare("SELECT name FROM _gke_migrations").all().map(row => row.name)
   );
   const files = fs.readdirSync(migrationsDirectory)
-    .filter(name => /^\\d+_[a-zA-Z0-9_-]+\\.sql$/.test(name))
+    .filter(name => /^\d+_[a-zA-Z0-9_-]+\.sql$/.test(name))
     .sort();
 
   if (!files.length) throw new Error("No numbered GKE SQL migrations were found.");
