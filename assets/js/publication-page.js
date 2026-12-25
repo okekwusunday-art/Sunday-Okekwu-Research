@@ -27,8 +27,19 @@
    addText($("body"),"p",p.format?"Format: "+p.format:"");
    addText($("body"),"p",p.price?"Price: "+p.currency+" "+p.price:"Price is shown by the seller or distributor.");
    const url=safeLink(p.purchaseUrl);
-   if(url){const a=document.createElement("a");a.className="button button-gold";a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View / buy this book";$("body").appendChild(a);}
-   addText($("body"),"small","Purchase and payment are completed by the linked distributor or seller.");
+   if(url){const a=document.createElement("a");a.className="button button-outline";a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Buy from publisher / distributor";$("body").appendChild(a);}
+   const price=Number(p.price),currency=String(p.currency||"NGN").toUpperCase();
+   if(currency==="NGN"&&Number.isFinite(price)&&price>0){
+    const form=document.createElement("form");form.className="contact-card";form.style.marginTop="22px";
+    addText(form,"h2","Buy securely on GKE");
+    addText(form,"p","Pay with Paystack. Your order is confirmed by GKE directly with the payment provider.");
+    const label=document.createElement("label");label.textContent="Email address for your receipt";const email=document.createElement("input");email.type="email";email.required=true;email.autocomplete="email";email.placeholder="you@example.com";label.appendChild(email);form.appendChild(label);
+    const button=document.createElement("button");button.type="submit";button.className="button button-gold";button.textContent="Pay NGN "+price.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});form.appendChild(button);
+    const message=document.createElement("p");message.setAttribute("role","status");message.setAttribute("aria-live","polite");form.appendChild(message);
+    form.addEventListener("submit",async event=>{event.preventDefault();if(!email.reportValidity())return;button.disabled=true;message.textContent="Preparing secure Paystack checkout…";try{const response=await fetch("/api/paystack?action=initialize",{method:"POST",headers:{"content-type":"application/json","accept":"application/json"},body:JSON.stringify({publicationId:p.id,email:email.value.trim(),affiliateCode:params.get("ref")||""})});const result=await response.json();if(!response.ok||!result.authorizationUrl)throw new Error(result.error||"Checkout could not be started.");location.assign(result.authorizationUrl);}catch(error){message.textContent=error.message;button.disabled=false;}});
+    $("body").appendChild(form);
+   }
+   addText($("body"),"small","External distributor purchases are completed on the linked sales platform. GKE checkout is available for priced NGN books.");
   }
   if(p.relatedBook){
    const r=p.relatedBook, panel=$("related");panel.hidden=false;
