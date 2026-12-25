@@ -254,3 +254,67 @@ GKE Local is not ready to launch until:
 ## 13. Operating principle
 
 GKE Local should make local skill economically visible. A skilled person in a small town should have a fair opportunity to be found by a customer who needs that skill. The platform should reward accurate information, real work, safe conduct and reliable contact—not merely the ability to pay for advertising.
+
+
+## 14. Interactive map interface
+
+The customer-facing GKE Local search experience must include both a list view and an interactive map view. The map is a core discovery interface, not a decorative image.
+
+### Map technology for the first release
+
+- Use Leaflet for the browser map interface and OpenStreetMap-compatible map tiles for the initial release.
+- This avoids making the first release dependent on a paid Google Maps API key.
+- The tile provider's attribution, usage policy, caching rules and capacity limits must be respected. Public OpenStreetMap tile servers must not be treated as an unlimited production tile service; select an appropriate production tile provider before scale.
+- Keep the map adapter replaceable so GKE can move to another compliant provider without rewriting service-search logic.
+- Do not expose private provider coordinates, customer coordinates or internal location records in client-side page source or public API responses.
+
+### Map layout and controls
+
+The search page should provide:
+- A map/list switch that preserves the current service, location, radius and filters.
+- A search field for skill/category and a location field for state, LGA, town, community or landmark.
+- A **Use my location** control that requests browser geolocation only after the customer taps it.
+- A radius selector (5, 10, 25, 50 or 100 km where data coverage supports it).
+- Filters for roadside/mobile, workshop-only, home visit, open/accepting jobs and verification level.
+- A **Search this area** action after the user pans or zooms the map; do not continuously transmit the user's live position.
+- A results list that remains usable on small mobile screens and when map tiles fail to load.
+
+### Provider markers and information
+
+- Place a marker only for an approved, published provider who has consented to location-based discovery.
+- Use an approximate public marker derived from a privacy-safe display coordinate or service-area centroid. Do not place a marker on a private residence unless the provider has explicitly chosen to publish that business location.
+- Cluster nearby markers at low zoom levels to prevent clutter and reduce unnecessary requests.
+- Marker selection opens a compact provider preview: display name, main skill, approximate distance, service mode, availability, verification labels and permitted contact actions.
+- Selecting **View profile** opens the full provider profile and portfolio.
+- Distinguish roadside/mobile providers visually from fixed-workshop providers; the legend must explain the symbols.
+- Never use a marker colour or icon as a substitute for a defined verification label.
+
+### Geospatial search and privacy
+
+- Geospatial filtering and distance calculation must happen server-side. The browser receives only the public display coordinate needed to render an approved approximate marker, not the protected source coordinate.
+- Use a bounding-box pre-filter and Haversine distance calculation for the first release; apply service-area, category, status and service-mode filters before ranking.
+- Return an approximate distance band or rounded distance, not a precision coordinate or exact distance that could reveal a home location.
+- Apply request limits, input validation and abuse controls to map viewport searches. Do not allow unrestricted bulk harvesting of provider locations.
+- Store customer GPS only as long as required to complete the requested search or service request. Do not create a continuous tracking feature.
+- Manual location search must remain fully functional if the customer denies geolocation permission.
+- Do not display fabricated provider markers, sample artisans or synthetic availability in production.
+
+### Map failure and accessibility behaviour
+
+- If geolocation is denied or unavailable, retain manual location search and explain that the customer can enter a town or landmark.
+- If map tiles fail, show the provider results in list view with the same filters and contact actions.
+- Provide keyboard-accessible controls, text labels for map markers, sufficient contrast and a list alternative for users who cannot use a visual map.
+- Show a clear notice that distance is approximate and does not guarantee travel time, provider availability or arrival.
+
+### Map launch acceptance tests
+
+1. A customer can search by skill and manually entered location without GPS.
+2. A customer can grant location permission and search around their current position.
+3. The map displays only approved providers who opted into location discovery.
+4. A marker never exposes the provider's protected exact coordinates.
+5. Map and list views return the same filtered provider set.
+6. Panning the map does not trigger repeated searches until the customer selects **Search this area**.
+7. Marker previews expose only approved public profile and contact fields.
+8. Map tile failure leaves the list search usable.
+9. Search endpoints resist excessive viewport queries and bulk location harvesting.
+10. The interface clearly distinguishes mobile/roadside capability from workshop-only listings.
