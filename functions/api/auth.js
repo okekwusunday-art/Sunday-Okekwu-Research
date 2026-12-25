@@ -216,7 +216,7 @@ if(action==="founder-setup"){
  const otp=String(b.otp||"").trim(),email=founderEmail,name=String(b.name||"").trim(),password=String(b.password||"");
  const recoveryEmail=String(env.GKE_FOUNDER_RECOVERY_EMAIL||"okekwus@gmail.com").trim().toLowerCase();
  if(!/^\d{6}$/.test(otp))return json({error:"Enter the six-digit code sent to your founder recovery email."},400);
- if(name.length<2||name.length>100||password.length<12||password.length>200)return json({error:"Enter your founder name and a password of at least 12 characters."},400);
+ if(name.length<2||name.length>100)return json({error:"Enter a valid founder name."},400);
  let challenge;
  try{challenge=await env.GKE_DB.prepare("SELECT id,code_hash FROM founder_email_codes WHERE email=? AND used_at IS NULL AND attempts<5 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') ORDER BY created_at DESC LIMIT 1").bind(email).first();}catch{return json({error:"Founder verification storage is unavailable. Confirm database migration 0010 is applied. No account was changed."},503);}
  if(!challenge)return json({error:"The verification code is missing or expired. Request a new code."},403);
@@ -228,6 +228,7 @@ if(action==="founder-setup"){
   const marked=await env.GKE_DB.prepare("UPDATE founder_email_codes SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND used_at IS NULL AND attempts<5 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(challenge.id).run();
   if(Number(marked?.meta?.changes||0)!==1)return json({error:"This verification code has already been used or expired. Request a new code."},403);
   const existing=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status FROM accounts WHERE email=?").bind(email).first();
+  if(!existing&&(password.length<12||password.length>200))return json({error:"No founder account exists yet. Create a password of at least 12 characters for the new founder account."},400);
   let accountId;
   if(existing){
    if(["suspended","closed"].includes(existing.account_status))return json({error:"The existing founder account is not active. Contact GKE support; no account details were changed."},403);
@@ -235,7 +236,7 @@ if(action==="founder-setup"){
    if(!credentials)return json({error:"The existing founder record has no password credential. It has been preserved; use the controlled account-recovery process before granting access."},409);
    accountId=existing.id;
    await env.GKE_DB.batch([
-    env.GKE_DB.prepare("UPDATE accounts SET recovery_email=COALESCE(recovery_email,?),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(recoveryEmail,accountId),
+    env.GKE_DB.prepare("UPDATE accounts SET account_status='active',email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),recovery_email=COALESCE(recovery_email,?),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(recoveryEmail,accountId),
     env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(accountId),
     env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner') AND NOT EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='administrator')").bind(accountId,accountId,accountId),
     env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) SELECT ?,?,'founder_otp_verified_existing_account','account',?,'{}' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner')").bind(id(),accountId,accountId,accountId)
