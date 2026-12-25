@@ -188,3 +188,75 @@ Schools must be able to add students individually or import an authorised spread
 4. A parent cannot view the child's balance with the code alone.
 5. Rotating a compromised code preserves the same student account, fee assessments and payment history.
 6. Only authorised school roles can view, print, share, revoke or rotate codes.
+
+
+## 13. School calendar, term setup and student-specific fee configuration
+
+The school onboarding and student-enrolment workflow must include a clear academic calendar and fee-configuration process. The school provides its actual operating dates and charges; GKE structures, validates, stores and applies them automatically.
+
+### A. School calendar setup
+
+During school registration or first-time SchoolPay setup, the authorised school administrator completes a guided calendar form containing:
+- Country and state/province/region, plus the relevant local education area where applicable.
+- Academic session name (for example, 2027/2028).
+- The school's term structure: Term 1, Term 2 and Term 3 by default, with configurable names or additional periods where the country's school system requires them.
+- For each term: opening/start date, closing/end date, resumption date or resumption month, payment due date and status (planned, open, closed).
+- Optional holidays, mid-term breaks and examination periods where they affect fee deadlines or school operations.
+- The date on which the next term's fee assessment should become visible to parents.
+
+GKE must provide a country- and state-aware calendar template or suggested dates where reliable official education-calendar data is available. A state calendar is a reference, not an automatic legal or operational assumption: public and private schools may follow different calendars, and schools may have approved variations. The school administrator must review and confirm its actual dates before the calendar becomes active. GKE must display the source and applicable school year for any official calendar template and must not invent dates where no verified source exists.
+
+### B. Fee and service configuration
+
+For each academic session and term, the school administrator configures the fee items and services that may apply, such as tuition, development levy, books, uniforms, transport, meals, examination fees or other lawful school charges. Each item must have:
+- A clear description and fee category.
+- Amount and currency.
+- Whether it is compulsory, optional or conditional.
+- Applicable class, campus or student group.
+- Due date and any approved instalment schedule.
+- Whether the charge is recurring or one-off.
+
+The school may use a standard class fee schedule and apply it to many students, then make authorised student-specific adjustments for scholarships, discounts, agreed instalments or special services. GKE must preserve the original assessment and record every adjustment, its reason, the authorised staff member and timestamp.
+
+### C. Student portal fields and automatic allocation
+
+When registering each child, the school enters the student's name and required enrolment details, then assigns the child to the relevant campus, class, academic session and applicable term/fee schedule. The student portal must display:
+- Student name and automatically generated Student Payment Code.
+- Academic session.
+- Term 1, Term 2 and Term 3 (or the configured local term structure).
+- Each applicable fee/service, its amount, currency and due date.
+- Term opening date, closing date and next resumption date/month.
+- Total amount assessed, amount paid, approved credits/refunds and outstanding balance.
+- Payment history and downloadable receipts.
+
+The term calendar is configured once at school/campus level and linked to each student's account. Schools must not have to re-enter the same opening, closing and resumption dates separately for every child. Student-specific fee amounts or services may differ, but the underlying confirmed school calendar is reused consistently.
+
+### D. Automatic term progression and reminders
+
+GKE must use the school's confirmed calendar to:
+1. Identify the currently open term and its payment window.
+2. Display the correct term against every student's fee statement and payment checkout.
+3. Send configurable reminders before due dates and before a new term resumes, subject to parent notification preferences and applicable law.
+4. At the configured next-term activation date, open the next term's fee statement for the relevant students using the approved fee schedule.
+5. Carry forward only verified unpaid balances or credits according to the school's documented policy; never silently duplicate charges or assume every old balance is payable in the new term.
+6. Close a term for new routine payments after its configured closing date while still allowing authorised corrections, late payments and adjustments with an audit trail.
+7. Notify the school administrator when calendar dates or fee schedules are incomplete, conflicting or approaching activation.
+
+A new term must not be activated merely because a month has arrived. The confirmed school calendar and configured activation date control the transition. Where a school changes dates, GKE must retain the prior version, record who approved the change and notify affected parents.
+
+### E. State calendar and international expansion
+
+Calendar templates must be country-aware and, where available, state/province-aware. The data model must allow different school calendars within the same state, including private-school variations, religious or alternative calendars, and different academic-session start years. The same design must support other African and international education systems that use semesters, quarters or different term counts.
+
+### F. Acceptance tests
+
+1. A school can set its country, state/region, academic session and term structure during onboarding.
+2. GKE presents only verified calendar templates with their source and school year; otherwise it asks the school to enter and confirm dates.
+3. The school can set each term's opening, closing, resumption and payment due dates.
+4. The school can configure fee items/services and amounts by class, campus and individual student where authorised.
+5. Every student portal displays the correct session, term, dates, fee items, amounts, payments and outstanding balance.
+6. A shared school calendar is configured once and correctly linked to all relevant student accounts.
+7. The next term opens only according to the confirmed activation date and does not duplicate existing assessments.
+8. Changes to dates or charges are versioned, authorised, auditable and communicated to affected guardians.
+9. A school in one state or country cannot accidentally inherit another jurisdiction's calendar or currency.
+10. The system supports schools whose calendars do not follow the default three-term pattern.
