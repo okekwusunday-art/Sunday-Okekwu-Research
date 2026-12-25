@@ -1,0 +1,73 @@
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+const enc=new TextEncoder(),id=()=>crypto.randomUUID();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
+const clean=(v,n=200)=>String(v??"").trim().slice(0,n);
+const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
+function randomCode(bytes=10){const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const a=new Uint8Array(bytes);crypto.getRandomValues(a);return Array.from(a,x=>alphabet[x%alphabet.length]).join("");}
+async function account(ctx){const token=cookie(ctx.request);if(!token)return null;const hash=await digest(token);return await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'").bind(hash).first();}
+async function membership(env,schoolId,accountId,roles){const row=await env.GKE_DB.prepare("SELECT school_role FROM gke_school_users WHERE school_id=? AND account_id=? AND membership_status='active'").bind(schoolId,accountId).first();return row&&(!roles||roles.includes(row.school_role))?row:null;}
+async function audit(env,schoolId,actor,event,entity,idValue,meta={}){await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,?,?,?,?)").bind(id(),schoolId,actor,event,entity,idValue||null,JSON.stringify(meta)).run();}
+export async function onRequest(ctx){
+ const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
+ const u=new URL(request.url);if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
+ const a=await account(ctx);if(!a)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
+ if(request.method==="GET"){
+  const schools=await env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.verification_status,s.operating_status,m.school_role FROM gke_school_users m JOIN gke_schools s ON s.id=m.school_id WHERE m.account_id=? AND m.membership_status='active' ORDER BY s.created_at DESC").bind(a.id).all();
+  const selected=clean(u.searchParams.get("schoolId"),80);if(!selected)return json({schools:schools.results||[]});
+  if(!await membership(env,selected,a.id))return json({error:"School access denied."},403);
+  const [terms,classes,students,fees]=await Promise.all([
+   env.GKE_DB.prepare("SELECT id,academic_session,term_name,starts_on,ends_on,resumes_on,term_status FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(selected).all(),
+   env.GKE_DB.prepare("SELECT id,class_name,campus_name FROM gke_school_classes WHERE school_id=? ORDER BY class_name").bind(selected).all(),
+   env.GKE_DB.prepare("SELECT st.id,st.first_name,st.last_name,st.other_names,st.admission_reference,st.student_status,cl.class_name,ac.code_hint FROM gke_students st LEFT JOIN gke_school_classes cl ON cl.id=st.class_id LEFT JOIN gke_student_access_codes ac ON ac.student_id=st.id AND ac.code_status='active' WHERE st.school_id=? ORDER BY st.last_name,st.first_name LIMIT 500").bind(selected).all(),
+   env.GKE_DB.prepare("SELECT id,fee_name,fee_category,amount_minor,currency,fee_type,term_id,class_id,is_active FROM gke_school_fee_items WHERE school_id=? ORDER BY created_at DESC").bind(selected).all()
+  ]);
+  return json({schools:schools.results||[],selectedSchoolId:selected,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[]});
+ }
+ if(request.method!=="POST")return json({error:"Method not allowed."},405);
+ let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400)}
+ const action=clean(b.action,60);
+ if(action==="create-school"){
+  const legal=clean(b.legalName,160),display=clean(b.displayName||b.legalName,160),country=clean(b.countryCode||"NG",2).toUpperCase(),region=clean(b.stateRegion,100),address=clean(b.address,300),phone=clean(b.phone,30);
+  if(legal.length<2||display.length<2||!/^[A-Z]{2}$/.test(country)||!/^\+?[0-9 ()-]{7,24}$/.test(phone))return json({error:"Enter the school name, valid two-letter country code and contact telephone."},400);
+  const schoolId=id(),schoolCode="GKS-"+randomCode(8);
+  try{await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO gke_schools(id,school_code,owner_account_id,legal_name,display_name,country_code,state_region,address,contact_email,contact_phone) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(schoolId,schoolCode,a.id,legal,display,country,region,address,a.email,phone),
+   env.GKE_DB.prepare("INSERT INTO gke_school_users(id,school_id,account_id,school_role) VALUES(?,?,?,'owner')").bind(id(),schoolId,a.id)
+  ]);await audit(env,schoolId,a.id,"school_created","school",schoolId,{schoolCode});return json({ok:true,school:{id:schoolId,schoolCode,displayName:display,verificationStatus:"pending",operatingStatus:"setup"},message:"School account created. Verification is required before payment collection can be activated."},201);}catch{return json({error:"School registration could not be completed. Check the details or contact support."},409);}
+ }
+ const schoolId=clean(b.schoolId,80);if(!schoolId)return json({error:"School ID is required."},400);
+ const member=await membership(env,schoolId,a.id,["owner","administrator","registrar","bursar"]);if(!member)return json({error:"You do not have permission to manage this school."},403);
+ if(action==="create-class"){
+  const name=clean(b.className,80),campus=clean(b.campusName,100);if(name.length<1)return json({error:"Enter a class name."},400);
+  const classId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_classes(id,school_id,class_name,campus_name) VALUES(?,?,?,?)").bind(classId,schoolId,name,campus).run();await audit(env,schoolId,a.id,"class_created","class",classId,{className:name,campus});return json({ok:true,classId},201);}catch{return json({error:"This class already exists or could not be saved."},409);}
+ }
+ if(action==="create-term"){
+  const session=clean(b.academicSession,40),term=clean(b.termName,40),start=clean(b.startsOn,10),end=clean(b.endsOn,10),resume=clean(b.resumesOn,10);
+  const date=v=>!v||/^\d{4}-\d{2}-\d{2}$/.test(v);
+  if(!session||!term||!date(start)||!date(end)||!date(resume)||(start&&end&&start>end))return json({error:"Enter the academic session, term name and valid academic dates."},400);
+  const termId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_terms(id,school_id,academic_session,term_name,starts_on,ends_on,resumes_on) VALUES(?,?,?,?,?,?,?)").bind(termId,schoolId,session,term,start||null,end||null,resume||null).run();await audit(env,schoolId,a.id,"term_created","term",termId,{session,term});return json({ok:true,termId},201);}catch{return json({error:"This term already exists or could not be saved."},409);}
+ }
+ if(action==="create-fee"){
+  const name=clean(b.feeName,120),category=clean(b.category||"other",50),amount=Number(b.amount),currency=clean(b.currency||"NGN",3).toUpperCase(),feeType=clean(b.feeType||"compulsory",20),termId=clean(b.termId,80)||null,classId=clean(b.classId,80)||null;
+  if(!name||!Number.isSafeInteger(amount)||amount<0||amount>100000000000||!/^[A-Z]{3}$/.test(currency)||!["compulsory","optional","conditional"].includes(feeType))return json({error:"Enter a valid fee name, amount in minor units, currency and fee type."},400);
+  if(termId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"Selected term does not belong to this school."},400);
+  if(classId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(classId,schoolId).first())return json({error:"Selected class does not belong to this school."},400);
+  const feeId=id();await env.GKE_DB.prepare("INSERT INTO gke_school_fee_items(id,school_id,term_id,class_id,fee_name,fee_category,amount_minor,currency,fee_type,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(feeId,schoolId,termId,classId,name,category,amount,currency,feeType,a.id).run();await audit(env,schoolId,a.id,"fee_item_created","fee_item",feeId,{feeName:name,amountMinor:amount,currency});return json({ok:true,feeId},201);
+ }
+ if(action==="add-student"){
+  if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can enrol students."},403);
+  const first=clean(b.firstName,80),last=clean(b.lastName,80),other=clean(b.otherNames,100),admission=clean(b.admissionReference,80)||null,classId=clean(b.classId,80)||null;
+  if(first.length<1||last.length<1)return json({error:"Enter the student's first and last name."},400);
+  if(classId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(classId,schoolId).first())return json({error:"Selected class does not belong to this school."},400);
+  const studentId=id();let rawCode="",hash="";
+  for(let i=0;i<5;i++){rawCode=randomCode(12);hash=await digest(rawCode);if(!await env.GKE_DB.prepare("SELECT id FROM gke_student_access_codes WHERE code_hash=?").bind(hash).first())break;rawCode="";}
+  if(!rawCode)return json({error:"A secure student code could not be generated. Please retry."},503);
+  const codeId=id();try{await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO gke_students(id,school_id,class_id,admission_reference,first_name,last_name,other_names,created_by) VALUES(?,?,?,?,?,?,?,?)").bind(studentId,schoolId,classId,admission,first,last,other,a.id),
+   env.GKE_DB.prepare("INSERT INTO gke_student_access_codes(id,school_id,student_id,code_hash,code_hint,created_by) VALUES(?,?,?,?,?,?)").bind(codeId,schoolId,studentId,hash,rawCode.slice(-4),a.id)
+  ]);await audit(env,schoolId,a.id,"student_created_and_code_issued","student",studentId,{classId,codeHint:rawCode.slice(-4)});return json({ok:true,student:{id:studentId,firstName:first,lastName:last,classId},studentPaymentCode:rawCode,codeNotice:"Copy or print this code now and share it privately with the verified parent/guardian. The full code is shown only once."},201);}catch{return json({error:"Student record could not be saved. Check for a duplicate admission reference."},409);}
+ }
+ return json({error:"Unknown SchoolPay action."},404);
+}
