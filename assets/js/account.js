@@ -1,1 +1,54 @@
-(()=>{const $=id=>document.getElementById(id);async function send(action,data){const r=await fetch("/api/auth?action="+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||"Request failed.");return j;}function form(id,action,statusId){$(id).addEventListener("submit",async e=>{e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;$(statusId).textContent="Please wait…";try{const data=Object.fromEntries(new FormData(e.currentTarget));const result=await send(action,data);$(statusId).textContent=result.message||"Signed in successfully.";if(action==="login")location.href=result.account?.roles?.some(x=>["owner","administrator"].includes(x))?"admin.html":result.account?.roles?.includes("publisher")?"publisher.html":result.account?.roles?.includes("affiliate")?"affiliate-dashboard.html":"account.html?status="+encodeURIComponent(result.account?.status||"");e.currentTarget.reset();}catch(err){$(statusId).textContent=err.message;}finally{button.disabled=false;}});}form("loginForm","login","loginStatus");form("registerForm","register","registerStatus");fetch("/api/auth?action=me").then(r=>r.json()).then(x=>{if(x.authenticated) $("loginStatus").textContent="You are signed in as "+x.account.email+" ("+x.account.status+").";}).catch(()=>{});})();
+(()=>{
+const $=id=>document.getElementById(id);
+async function send(action,data){
+ const r=await fetch("/api/auth?action="+action,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(data)});
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw Error(j.error||"Request failed.");
+ return j;
+}
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();const button=e.currentTarget.querySelector("button");button.disabled=true;$("loginStatus").textContent="Please wait…";
+ try{
+  const result=await send("login",Object.fromEntries(new FormData(e.currentTarget)));
+  const roles=result.account?.roles||[];
+  location.href=roles.some(x=>["owner","administrator"].includes(x))?"admin.html":roles.includes("publisher")?"publisher.html":roles.includes("affiliate")?"affiliate-dashboard.html":"account.html?status="+encodeURIComponent(result.account?.status||"");
+ }catch(err){$("loginStatus").textContent=err.message;button.disabled=false;}
+});
+let phoneChallengeId="",verifiedPhone="";
+const phone=$("registerForm").elements.phoneE164;
+const sendButton=$("sendPhoneCode"),verifyButton=$("verifyPhoneCode"),submitButton=$("registerSubmit");
+function resetPhoneVerification(){
+ phoneChallengeId="";verifiedPhone="";submitButton.disabled=true;submitButton.textContent="Verify mobile number first";
+ $("phoneStatus").textContent="";$("phoneOtp").value="";
+}
+phone.addEventListener("input",resetPhoneVerification);
+sendButton.addEventListener("click",async()=>{
+ sendButton.disabled=true;$("phoneStatus").textContent="Sending SMS…";
+ try{
+  const result=await send("phone-send-otp",{phoneE164:phone.value.trim()});
+  phoneChallengeId=result.challengeId;verifiedPhone="";$("phoneStatus").textContent=result.message;
+ }catch(err){$("phoneStatus").textContent=err.message;}
+ finally{sendButton.disabled=false;}
+});
+verifyButton.addEventListener("click",async()=>{
+ if(!phoneChallengeId){$("phoneStatus").textContent="Request an SMS verification code first.";return;}
+ verifyButton.disabled=true;$("phoneStatus").textContent="Checking code…";
+ try{
+  const result=await send("phone-verify-otp",{challengeId:phoneChallengeId,otp:$("phoneOtp").value.trim()});
+  verifiedPhone=result.phoneE164;submitButton.disabled=false;submitButton.textContent="Submit verified application";$("phoneStatus").textContent=result.message;
+ }catch(err){$("phoneStatus").textContent=err.message;}
+ finally{verifyButton.disabled=false;}
+});
+$("registerForm").addEventListener("submit",async e=>{
+ e.preventDefault();
+ if(!phoneChallengeId||verifiedPhone!==phone.value.trim()){ $("registerStatus").textContent="Verify your mobile number before submitting the application.";return; }
+ const button=submitButton;button.disabled=true;$("registerStatus").textContent="Submitting application…";
+ try{
+  const data=Object.fromEntries(new FormData(e.currentTarget));data.phoneChallengeId=phoneChallengeId;
+  const result=await send("register",data);
+  $("registerStatus").textContent=result.message||"Your application has been received.";
+  e.currentTarget.reset();resetPhoneVerification();
+ }catch(err){$("registerStatus").textContent=err.message;button.disabled=false;}
+});
+fetch("/api/auth?action=me").then(r=>r.json()).then(x=>{if(x.authenticated)$("loginStatus").textContent="You are signed in as "+x.account.email+" ("+x.account.status+").";}).catch(()=>{});
+})();
