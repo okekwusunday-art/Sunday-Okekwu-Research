@@ -60,8 +60,13 @@
   const heading=document.createElement('p');heading.className='research-filter-status';heading.textContent=knownDimension?'Showing research classified under '+dimensions.find(d=>d.id===knownDimension).label+'. Articles may appear in more than one dimension.':'Browse all published research or select one of the six connected dimensions.';
   root.before(nav);nav.after(heading);
  }
- function card(a){
+ function card(a,index,total){
   const article=document.createElement('article');article.className='research-card';
+  const stable=String(a.id||a.slug||index).replace(/[^a-zA-Z0-9_-]/g,'-');article.id='research-'+stable;
+  const navigation=document.createElement('div');navigation.className='archive-reading-navigation';
+  const back=document.createElement('a');back.href='research.html#published-archive';back.textContent='← Back to Research Library';navigation.append(back);
+  if(index>0){const previous=document.createElement('a');previous.href='#research-'+String(index>0?'': '').replace(/x/,'') ;previous.textContent='';}
+  article.append(navigation);
   const meta=document.createElement('small');meta.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
   const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
   const title=document.createElement('h3');
@@ -117,7 +122,7 @@
   root.append(info);
   const allItems=[...articles,...publicationArticles];
   const visibleItems=allItems.filter(item=>!knownDimension||articleDimensions(item).includes(knownDimension));
-  visibleItems.forEach(item=>root.append(card(item).element));
+  visibleItems.forEach((item,index)=>{const built=card(item,index,visibleItems.length);const nav=built.querySelector('.archive-reading-navigation');if(nav){if(index>0){const prev=document.createElement('a');prev.href='#research-'+String(visibleItems[index-1].id||visibleItems[index-1].slug||index-1).replace(/[^a-zA-Z0-9_-]/g,'-');prev.textContent='← Previous article';nav.append(prev);}if(index<visibleItems.length-1){const next=document.createElement('a');next.href='#research-'+String(visibleItems[index+1].id||visibleItems[index+1].slug||index+1).replace(/[^a-zA-Z0-9_-]/g,'-');next.textContent='Next article →';nav.append(next);}}root.append(built);});
   if(!visibleItems.length){const p=document.createElement('p');p.textContent=knownDimension?'No articles in this archive page are classified under this dimension. Use the page controls to check other archive pages, or select All research.':'No articles are available on this page.';root.append(p);}
   if(data.scope==='wordpress-public-fallback'&&data.totalPages>1){
    const controls=document.createElement('div');controls.className='archive-controls';
