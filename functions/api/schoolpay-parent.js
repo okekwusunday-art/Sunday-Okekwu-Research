@@ -8,7 +8,7 @@ const id=()=>crypto.randomUUID();
 async function currentAccount(ctx){
  const token=cookie(ctx.request);if(!token)return null;
  const hash=await digest(token);
- return await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.email_verified_at,a.phone_e164,a.phone_verified_at,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(hash).first();
+ return await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.email_verified_at,a.phone_e164,a.phone_verified_at,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'").bind(hash).first();
 }
 export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
@@ -28,6 +28,8 @@ export async function onRequest(ctx){
  catch{return json({error:"Parent portal access controls are not ready. The required database migration must be applied first."},503);}
  if(limit?.blocked_until&&new Date(limit.blocked_until).getTime()>Date.now())return json({error:"Too many unsuccessful student-code attempts. Please wait 15 minutes before trying again."},429);
  let body;try{body=await request.json()}catch{return json({error:"Send a valid request."},400);}
+ const ledgerOffset=body.ledgerOffset===undefined?0:Number(body.ledgerOffset);
+ if(!Number.isSafeInteger(ledgerOffset)||ledgerOffset<0||ledgerOffset>100000)return json({error:"Invalid statement page."},400);
  const code=clean(body.studentPaymentCode,32).replace(/\s+/g,"").toUpperCase();
  if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code)){await env.GKE_DB.prepare("INSERT INTO gke_schoolpay_parent_access_limits(ip_hash,failed_attempts,window_started_at) VALUES(?,1,strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(ip_hash) DO UPDATE SET failed_attempts=CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN 1 ELSE failed_attempts+1 END,window_started_at=CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE window_started_at END,blocked_until=CASE WHEN (CASE WHEN window_started_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-15 minutes') THEN 1 ELSE failed_attempts+1 END)>=10 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now','+15 minutes') ELSE blocked_until END,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(ipHash).run();
   return json({error:"Enter the 12-character Student Payment Code supplied privately by the school."},400);
@@ -51,12 +53,13 @@ export async function onRequest(ctx){
  const [terms,assessments,ledger,ledgerTotals]=await Promise.all([
   env.GKE_DB.prepare("SELECT academic_session,term_name,starts_on,ends_on,resumes_on FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(access.school_id).all(),
   env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status='active' ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
-  env.GKE_DB.prepare("SELECT source_type,description,debit_minor,credit_minor,currency,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 250").bind(access.school_id,access.student_id).all(),
+  env.GKE_DB.prepare("SELECT source_type,description,debit_minor,credit_minor,currency,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 251 OFFSET ?").bind(access.school_id,access.student_id,ledgerOffset).all(),
   env.GKE_DB.prepare("SELECT currency,SUM(debit_minor) AS assessed_minor,SUM(credit_minor) AS credited_minor,SUM(debit_minor-credit_minor) AS balance_minor FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? GROUP BY currency").bind(access.school_id,access.student_id).all()
  ]);
  const totals={};
  for(const row of ledgerTotals.results||[]){totals[row.currency]={assessedMinor:Number(row.assessed_minor||0),paidAndCreditedMinor:Number(row.credited_minor||0),balanceMinor:Number(row.balance_minor||0)};}
  const eventId=id();
  await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'parent_statement_accessed','student',?,?)").bind(eventId,access.school_id,account.id,access.student_id,JSON.stringify({accessMethod:"verified_guardian_account"})).run();
- return json({ok:true,student:{firstName:access.first_name,lastName:access.last_name,otherNames:access.other_names,className:access.class_name,campusName:access.campus_name,status:access.student_status},school:{name:access.school_name,schoolCode:access.school_code},terms:terms.results||[],assessments:assessments.results||[],ledger:ledger.results||[],totals,collectionStatus:"not_enabled",message:"This is a read-only statement. Online school-fee collection will become available only after the school's collection account and payment-provider route have been verified."});
+ const ledgerRows=ledger.results||[],ledgerHasMore=ledgerRows.length>250;
+ return json({ok:true,student:{firstName:access.first_name,lastName:access.last_name,otherNames:access.other_names,className:access.class_name,campusName:access.campus_name,status:access.student_status},school:{name:access.school_name,schoolCode:access.school_code},terms:terms.results||[],assessments:assessments.results||[],ledger:ledgerRows.slice(0,250),totals,ledgerOffset,ledgerHasMore,collectionStatus:"not_enabled",message:"This is a read-only statement. Online school-fee collection will become available only after the school's collection account and payment-provider route have been verified."});
 }
