@@ -24,6 +24,33 @@ jobs:
             [ -f "$file" ] || continue
             node --input-type=module --check < "$file"
           done
+          node --input-type=module --check < service-worker.js
+          python3 -m json.tool manifest.json >/dev/null
+          python3 - <<'PY'
+          from pathlib import Path
+          sw = Path("service-worker.js").read_text(encoding="utf-8")
+          health = Path("functions/api/health.js").read_text(encoding="utf-8")
+          parent_api = Path("functions/api/schoolpay-parent.js").read_text(encoding="utf-8")
+          school_page = Path("schoolpay.html").read_text(encoding="utf-8")
+          parent_page = Path("schoolpay-parent.html").read_text(encoding="utf-8")
+          offline = Path("offline.html").read_text(encoding="utf-8")
+          required = (
+              "gke_schools", "gke_school_users", "gke_school_terms",
+              "gke_school_classes", "gke_school_fee_items", "gke_students",
+              "gke_student_access_codes", "gke_student_guardians",
+              "gke_student_fee_assessments", "gke_school_payment_orders",
+              "gke_school_payment_events", "gke_student_ledger_entries",
+              "gke_school_audit_events", "gke_school_bank_accounts",
+              "gke_school_settlements", "gke_school_disputes",
+              "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits"
+          )
+          assert all(f'"{name}"' in health for name in required), "Health check omits a SchoolPay table"
+          assert '"/api/"' in sw and '"/schoolpay.html"' in sw and '"/schoolpay-parent.html"' in sw, "Offline shell cache policy is incomplete"
+          assert 'a.account_status=\'active\'' in parent_api, "Parent portal must require an active account"
+          assert 'register("/service-worker.js")' in school_page and 'register("/service-worker.js")' in parent_page, "SchoolPay pages must register the service worker"
+          assert "not yet provide a verified offline transaction queue" in offline, "Offline limitation must be disclosed"
+          print("PASS SchoolPay health, privacy, parent-account and offline-shell safeguards")
+          PY
       - name: Check Cloudflare Pages configuration
         run: |
           python3 - <<'PY'
