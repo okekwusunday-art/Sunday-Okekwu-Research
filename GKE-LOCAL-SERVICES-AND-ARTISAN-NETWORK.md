@@ -318,3 +318,40 @@ The search page should provide:
 8. Map tile failure leaves the list search usable.
 9. Search endpoints resist excessive viewport queries and bulk location harvesting.
 10. The interface clearly distinguishes mobile/roadside capability from workshop-only listings.
+
+
+## 15. Africa-wide and international operating model
+
+GKE Local is designed as an Africa-wide and internationally accessible network. Nigeria is an initial launch market, not the platform's geographical limit. The product architecture, country records, provider onboarding and search must support additional African countries and, where legally and operationally supported, countries outside Africa.
+
+### Geographic coverage
+- Providers register the country where their business operates, then select the state/province/region, city, district/local government area and service communities relevant to their work.
+- Use country-aware address fields rather than assuming Nigerian states and LGAs exist everywhere. Support equivalent administrative levels in each country.
+- Search is country-scoped by default, with cross-border discovery only where a provider explicitly serves customers across a border and local rules permit it.
+- Customers can search by GPS or manually enter a country, region, city, town or landmark. They must not be forced to share GPS.
+- Distances, map units, telephone numbers, working hours and displayed prices must be localised. Store phone numbers in international E.164 format and store each price with its ISO currency code.
+
+### Country activation and compliance
+- Separate global platform access from operational activation. A person may view GKE Local internationally, while provider registration, verification, advertising, contact features and any payment functions are enabled country by country.
+- Maintain a country capability profile covering provider onboarding, identity/business checks, permitted service categories, consumer-protection requirements, data/privacy rules, tax obligations and any local licence or credential checks.
+- Require providers to accept the applicable country terms and submit locally appropriate business or professional evidence where required. Do not imply that a GKE phone check is a professional licence or identity verification.
+- Restrict or suspend categories and functions where local law requires a licence, registration, insurance or other authorisation that has not been verified.
+- GKE Local's basic directory and direct-contact model must remain distinct from GKE payment, remittance and digital-asset services. Any payment or cross-border settlement feature requires its own country/provider approval and must not be assumed available because a listing is visible.
+
+### International user experience
+- Present the provider's country and locality clearly on every listing.
+- Offer country selector, local calling code, local currency and relevant language support; begin with English and add languages according to actual launch demand and operational capacity.
+- WhatsApp, telephone and email contact buttons appear only when the provider has supplied and verified the relevant contact channel and chosen to publish it.
+- Rank providers by skill match, declared service coverage, service mode, availability, trust checks and distance within the selected service area—not by country of origin.
+- Make clear that listings are independently operated providers; GKE does not guarantee workmanship, safety, arrival time or regulatory status beyond the specific checks displayed.
+
+### Rollout principle
+Build the data model and interfaces for multiple countries from the outset, but activate markets in controlled stages. Nigeria may be the first pilot; subsequent African markets and international markets are added only after country-specific provider verification, legal review, support readiness and mapping/search coverage are confirmed.
+
+### Acceptance tests for international readiness
+1. A provider can register in a supported African or non-African country without entering Nigerian-only state/LGA fields.
+2. Search results are correctly scoped to the selected country and locality.
+3. Telephone numbers, currency codes, distances and time zones are displayed correctly for the provider's country.
+4. A country can be marked view-only, onboarding-enabled or fully operational without changing application code.
+5. Country-specific restrictions prevent unsupported provider categories and regulated functions from being activated.
+6. Nigerian providers remain discoverable while providers in other activated countries can be added without redesigning the database.
