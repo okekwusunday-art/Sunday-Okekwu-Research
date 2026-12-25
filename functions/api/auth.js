@@ -165,7 +165,7 @@ if(action==="google-start"){
 
 if(action==="register"){
  const email=String(b.email||"").trim().toLowerCase(),name=String(b.name||"").trim(),password=String(b.password||""),role=String(b.role||""),about=String(b.aboutYourself||"").trim(),phone=String(b.phoneE164||"").trim(),challengeId=String(b.phoneChallengeId||"");
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate"].includes(role)||about.length<30||about.length>2000||!/^\+[1-9]\d{7,14}$/.test(phone)||!/^[0-9a-f-]{36}$/i.test(challengeId))return json({error:"Complete all required fields, enter a valid international mobile number, verify it by SMS, and use a password of at least 12 characters."},400);
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||name.length<2||name.length>100||password.length<12||password.length>200||!["publisher","affiliate","institution"].includes(role)||about.length<30||about.length>2000||!/^\+[1-9]\d{7,14}$/.test(phone)||!/^[0-9a-f-]{36}$/i.test(challengeId))return json({error:"Complete all required fields, enter a valid international mobile number, verify it by SMS, and use a password of at least 12 characters."},400);
  const challenge=await env.GKE_DB.prepare("SELECT id FROM phone_verification_challenges WHERE id=? AND phone_e164=? AND verified_at IS NOT NULL AND consumed_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(challengeId,phone).first();
  if(!challenge)return json({error:"Verify your telephone number again before submitting this application."},403);
  const exists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();if(exists)return json({error:"An account with this email already exists."},409);
@@ -177,7 +177,7 @@ if(action==="register"){
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,?)").bind(accountId,role),
   env.GKE_DB.prepare("UPDATE phone_verification_challenges SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND verified_at IS NOT NULL AND consumed_at IS NULL").bind(challengeId)
  ]);}catch{return json({error:"Registration could not be completed. The email or telephone number may already be registered."},409);}
- return json({ok:true,status:"pending",message:"Your application has been received and your telephone number is verified. GKE administration must approve the account before publishing or using affiliate tools."},201);
+ return json({ok:true,status:"pending",message:"Your application has been received and your telephone number is verified. GKE administration must approve the account before using school-owner, publishing or affiliate facilities."},201);
 }
 if(action==="login"){
  const email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");const row=await env.GKE_DB.prepare("SELECT a.id,a.account_status,c.password_salt,c.password_hash,c.iterations FROM accounts a JOIN password_credentials c ON c.account_id=a.id WHERE a.email=?").bind(email).first();
