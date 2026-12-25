@@ -61,8 +61,8 @@ export async function onRequest(ctx){
   const first=clean(b.firstName,80),last=clean(b.lastName,80),other=clean(b.otherNames,100),admission=clean(b.admissionReference,80)||null,classId=clean(b.classId,80)||null,guardianName=clean(b.guardianName,160),guardianEmail=clean(b.guardianEmail,254).toLowerCase(),guardianPhone=clean(b.guardianPhone,30),guardianRelationship=clean(b.guardianRelationship||"parent",40);
   if(first.length<1||last.length<1)return json({error:"Enter the student's first and last name."},400);
   if(guardianName&&(!guardianPhone&&!guardianEmail))return json({error:"Add a parent/guardian phone number or email when entering guardian details."},400);
-  if(guardianEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(guardianEmail))return json({error:"Enter a valid parent/guardian email address."},400);
-  if(guardianPhone&&!/^\\+?[0-9 ()-]{7,24}$/.test(guardianPhone))return json({error:"Enter a valid parent/guardian phone number."},400);
+  if(guardianEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail))return json({error:"Enter a valid parent/guardian email address."},400);
+  if(guardianPhone&&!/^\+?[0-9 ()-]{7,24}$/.test(guardianPhone))return json({error:"Enter a valid parent/guardian phone number."},400);
   if(classId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(classId,schoolId).first())return json({error:"Selected class does not belong to this school."},400);
   const studentId=id();let rawCode="",hash="";
   for(let i=0;i<5;i++){rawCode=randomCode(12);hash=await digest(rawCode);if(!await env.GKE_DB.prepare("SELECT id FROM gke_student_access_codes WHERE code_hash=?").bind(hash).first())break;rawCode="";}
