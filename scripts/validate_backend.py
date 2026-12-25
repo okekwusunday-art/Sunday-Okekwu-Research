@@ -58,7 +58,7 @@ def main():
         "accounts": {"id", "email", "display_name", "account_status", "email_verified_at", "recovery_email", "phone_e164", "phone_verified_at"},
         "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
         "auth_sessions": {"token_hash", "account_id", "expires_at"},
-        "phone_verification_challenges": {"id", "phone_e164", "otp_hash", "attempts", "expires_at", "verified_at", "consumed_at"},
+        "phone_verification_challenges": {"id", "phone_e164", "request_fingerprint", "otp_hash", "attempts", "expires_at", "verified_at", "consumed_at"},
         "support_tickets": {"id", "email", "category", "message", "status"},
         "account_reviews": {"account_id", "reviewer_account_id", "decision"},
         "affiliate_codes": {"account_id", "referral_code"},
