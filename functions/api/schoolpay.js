@@ -55,8 +55,8 @@ export async function onRequest(ctx){
  }
  if(action==="create-term"){
   const session=clean(b.academicSession,40),term=clean(b.termName,40),start=clean(b.startsOn,10),end=clean(b.endsOn,10),resume=clean(b.resumesOn,10);
-  const date=v=>!v||/^\d{4}-\d{2}-\d{2}$/.test(v);
-  if(!session||!term||!date(start)||!date(end)||!date(resume)||(start&&end&&start>end))return json({error:"Enter the academic session, term name and valid academic dates."},400);
+  const date=v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split("-").map(Number);const parsed=new Date(Date.UTC(y,m-1,d));return parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===d;};
+  if(!session||!term||!date(start)||!date(end)||!date(resume)||(start&&end&&start>end))return json({error:"Enter the academic session, term name and real calendar dates. The term closing date cannot be before its opening date."},400);
   const termId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_terms(id,school_id,academic_session,term_name,starts_on,ends_on,resumes_on) VALUES(?,?,?,?,?,?,?)").bind(termId,schoolId,session,term,start||null,end||null,resume||null).run();await audit(env,schoolId,a.id,"term_created","term",termId,{session,term});return json({ok:true,termId},201);}catch{return json({error:"This term already exists or could not be saved."},409);}
  }
  if(action==="create-fee"){
