@@ -18,3 +18,19 @@ function render(d){
 }
 
 const printButton=$("#pp-print");if(printButton)printButton.addEventListener("click",()=>window.print());
+
+const disputeForm=$("#pp-dispute");
+if(disputeForm)disputeForm.addEventListener("submit",async e=>{
+ e.preventDefault();
+ const button=disputeForm.querySelector("button"),target=$("#pp-dispute-status");
+ button.disabled=true;button.textContent="Sending report…";target.textContent="";
+ try{
+  const payload=Object.fromEntries(new FormData(disputeForm).entries());
+  payload.action="raise-dispute";payload.studentPaymentCode=$("#pp-code").value.trim().toUpperCase();
+  const response=await fetch("/api/schoolpay-parent",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json().catch(()=>({error:"The server returned an invalid response."}));
+  if(!response.ok)throw new Error(data.error||"Report could not be sent.");
+  target.textContent=data.message+" Reference: "+data.disputeReference;disputeForm.reset();
+ }catch(err){target.textContent=err.message;}
+ finally{button.disabled=false;button.textContent="Send report to school";}
+});
