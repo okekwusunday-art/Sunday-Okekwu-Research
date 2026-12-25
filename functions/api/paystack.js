@@ -46,7 +46,13 @@ export async function onRequest(ctx){
   let event;try{event=JSON.parse(raw)}catch{return json({error:"Invalid webhook JSON."},400);}
   const ref=clean(event?.data?.reference,100);if(!ref)return json({received:true,ignored:true});
   const eventKey=clean(event?.data?.id||ref+"-"+event?.event,160);
-  try{const inserted=await env.GKE_DB.prepare("INSERT INTO payment_webhook_events(id,provider,event_key,event_type,payment_reference) VALUES(?,'paystack',?,?,?) ON CONFLICT(event_key) DO NOTHING").bind(id(),clean(event.event,80),eventKey,ref).run();if(Number(inserted?.meta?.changes||0)===0)return json({received:true,duplicate:true});if(event.event==="charge.success"){const result=await verifyReference(env,ref);if(!result.ok)return json({received:true,verificationPending:true});}return json({received:true});}catch{return json({received:true,processingPending:true});}
+  try{
+   const prior=await env.GKE_DB.prepare("SELECT id FROM payment_webhook_events WHERE event_key=?").bind(eventKey).first();
+   if(prior)return json({received:true,duplicate:true});
+   if(event.event==="charge.success"){const result=await verifyReference(env,ref);if(!result.ok)return json({received:true,verificationPending:true});}
+   await env.GKE_DB.prepare("INSERT INTO payment_webhook_events(id,provider,event_key,event_type,payment_reference) VALUES(?,'paystack',?,?,?) ON CONFLICT(event_key) DO NOTHING").bind(id(),eventKey,clean(event.event,80),ref).run();
+   return json({received:true});
+  }catch{return json({received:true,processingPending:true});}
  }
  if(request.method==="POST"&&action==="initialize"){
   if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
