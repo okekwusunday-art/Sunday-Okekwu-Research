@@ -38,7 +38,8 @@ export async function onRequest(ctx){
    env.GKE_DB.prepare("INSERT INTO gke_marketplace_withdrawals(id,account_id,beneficiary_id,amount_minor,currency,idempotency_key) SELECT ?,?,?,?,'NGN',? WHERE COALESCE((SELECT SUM(CASE WHEN direction='credit' THEN amount_minor ELSE -amount_minor END) FROM gke_marketplace_wallet_entries WHERE account_id=? AND currency='NGN' AND entry_status='posted'),0)>=?").bind(wid,a.id,beneficiaryId,minor,key,a.id,minor),
    env.GKE_DB.prepare("INSERT INTO gke_marketplace_wallet_entries(id,account_id,entry_type,direction,amount_minor,currency,entry_status,idempotency_key,description) SELECT ?,?,'withdrawal_hold','debit',?,'NGN','posted',?,'Seller withdrawal request hold' WHERE EXISTS(SELECT 1 FROM gke_marketplace_withdrawals WHERE id=?)").bind(hold,a.id,minor,"withdrawal-hold:"+key,wid)
   ]);
-  if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"Insufficient available seller balance. Refresh your wallet and try again."},409);\n  if(Number(results?.[1]?.meta?.changes||0)!==1)return json({error:"The withdrawal reserve could not be recorded. No withdrawal was accepted."},503);
+  if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"Insufficient available seller balance. Refresh your wallet and try again."},409);
+  if(Number(results?.[1]?.meta?.changes||0)!==1)return json({error:"The withdrawal reserve could not be recorded. No withdrawal was accepted."},503);
   return json({ok:true,withdrawal:{id:wid,amountMinor:minor,currency:"NGN",status:"requested"},message:"Withdrawal request recorded. It will be reviewed; no money has been transferred yet."},201);
  }catch{return json({error:"Withdrawal request could not be recorded. Check that migration 0016 is applied and retry with a new request."},503);}
 }
