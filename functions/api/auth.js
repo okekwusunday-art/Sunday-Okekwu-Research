@@ -216,7 +216,7 @@ if(action==="request-password-reset"){
 if(action==="reset-password"){
  const token=String(b.token||""),password=String(b.password||""),confirm=String(b.confirmPassword||"");
  if(token.length<30||token.length>100)return json({error:"This password-reset link is invalid or expired. Request a new link."},400);
- if(password.length<12||password.length>200)return json({error:"Use a password between 12 and 200 characters."},400);
+ if(password.length<6||password.length>200)return json({error:"Use a password of at least 6 characters."},400);
  if(password!==confirm)return json({error:"The two passwords do not match."},400);
  const tokenHash=await digest(token);
  const reset=await env.GKE_DB.prepare("SELECT id,account_id FROM password_reset_tokens WHERE token_hash=? AND used_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(tokenHash).first();
