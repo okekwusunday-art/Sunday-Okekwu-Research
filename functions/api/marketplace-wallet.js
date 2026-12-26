@@ -27,6 +27,8 @@ export async function onRequest(ctx){
  if(!beneficiaryId||key.length<16)return json({error:"Select a verified Nigerian bank beneficiary and submit again."},400);
  try{
   const prior=await env.GKE_DB.prepare("SELECT id,withdrawal_status FROM gke_marketplace_withdrawals WHERE idempotency_key=?").bind(key).first();if(prior)return json({ok:true,withdrawal:prior,duplicate:true});
+  const kyc=await env.GKE_DB.prepare("SELECT verification_status FROM gke_identity_verifications WHERE account_id=? AND country_code='NG' AND document_type='NIN'").bind(a.id).first();
+  if(kyc?.verification_status!=="verified")return json({error:"Nigerian NIN verification must be completed by an authorised provider before withdrawals are enabled."},403);
   const beneficiary=await env.GKE_DB.prepare("SELECT id,verification_status,payout_currency FROM gke_beneficiaries WHERE id=? AND account_id=? AND country_code='NG'").bind(beneficiaryId,a.id).first();
   if(!beneficiary||beneficiary.verification_status!=="verified"||beneficiary.payout_currency!=="NGN")return json({error:"A verified Nigerian NGN bank beneficiary is required before withdrawal."},403);
   const wid=id(),hold=id();
