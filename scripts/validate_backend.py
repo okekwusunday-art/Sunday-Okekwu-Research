@@ -24,6 +24,7 @@ MIGRATIONS = [
     ROOT / "migrations/0017_marketplace_withdrawal_review.sql",
     ROOT / "migrations/0018_marketplace_catalog_local.sql",
     ROOT / "migrations/0019_local_payment_idempotency.sql",
+    ROOT / "migrations/0020_marketplace_media_assets.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -38,7 +39,7 @@ REQUIRED_TABLES = {
     "gke_commission_policies", "gke_beneficiaries", "gke_verification_cases",
     "gke_settlement_requests", "gke_personal_transfers", "gke_ledger_transactions",
     "gke_ledger_entries", "gke_digital_asset_controls", "gke_compliance_events",
-    "phone_verification_challenges", "gke_marketplace_commission_tiers", "gke_marketplace_wallet_entries", "gke_marketplace_withdrawals", "gke_identity_verifications", "gke_local_providers", "gke_marketplace_product_reviews",
+    "phone_verification_challenges", "gke_marketplace_commission_tiers", "gke_marketplace_wallet_entries", "gke_marketplace_withdrawals", "gke_identity_verifications", "gke_local_providers", "gke_marketplace_product_reviews", "gke_marketplace_media_assets",
 }
 
 def main():
@@ -84,6 +85,7 @@ def main():
         "seller_profiles": {"account_id", "business_name", "contact_phone", "location_text", "verification_status"},
         "products": {"seller_profile_id", "slug", "title", "price_minor", "product_status", "category", "condition_label", "image_urls_json"},
         "gke_local_providers": {"account_id", "public_name", "business_name", "registration_fee_minor", "registration_payment_status", "provider_status", "payment_reference", "payment_authorization_url", "payment_initialized_at"},
+        "gke_marketplace_media_assets": {"account_id", "object_key", "mime_type", "size_bytes", "asset_status", "product_id"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
