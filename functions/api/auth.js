@@ -236,7 +236,7 @@ if(action==="founder-otp-request"){
  try{owners=await ownerCount();}catch{return json({error:"Founder verification is temporarily unavailable because the account database could not be read. No account was changed."},503);}
  if(owners>0)return json({error:"Founder setup is already complete. Sign in with your founder email and password."},409);
  const email=String(b.email||"").trim().toLowerCase();
- if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)||email!==founderEmail)return json({error:"Enter the authorised founder email address."},403);
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email!==founderEmail)return json({error:"Enter the authorised founder email address."},403);
  const from=String(env.GKE_EMAIL_FROM||"").trim();
  const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
  const hasResend=!!env.RESEND_API_KEY;
