@@ -235,7 +235,8 @@ if(action==="founder-otp-request"){
  let owners;
  try{owners=await ownerCount();}catch{return json({error:"Founder verification is temporarily unavailable because the account database could not be read. No account was changed."},503);}
  if(owners>0)return json({error:"Founder setup is already complete. Sign in with your founder email and password."},409);
- const recoveryEmail=String(env.GKE_FOUNDER_RECOVERY_EMAIL||"okekwus@gmail.com").trim().toLowerCase();
+ const email=String(b.email||"").trim().toLowerCase();
+ if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email!==founderEmail)return json({error:"Enter the authorised founder email address."},403);
  const from=String(env.GKE_EMAIL_FROM||"").trim();
  const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
  const hasResend=!!env.RESEND_API_KEY;
@@ -251,8 +252,8 @@ if(action==="founder-otp-request"){
   const textBody="Your GKE founder verification code is "+code+". It expires in 10 minutes and can be used once. If you did not request this code, ignore this email.";
   const htmlBody="<p>Your GKE founder verification code is:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:6px\">"+code+"</p><p>It expires in 10 minutes and can be used once. If you did not request this code, ignore this email.</p>";
   try{
-   if(hasEmailBinding)await env.EMAIL.send({from,to:recoveryEmail,subject,text:textBody,html:htmlBody});
-   else {const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from,to:[recoveryEmail],subject,text:textBody,html:htmlBody})});if(!sent.ok)throw new Error("Email provider rejected the message.");}
+   if(hasEmailBinding)await env.EMAIL.send({from,to:email,subject,text:textBody,html:htmlBody});
+   else {const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from,to:[email],subject,text:textBody,html:htmlBody})});if(!sent.ok)throw new Error("Email provider rejected the message.");}
   }catch{
    await env.GKE_DB.prepare("UPDATE founder_email_codes SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),delivery_status='failed' WHERE id=?").bind(codeId).run();
    return json({error:"The verification code could not be delivered. Check the verified sender address and email-provider configuration; no account was changed."},503);
