@@ -26,10 +26,11 @@ export async function onRequest(ctx){
   }else if(action==="product_approve"){
    const product=await env.GKE_DB.prepare("SELECT p.id,s.verification_status FROM products p JOIN seller_profiles s ON s.id=p.seller_profile_id WHERE p.id=? AND p.product_status='pending_review'").bind(target).first();
    if(!product)return json({error:"Pending product not found."},404);if(product.verification_status!=="verified")return json({error:"Verify the seller profile before approving its products."},409);
-   await env.GKE_DB.batch([
+   const results=await env.GKE_DB.batch([
     env.GKE_DB.prepare("UPDATE products SET product_status='active',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND product_status='pending_review'").bind(target),
     env.GKE_DB.prepare("INSERT INTO gke_marketplace_product_reviews(id,product_id,reviewer_account_id,decision,reason) VALUES(?,?,?,'approved',?)").bind(id(),target,actor.id,reason)
    ]);
+   if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"Product status changed during review. Refresh the queue."},409);
   }else if(action==="product_reject"){
    if(reason.length<5)return json({error:"Enter a rejection reason of at least five characters."},400);
    const r=await env.GKE_DB.prepare("UPDATE products SET product_status='rejected',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND product_status='pending_review'").bind(target).run();
@@ -40,7 +41,7 @@ export async function onRequest(ctx){
    if(Number(r.meta?.changes||0)!==1)return json({error:"Provider cannot be approved until the ₦5,000 registration payment is verified."},409);
   }else if(action==="provider_reject"){
    if(reason.length<5)return json({error:"Enter a rejection reason of at least five characters."},400);
-   const r=await env.GKE_DB.prepare("UPDATE gke_local_providers SET provider_status='rejected',rejection_reason=?,reviewed_by_account_id=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND provider_status='pending_review'").bind(reason,actor.id,target).run();
+   const r=await env.GKE_DB.prepare("UPDATE gke_local_providers SET provider_status='rejected',rejection_reason=?,reviewed_by_account_id=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND provider_status='pending_review' AND registration_payment_status!='paid'").bind(reason,actor.id,target).run();
    if(Number(r.meta?.changes||0)!==1)return json({error:"Pending provider application not found."},404);
   }else return json({error:"Unknown moderation action."},400);
   await env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,?,?,?,?)").bind(id(),actor.id,"gke_moderation_"+action,"gke_moderation",target,JSON.stringify({reason:reason||null})).run();
