@@ -1,7 +1,7 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
-const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");};
+const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");};
 function token(r){return (r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";}
 async function administrator(ctx){
  const t=token(ctx.request);if(!t)return null;
@@ -44,7 +44,6 @@ export async function onRequest(ctx){
    const results=await env.GKE_DB.batch([
     env.GKE_DB.prepare("UPDATE gke_marketplace_withdrawals SET withdrawal_status='rejected',reviewed_by_account_id=?,reviewed_at="+now+",rejection_reason=?,updated_at="+now+" WHERE id=? AND withdrawal_status IN ('requested','under_review')").bind(admin.id,note,withdrawalId),
     env.GKE_DB.prepare("INSERT INTO gke_marketplace_wallet_entries(id,account_id,entry_type,direction,amount_minor,currency,entry_status,idempotency_key,description) SELECT ?,account_id,'withdrawal_release','credit',amount_minor,currency,'posted',?,? FROM gke_marketplace_withdrawals WHERE id=? AND withdrawal_status='rejected' ON CONFLICT(idempotency_key) DO NOTHING").bind(id(),releaseKey,"Release of rejected withdrawal "+withdrawalId,withdrawalId),
-    env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,?,?,?,?,?)").bind(id(),admin.id,"marketplace_withdrawal_rejected","marketplace_withdrawal",withdrawalId,JSON.stringify({reason:note,accountId:row.account_id,amountMinor:row.amount_minor}))
    ]);
    if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"The request was already changed by another administrator. Refresh the queue."},409);
   }catch{return json({error:"Rejection and wallet release could not be recorded safely. No confirmation was issued."},503);}
