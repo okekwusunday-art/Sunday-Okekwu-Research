@@ -21,6 +21,7 @@ MIGRATIONS = [
     ROOT / "migrations/0014_gke_global_network_foundation.sql",
     ROOT / "migrations/0015_account_phone_verification.sql",
     ROOT / "migrations/0016_marketplace_wallet_kyc.sql",
+    ROOT / "migrations/0017_marketplace_withdrawal_review.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -76,7 +77,7 @@ def main():
         "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
         "gke_marketplace_commission_tiers": {"minimum_amount_minor", "commission_percent", "currency", "active"},
         "gke_marketplace_wallet_entries": {"account_id", "entry_type", "direction", "amount_minor", "idempotency_key"},
-        "gke_marketplace_withdrawals": {"account_id", "beneficiary_id", "amount_minor", "withdrawal_status", "idempotency_key"},
+        "gke_marketplace_withdrawals": {"account_id", "beneficiary_id", "amount_minor", "withdrawal_status", "idempotency_key", "reviewed_by_account_id", "reviewed_at", "rejection_reason"},
         "gke_identity_verifications": {"account_id", "country_code", "document_type", "verification_status", "provider_case_reference"},
     }
     for table, expected in expected_columns.items():
