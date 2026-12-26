@@ -296,3 +296,47 @@ The current SchoolPay development branch contains the following implementation c
 The parent statement and school workspace are development work, not evidence of production deployment, regulatory approval, or successful end-to-end testing. The database migrations must be applied and the required Cloudflare secrets configured before these workflows can operate in a deployed environment.
 
 **Offline shell status:** the service worker caches only the public SchoolPay page shell and static assets. It does not cache API responses, account sessions, student records, guardian contacts, statements or payment data. When disconnected, the page displays an explicit warning and does not claim that edits or payments can be saved. A durable offline data-entry queue, encrypted local records, idempotent server synchronisation and conflict resolution are not yet implemented. Schools must reconnect before making authoritative changes.
+
+## 16. School-owner class enrolment and fee-collection dashboard
+
+The school owner workspace must provide a financial and enrolment summary across every class in the selected school. This is a reporting function over the existing student records and student ledger; it must not create a second student register or a separate payment database.
+
+### School-wide summary
+- Total registered students and active students.
+- Total assessed fees, collected payments and outstanding balances, grouped by currency.
+- Reports must use the selected school's own records only.
+
+### Class-level summary
+For each class and campus, display:
+- Number of registered students and active students.
+- Total fees assessed.
+- Total payments recorded.
+- Outstanding balance.
+- Counts of students fully paid, partially paid and unpaid.
+- A drill-down action that opens the complete student list for that class.
+
+### Student-level drill-down
+For each student, display the student's name, masked Student Payment Code hint, assessed amount, payments recorded, outstanding balance and payment status. The unique code remains linked to the same student record; reporting must never generate a replacement code.
+
+### Filters and ledger attribution
+- Provide filters for academic session and term.
+- New fee assessments and school-recorded payments must carry the relevant academic term in the student ledger.
+- Existing ledger entries without reliable term attribution must remain unassigned. They may appear in the all-terms report but must not be guessed into a term-specific report.
+- Display expected fees, payments, credits, refunds and reversals using the ledger's currency and accounting direction. Do not combine different currencies into a single numeric total.
+- Pending or failed payment-provider transactions must not count as collected. Only verified payment events may be included as provider-confirmed collections.
+
+### Access and update rules
+- Financial reporting is available only to authorised school roles.
+- A school owner must not see another school's students, classes or financial records.
+- Counts and balances refresh after enrolment, fee assessment, authorised corrections and recorded payments.
+- The report is read-only; corrections must be made through the authorised student, fee or ledger workflows and must retain an audit trail.
+
+### Acceptance checks
+1. A class with 30 enrolled students displays 30 student records in its drill-down.
+2. The class count agrees with the school's underlying student records.
+3. Expected fees reconcile to active fee assessments in the selected reporting period.
+4. Collected amounts reconcile to recorded payments net of refunds and reversals.
+5. Outstanding balances reconcile to assessed fees, payments and authorised credits or adjustments.
+6. A term-specific report excludes ledger entries whose term is unknown.
+7. A user from School A cannot retrieve School B's reports by changing a URL or request parameter.
+8. Refreshing the dashboard after a confirmed record change updates the totals without duplicating a ledger entry.
