@@ -1,7 +1,7 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
-const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");};
+const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");};
 const clean=(v,n)=>String(v??"").trim().slice(0,n);
 async function account(ctx){const t=(ctx.request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";if(!t)return null;const a=await ctx.env.GKE_DB.prepare("SELECT a.id,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(await digest(t)).first();if(!a||a.account_status!=="active")return null;const rs=await ctx.env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();a.roles=(rs.results||[]).map(x=>x.role);return a;}
 export async function onRequest(ctx){
@@ -20,7 +20,7 @@ export async function onRequest(ctx){
  if(!a.roles.some(x=>["seller","owner","administrator"].includes(x)))return json({error:"Your account must have the approved seller role before applying as an artisan."},403);
  let b;try{b=await request.json()}catch{return json({error:"Send valid JSON."},400);}
  const name=clean(b.name,100),business=clean(b.businessName,120),phone=clean(b.phone,30),state=clean(b.state,100),town=clean(b.town,120),category=clean(b.category,100),mode=clean(b.serviceMode,80),skills=clean(b.skills,1000),fee=clean(b.indicativeFee,100);
- if(name.length<2||business.length<2||!/^\\+?[0-9][0-9\\s()-]{7,24}$/.test(phone)||state.length<2||town.length<2||category.length<2||!["Workshop / fixed premises","Mobile / roadside","Home or office visit","Delivery / collection","Remote service","More than one service mode"].includes(mode))return json({error:"Complete the artisan name, business, phone, location, trade and service mode."},400);
+ if(name.length<2||business.length<2||!/^\+?[0-9][0-9\\s()-]{7,24}$/.test(phone)||state.length<2||town.length<2||category.length<2||!["Workshop / fixed premises","Mobile / roadside","Home or office visit","Delivery / collection","Remote service","More than one service mode"].includes(mode))return json({error:"Complete the artisan name, business, phone, location, trade and service mode."},400);
  try{
   const old=await env.GKE_DB.prepare("SELECT id,registration_payment_status,provider_status FROM gke_local_providers WHERE account_id=?").bind(a.id).first();
   if(old)return json({ok:true,application:old,message:"An artisan application already exists for this account. Contact GKE support if you need to update it."},409);
