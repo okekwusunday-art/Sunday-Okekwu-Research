@@ -183,7 +183,7 @@ export async function onRequest(ctx){
   if(termId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"Selected academic term does not belong to this school."},400);
   const entryId=id(),sourceReference="offline:"+reference;
   try{
-   await env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by,payment_date,payment_received_from,payment_method) VALUES(?,?,?,?,'offline_payment',?,?,0,?,?,?,?,?,?,?)").bind(entryId,schoolId,studentId,termId,sourceReference,description,amount,currency,a.id,paymentDate,receivedFrom,paymentMethod).run();
+   await env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by,payment_date,payment_received_from,payment_method) VALUES(?,?,?,?,'offline_payment',?,?,0,?,?,?,?,?,?)").bind(entryId,schoolId,studentId,termId,sourceReference,description,amount,currency,a.id,paymentDate,receivedFrom,paymentMethod).run();
    await audit(env,schoolId,a.id,"offline_payment_recorded","student_ledger_entry",entryId,{studentId,amountMinor:amount,currency,receiptReference:reference,paymentDate,receivedFrom,paymentMethod});
    return json({ok:true,message:"Offline payment recorded as a school-entered credit. It is not represented as a provider-confirmed online payment.",entryId},201);
   }catch{return json({error:"This receipt or bank reference may already have been recorded. No duplicate credit was created."},409);}
