@@ -42,7 +42,11 @@ const REQUIRED_TABLES = [
   "gke_ledger_entries",
   "gke_digital_asset_controls",
   "gke_compliance_events",
-  "phone_verification_challenges"
+  "phone_verification_challenges",
+  "gke_marketplace_commission_tiers",
+  "gke_marketplace_wallet_entries",
+  "gke_marketplace_withdrawals",
+  "gke_identity_verifications"
 ];
 
 const reply = (data, status = 200) =>
