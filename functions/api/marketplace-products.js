@@ -28,9 +28,10 @@ export async function onRequest(ctx){
  if(business.length<2||!/^\+?[0-9][0-9\s()-]{7,24}$/.test(phone)||location.length<2||title.length<3||description.length<20||!currencies.includes(currency)||price===null||price<=0||!category||!types.includes(type)||!condition||!delivery||!["New","Used — excellent condition","Used — good condition","Refurbished","Not applicable / digital"].includes(condition)||quantity!==null&&(!Number.isSafeInteger(quantity)||quantity<0||quantity>100000000))return json({error:"Complete the required product, seller, price, stock and fulfilment fields with valid values."},400);
  try{
   const existing=await env.GKE_DB.prepare("SELECT id,verification_status FROM seller_profiles WHERE account_id=?").bind(a.id).first();
+  if(existing&&["rejected","suspended"].includes(existing.verification_status))return json({error:"Your seller profile is rejected or suspended. Contact GKE administration before submitting more listings."},403);
   let sellerId=existing?.id||id();
   if(existing){
-   await env.GKE_DB.prepare("UPDATE seller_profiles SET business_name=?,country_code='NG',contact_phone=?,location_text=?,verification_status=CASE WHEN verification_status='verified' THEN 'verified' ELSE 'pending' END WHERE id=? AND account_id=?").bind(business,phone,location,sellerId,a.id).run();
+   await env.GKE_DB.prepare("UPDATE seller_profiles SET business_name=?,country_code='NG',contact_phone=?,location_text=? WHERE id=? AND account_id=?").bind(business,phone,location,sellerId,a.id).run();
   }else{
    await env.GKE_DB.prepare("INSERT INTO seller_profiles(id,account_id,business_name,country_code,verification_status,contact_phone,location_text,seller_type) VALUES(?,?,?,'NG','pending',?,?,'individual')").bind(sellerId,a.id,business,phone,location).run();
   }
