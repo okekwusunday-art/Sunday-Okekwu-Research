@@ -1,3 +1,4 @@
+
 # Cloudflare Pages configuration for Sunday Okekwu Independent Research Centre.
 # D1 binding is defined here so Pages Functions can access the existing database.
 name = "sunday-okekwu-research"
