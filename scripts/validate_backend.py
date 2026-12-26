@@ -120,6 +120,16 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
+    # Keep GKE Local search values aligned with the values accepted by artisan registration.
+    local_html = (ROOT / "gke-local.html").read_text(encoding="utf-8")
+    for mode in ("Mobile / roadside", "Workshop / fixed premises", "Home or office visit", "Remote service"):
+        if f'<option value="{mode}">' not in local_html or f'<option>{mode}</option>' not in local_html:
+            raise SystemExit(f"GKE Local search and registration service modes are inconsistent: {mode}")
+    country_field = local_html.split('id="artisan-country"', 1)[1].split("</select>", 1)[0]
+    if 'value="GH"' in country_field or 'value="KE"' in country_field or 'value="ZA"' in country_field or 'value="other"' in country_field:
+        raise SystemExit("GKE Local artisan registration currently supports Nigeria only; remove unsupported country choices.")
+    print("PASS GKE Local search and registration service modes; Nigeria-only launch country")
+
     print(f"PASS all required tables, key columns, commission tiers and safe-default controls")
     db.close()
 
