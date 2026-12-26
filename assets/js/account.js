@@ -11,7 +11,7 @@ $("loginForm").addEventListener("submit",async e=>{
  try{
   const result=await send("login",Object.fromEntries(new FormData(e.currentTarget)));
   const roles=result.account?.roles||[];
-  location.href=roles.some(x=>["owner","administrator"].includes(x))?"admin.html":roles.includes("publisher")?"publisher.html":roles.includes("affiliate")?"affiliate-dashboard.html":"account.html?status="+encodeURIComponent(result.account?.status||"");
+  location.href=roles.some(x=>["owner","administrator"].includes(x))?"admin.html":roles.includes("institution")?"schoolpay.html":roles.includes("publisher")?"publisher.html":roles.includes("affiliate")?"affiliate-dashboard.html":"account.html?status="+encodeURIComponent(result.account?.status||"");
  }catch(err){$("loginStatus").textContent=err.message;button.disabled=false;}
 });
 let phoneChallengeId="",verifiedPhone="";

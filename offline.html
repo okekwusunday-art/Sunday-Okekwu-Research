@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101d35">
+<meta name="robots" content="noindex,nofollow">
+<title>Offline | Global Knowledge Exchange</title>
+<link rel="stylesheet" href="/assets/css/style.css">
+<style>
+:root{color-scheme:light;--navy:#101d35;--gold:#c7a45a;--ivory:#f7f5ef;--ink:#202a39}
+*{box-sizing:border-box}body{margin:0;background:var(--ivory);color:var(--ink);font:16px/1.7 Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:24px}
+main{max-width:720px;background:#fffefa;border:1px solid #e7e2d7;border-radius:16px;padding:clamp(24px,5vw,48px);box-shadow:0 12px 40px #101d3510}
+.eyebrow{color:#8b6c2c;font-size:11px;font-weight:800;letter-spacing:.15em}
+h1{font:700 clamp(30px,5vw,42px)/1.15 Georgia,serif;color:var(--navy);margin:10px 0}
+.notice{border-left:3px solid var(--gold);background:#f7f1e3;padding:14px 16px;margin:24px 0}
+a{display:inline-block;margin:8px 10px 0 0;color:var(--navy);font-weight:700}
+small{color:#687386}
+</style>
+</head>
+<body>
+<main>
+<p class="eyebrow">GLOBAL KNOWLEDGE EXCHANGE · SCHOOLPAY</p>
+<h1>You are currently offline.</h1>
+<p>The SchoolPay page shell is available, but the school database and account services cannot be reached without an internet connection.</p>
+<div class="notice"><strong>Protect school records and money.</strong><br>Do not submit a payment, enrolment, fee change or adjustment while offline. This version does not yet provide a verified offline transaction queue or automatic synchronisation.</div>
+<p>Reconnect to the internet and reload the page before recording any school activity. Parent statements and account information are never stored in this offline page.</p>
+<p><a href="/schoolpay.html">School workspace</a><a href="/schoolpay-parent.html">Parent portal</a><a href="/account.html">GKE account sign-in</a></p>
+<small id="connection-state" role="status" aria-live="polite">Waiting for connection…</small>
+</main>
+<script>addEventListener("online",()=>{document.getElementById("connection-state").textContent="Connection restored. Reload the SchoolPay page to continue."});addEventListener("offline",()=>{document.getElementById("connection-state").textContent="Still offline."});if(navigator.onLine)document.getElementById("connection-state").textContent="Connection available. Reload the page to continue.";</script>
+</body>
+</html>
