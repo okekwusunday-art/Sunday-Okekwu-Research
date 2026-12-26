@@ -115,7 +115,9 @@ export async function onRequestGet({ env }) {
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
         transactionalEmailProvider: emailProviderStatus,
         transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing",
-        phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing"
+        phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing",
+        paystackMode: String(env.PAYSTACK_SECRET_KEY || "").startsWith("sk_test_") ? "test" : String(env.PAYSTACK_SECRET_KEY || "").startsWith("sk_live_") ? "live" : "missing_or_unrecognised",
+        marketplaceMediaStorage: env.GKE_MEDIA ? "configured" : "missing"
       },
       deployment: {
         branch: env.CF_PAGES_BRANCH || "unknown",
