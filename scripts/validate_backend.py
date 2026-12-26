@@ -23,6 +23,7 @@ MIGRATIONS = [
     ROOT / "migrations/0016_schoolpay_core.sql",
     ROOT / "migrations/0017_schoolpay_settlement_controls.sql",
     ROOT / "migrations/0018_schoolpay_parent_access_limits.sql",
+    ROOT / "migrations/0019_schoolpay_term_ledger_reporting.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -81,6 +82,7 @@ def main():
         "gke_settlement_requests": {"account_id", "beneficiary_id", "idempotency_key", "settlement_status"},
         "gke_personal_transfers": {"sender_account_id", "recipient_beneficiary_id", "transfer_status", "source_of_funds_status"},
         "gke_ledger_entries": {"transaction_id", "ledger_account_code", "direction", "amount_minor", "currency"},
+        "gke_student_ledger_entries": {"school_id", "student_id", "term_id", "source_type", "debit_minor", "credit_minor", "currency"},
         "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
         "gke_schools": {"id", "school_code", "owner_account_id", "verification_status", "operating_status"},
         "gke_school_users": {"school_id", "account_id", "school_role", "membership_status"},
