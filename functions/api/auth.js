@@ -274,14 +274,14 @@ if(action==="founder-setup-key"){
  if(name.length<2||name.length>100)return json({error:"Enter a valid founder name."},400);
  let existing;
  try{existing=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status FROM accounts WHERE email=?").bind(email).first();}catch{return json({error:"Founder account storage is unavailable."},503);}
- if(!existing&&(password.length<12||password.length>200))return json({error:"Create a founder password of at least 12 characters."},400);
+ if(!existing&&(password.length<6||password.length>200))return json({error:"Create a founder password of at least 6 characters."},400);
  if(existing&&["suspended","closed"].includes(existing.account_status))return json({error:"The existing founder account is not active. No account details were changed."},403);
  try{
   let accountId=existing?.id;
   if(existing){
    const credentials=await env.GKE_DB.prepare("SELECT account_id FROM password_credentials WHERE account_id=?").bind(accountId).first();
    const statements=[];
-   if(!credentials){if(password.length<12||password.length>200)return json({error:"This founder record has no password. Enter a password of at least 12 characters."},400);const salt=random(16),hash=await passwordHash(password,salt);statements.push(env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash));}
+   if(!credentials){if(password.length<6||password.length>200)return json({error:"This founder record has no password. Enter a password of at least 6 characters."},400);const salt=random(16),hash=await passwordHash(password,salt);statements.push(env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash));}
    statements.push(env.GKE_DB.prepare("UPDATE accounts SET account_status='active',email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),recovery_email=COALESCE(recovery_email,?),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(String(env.GKE_FOUNDER_RECOVERY_EMAIL||"okekwus@gmail.com").trim().toLowerCase(),accountId));
    statements.push(env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(accountId));
    statements.push(env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner') AND NOT EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='administrator')").bind(accountId,accountId,accountId));
