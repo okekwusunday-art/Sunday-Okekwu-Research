@@ -340,3 +340,39 @@ For each student, display the student's name, masked Student Payment Code hint, 
 6. A term-specific report excludes ledger entries whose term is unknown.
 7. A user from School A cannot retrieve School B's reports by changing a URL or request parameter.
 8. Refreshing the dashboard after a confirmed record change updates the totals without duplicating a ledger entry.
+
+## 17. Cash collection and configurable school charges
+
+### School-received cash and offline payments
+The existing school payment register must allow authorised owners, administrators and bursars to record money received physically at the school. This is essential for parents or guardians who do not use online payment channels.
+
+Each school-received entry records:
+- Student account receiving the credit.
+- Amount and currency.
+- Actual date the school received the money.
+- Full name of the person who brought or sent the money.
+- Payment method: cash, bank transfer, cheque or other.
+- Unique receipt number or bank reference.
+- Optional note and the staff account that recorded it.
+
+The cash register must display these details and retain the original ledger entry. A receipt entered by school staff is explicitly labelled as school-recorded; it must never be represented as a payment-provider-confirmed transaction. Duplicate receipt references must not create duplicate credits. Older records without payer or date data remain blank and must not be backfilled with invented information.
+
+### Configurable school fee catalogue
+Schools can create as many fee items as their actual policy requires. The fee name is free text; categories are provided for common items including:
+- Tuition / school fees.
+- Uniforms and sportswear.
+- Textbooks, exercise books and learning materials.
+- Examination fees.
+- Development levies.
+- Transport, meals and boarding.
+- Technology, sports, medical charges, excursions and other school-approved items.
+
+Every fee item has its own amount, currency, academic term and optional class scope. Each item is assigned one school-defined arrangement:
+- **Compulsory:** included in the standard school fee assessment for eligible students.
+- **Optional:** charged only when the school selects it for a student.
+- **Conditional:** charged only to students who meet the school's stated condition.
+
+The school can apply the compulsory schedule automatically or select specific optional / conditional items for an individual student. The system must prevent duplicate assessments of the same fee item for the same student and term. The fee catalogue and assessment ledger must preserve itemised prices; do not silently merge uniforms, books or examination fees into one unexplained amount.
+
+### Financial presentation
+The student's account and class report must retain the itemised assessed amounts, payments, credits, refunds and balances. The school can decide which items are included in its compulsory total and which remain separate, while every charge still appears as a named and priced line item. Different currencies must remain separately totalled.
