@@ -62,7 +62,7 @@ if(request.method==="GET"&&action==="google-callback"){
     if(String(account.auth_subject||"").startsWith("google:"))throw Error("This account is already linked to a different Google identity. Contact GKE support.");
     await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
     if(owners===0&&flow.setupVerified){
-     if(!env.GKE_OWNER_TOKEN||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
+     if(!env.GKE_FOUNDER_SETUP_KEY||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
      await env.GKE_DB.batch([
       env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(account.id),
       env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner')").bind(account.id,account.id),
@@ -72,7 +72,7 @@ if(request.method==="GET"&&action==="google-callback"){
      if(!ownerLinked)throw Error("Founder ownership could not be established. No administrator access was granted.");
     }
    }else if(owners===0&&flow.setupVerified){
-    if(!env.GKE_OWNER_TOKEN||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
+    if(!env.GKE_FOUNDER_SETUP_KEY||identity.email!==founderEmail)throw Error("Founder setup verification failed. Use the authorised founder Google account and valid one-time setup key.");
     const accountId=id();
     await env.GKE_DB.batch([
      env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,email_verified_at) VALUES(?,?,?,?, 'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"google:"+identity.sub,identity.email,String(flow.name||identity.name).slice(0,100)),
@@ -150,8 +150,8 @@ if(action==="google-start"){
  if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)return json({error:"Google sign-in credentials are not configured in Cloudflare Production."},503);
  const owners=await ownerCount(),setupKey=String(b.setupKey||""),name=String(b.name||"").trim();
  if(owners===0){
-  if(!env.GKE_OWNER_TOKEN)return json({error:"The existing founder setup key is not configured."},503);
-  if(!setupKey||await digest(setupKey)!==await digest(String(env.GKE_OWNER_TOKEN)))return json({error:"Enter the valid one-time founder setup key."},403);
+  if(!env.GKE_FOUNDER_SETUP_KEY)return json({error:"The existing founder setup key is not configured."},503);
+  if(!setupKey||await digest(setupKey)!==await digest(String(env.GKE_FOUNDER_SETUP_KEY)))return json({error:"Enter the valid one-time founder setup key."},403);
   if(name.length<2||name.length>100)return json({error:"Enter the founder name."},400);
  }
  const state=random(32),nonce=random(32),verifier=random(48),challenge=b64(await crypto.subtle.digest("SHA-256",enc.encode(verifier)));
@@ -267,8 +267,8 @@ if(action==="founder-setup-key"){
  let owners;
  try{owners=await ownerCount();}catch{return json({error:"Founder setup cannot read owner records. No account was changed."},503);}
  if(owners>0)return json({error:"One-time founder registration is closed. Sign in with your founder email and password."},409);
- const supplied=String(b.setupKey||"").trim(),configured=String(env.GKE_OWNER_TOKEN||"").trim();
- if(configured.length<32)return json({error:"Secure founder setup key is not configured. Add a strong GKE_OWNER_TOKEN secret in Cloudflare Production settings."},503);
+ const supplied=String(b.setupKey||"").trim(),configured=String(env.GKE_FOUNDER_SETUP_KEY||"").trim();
+ if(configured.length<32)return json({error:"Secure founder setup key is not configured. Add a strong GKE_FOUNDER_SETUP_KEY secret in Cloudflare Production settings."},503);
  if(!supplied||supplied.length>512||await digest(supplied)!==await digest(configured))return json({error:"The founder setup key is incorrect."},403);
  const email=founderEmail,name=String(b.name||"").trim(),password=String(b.password||"");
  if(name.length<2||name.length>100)return json({error:"Enter a valid founder name."},400);
