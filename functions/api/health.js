@@ -52,6 +52,29 @@ const REQUIRED_TABLES = [
   "gke_marketplace_media_assets"
 ];
 
+const CORE_TABLES = [
+  "accounts",
+  "account_roles",
+  "password_credentials",
+  "auth_sessions",
+  "founder_email_codes",
+  "audit_events",
+  "support_tickets",
+  "articles",
+  "books",
+  "site_publications",
+  "imported_articles",
+  "products",
+  "seller_profiles",
+  "orders",
+  "financial_ledger",
+  "account_reviews",
+  "affiliate_codes",
+  "affiliate_clicks",
+  "password_reset_tokens",
+  "platform_settings"
+];
+
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: HEADERS });
 
@@ -91,7 +114,10 @@ export async function onRequestGet({ env }) {
     ).bind(...REQUIRED_TABLES).all();
     const present = new Set((result.results || []).map(row => row.name));
     const missing = REQUIRED_TABLES.filter(name => !present.has(name));
-    const ready = probe && probe.ok === 1 && missing.length === 0;
+    const missingCore = CORE_TABLES.filter(name => !present.has(name));
+    // Core authentication and administration can be healthy while optional marketplace,
+    // settlement, verification and media modules are still awaiting their migrations.
+    const ready = probe && probe.ok === 1 && missingCore.length === 0;
 
     let emailProviderStatus = "missing";
     if (cloudflareEmailBindingConfigured) emailProviderStatus = "cloudflare_binding_available_not_delivery_tested";
@@ -99,13 +125,19 @@ export async function onRequestGet({ env }) {
 
     return reply({
       service: "Global Knowledge Exchange API",
-      status: ready ? "database_ready" : "database_schema_incomplete",
-      database: ready ? "queryable" : "schema_incomplete",
+      status: ready ? (missing.length ? "database_core_ready_modules_incomplete" : "database_ready") : "database_core_schema_incomplete",
+      database: ready ? "core_queryable" : "core_schema_incomplete",
       databaseProbe: probe && probe.ok === 1 ? "passed" : "failed",
+      coreRequiredTables: {
+        expected: CORE_TABLES.length,
+        present: CORE_TABLES.length - missingCore.length,
+        missing: missingCore
+      },
       requiredTables: {
         expected: REQUIRED_TABLES.length,
         present: REQUIRED_TABLES.length - missing.length,
-        missing
+        missing,
+        note: "The full list includes optional modules that may be unavailable until their migrations are applied."
       },
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
@@ -124,7 +156,7 @@ export async function onRequestGet({ env }) {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
+      note: "HTTP 200 means core authentication and administration tables are queryable. Optional modules are reported separately and may still require migrations. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
     }, ready ? 200 : 503);
   } catch (error) {
     const errorName = error && typeof error.name === "string"
