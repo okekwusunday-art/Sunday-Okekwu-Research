@@ -11,7 +11,15 @@ async function paystack(path,secret,options={}){const r=await fetch("https://api
 async function commission(env){try{const x=await env.GKE_DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='platform_commission_percent'").first();const n=Number(x?.setting_value??10);return Number.isFinite(n)&&n>=0&&n<=100?n:10;}catch{return 10;}}
 async function completeOrder(env,reference,data){
  const order=await env.GKE_DB.prepare("SELECT * FROM publication_orders WHERE payment_reference=?").bind(reference).first();
- if(!order)return {ok:false,status:404,error:"GKE order not found."};
+ if(!order){
+  const local=await env.GKE_DB.prepare("SELECT id,account_id,registration_fee_minor,registration_payment_status FROM gke_local_providers WHERE payment_reference=?").bind(reference).first();
+  if(!local)return {ok:false,status:404,error:"GKE order not found."};
+  if(data.status!=="success"||String(data.reference)!==reference||Number(data.amount)!==Number(local.registration_fee_minor)||String(data.currency).toUpperCase()!=="NGN")return {ok:false,status:409,error:"Artisan registration payment does not match the fixed ₦5,000 fee."};
+  if(local.registration_payment_status==="paid")return {ok:true,alreadyPaid:true,providerId:local.id,orderType:"gke_local_registration"};
+  const paid=await env.GKE_DB.prepare("UPDATE gke_local_providers SET registration_payment_status='paid',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status='pending'").bind(local.id,reference).run();
+  if(Number(paid.meta?.changes||0)!==1){const check=await env.GKE_DB.prepare("SELECT registration_payment_status FROM gke_local_providers WHERE id=?").bind(local.id).first();if(check?.registration_payment_status!=="paid")return {ok:false,status:409,error:"Artisan payment status could not be confirmed."};}
+  return {ok:true,alreadyPaid:false,providerId:local.id,orderType:"gke_local_registration",registrationFeeMinor:local.registration_fee_minor,currency:"NGN"};
+ }
  if(data.status!=="success"||String(data.reference)!==reference||Number(data.amount)!==Number(order.amount_minor)||String(data.currency).toUpperCase()!==order.currency)return {ok:false,status:409,error:"Payment verification did not match the expected order amount, currency and reference."};
  if(order.order_status==="paid")return {ok:true,alreadyPaid:true,orderId:order.id};
  const pct=await commission(env),fee=Math.round(order.amount_minor*pct/100),net=order.amount_minor-fee;
@@ -57,6 +65,33 @@ export async function onRequest(ctx){
    return json({received:true});
   }catch{return json({received:true,processingPending:true});}
  }
+ if(request.method==="POST"&&action==="initialize-local-registration"){
+  if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
+  const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)return json({error:"Paystack is not configured in Cloudflare."},503);
+  const token=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
+  if(!token)return json({error:"Sign in before paying the artisan registration fee."},401);
+  const tokenHash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(token))))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
+  const account=await env.GKE_DB.prepare("SELECT a.id,a.email,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(tokenHash).first();
+  if(!account||account.account_status!=="active")return json({error:"An active GKE account is required."},401);
+  const b=await request.json().catch(()=>null),providerId=clean(b?.providerId,100);if(!providerId)return json({error:"Artisan application reference is required."},400);
+  const provider=await env.GKE_DB.prepare("SELECT id,account_id,registration_fee_minor,registration_payment_status,payment_reference,payment_authorization_url FROM gke_local_providers WHERE id=? AND account_id=?").bind(providerId,account.id).first();
+  if(!provider)return json({error:"Artisan application not found for this account."},404);
+  if(provider.registration_payment_status==="paid")return json({error:"This artisan registration fee is already paid."},409);
+  if(Number(provider.registration_fee_minor)!==500000)return json({error:"The registration fee configuration is invalid. Contact GKE support."},409);
+  if(provider.registration_payment_status==="pending"&&provider.payment_reference){
+   if(provider.payment_authorization_url)return json({ok:true,providerId,reference:provider.payment_reference,amountMinor:500000,currency:"NGN",authorizationUrl:provider.payment_authorization_url,reused:true},200);
+   return json({error:"A registration checkout is already being prepared. Wait briefly and refresh your application before retrying; do not create another payment."},409);
+  }
+  const reference="GKE-LOCAL-"+crypto.randomUUID().replace(/-/g,"");
+  const reserved=await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_reference=?,payment_authorization_url=NULL,registration_payment_status='pending',payment_initialized_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND account_id=? AND (payment_reference IS NULL OR registration_payment_status='failed')").bind(reference,providerId,account.id).run();
+  if(Number(reserved.meta?.changes||0)!==1)return json({error:"A checkout attempt is already in progress. Refresh the application before retrying."},409);
+  try{
+   const data=await paystack("/transaction/initialize",secret,{method:"POST",body:JSON.stringify({email:account.email,amount:500000,currency:"NGN",reference,callback_url:new URL("/payment-callback.html",url.origin).toString(),metadata:{gke_order_type:"local_artisan_registration",provider_id:providerId,registration_fee_minor:500000}})});
+   if(!data.authorization_url||data.reference!==reference)throw new Error("Paystack did not return the expected registration checkout.");
+   await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_authorization_url=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status='pending'").bind(data.authorization_url,providerId,reference).run();
+   return json({ok:true,providerId,reference,amountMinor:500000,currency:"NGN",authorizationUrl:data.authorization_url},201);
+  }catch(error){if(!(error instanceof TypeError)){await env.GKE_DB.prepare("UPDATE gke_local_providers SET registration_payment_status='failed',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status='pending'").bind(providerId,reference).run();}return json({error:String(error.message||"Unable to initialise the registration payment. Keep the application reference and contact GKE support before retrying.")},502);}
+ }
  if(request.method==="POST"&&action==="initialize"){
   if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
   const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)return json({error:"Paystack is not configured yet. Add PAYSTACK_SECRET_KEY in Cloudflare Pages secrets."},503);
@@ -79,7 +114,7 @@ export async function onRequest(ctx){
  }
  if(request.method==="GET"&&action==="verify"){
   const reference=clean(url.searchParams.get("reference"),100);if(!reference)return json({error:"Payment reference is required."},400);
-  try{const result=await verifyReference(env,reference);if(!result.ok)return json({error:result.error||"Payment has not been confirmed.",status:"pending"},409);const order=await env.GKE_DB.prepare("SELECT o.id,o.buyer_email,o.amount_minor,o.currency,o.platform_fee_minor,o.publisher_amount_minor,o.order_status,o.paid_at,p.title FROM publication_orders o JOIN site_publications p ON p.id=o.publication_id WHERE o.id=?").bind(result.orderId).first();return json({ok:true,order:{id:order.id,title:order.title,email:order.buyer_email,amountMinor:order.amount_minor,currency:order.currency,platformFeeMinor:order.platform_fee_minor,publisherAmountMinor:order.publisher_amount_minor,status:order.order_status,paidAt:order.paid_at}});}catch(error){return json({error:String(error.message||"Payment verification failed.")},502);}
+  try{const result=await verifyReference(env,reference);if(!result.ok)return json({error:result.error||"Payment has not been confirmed.",status:"pending"},409);if(result.orderType==="gke_local_registration"){const provider=await env.GKE_DB.prepare("SELECT id,business_name,registration_fee_minor,registration_payment_status,provider_status FROM gke_local_providers WHERE id=?").bind(result.providerId).first();if(!provider)return json({error:"Artisan registration record not found after payment verification."},404);return json({ok:true,orderType:"gke_local_registration",application:{id:provider.id,businessName:provider.business_name,amountMinor:provider.registration_fee_minor,currency:"NGN",paymentStatus:provider.registration_payment_status,reviewStatus:provider.provider_status}});}const order=await env.GKE_DB.prepare("SELECT o.id,o.buyer_email,o.amount_minor,o.currency,o.platform_fee_minor,o.publisher_amount_minor,o.order_status,o.paid_at,p.title FROM publication_orders o JOIN site_publications p ON p.id=o.publication_id WHERE o.id=?").bind(result.orderId).first();if(!order)return json({error:"Verified payment order could not be retrieved."},404);return json({ok:true,orderType:"publication",order:{id:order.id,title:order.title,email:order.buyer_email,amountMinor:order.amount_minor,currency:order.currency,platformFeeMinor:order.platform_fee_minor,publisherAmountMinor:order.publisher_amount_minor,status:order.order_status,paidAt:order.paid_at}});}catch(error){return json({error:String(error.message||"Payment verification failed.")},502);}
  }
  return json({error:"Unknown Paystack action."},404);
 }

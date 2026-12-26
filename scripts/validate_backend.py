@@ -20,6 +20,11 @@ MIGRATIONS = [
     ROOT / "migrations/0013_affiliate_commission_setting.sql",
     ROOT / "migrations/0014_gke_global_network_foundation.sql",
     ROOT / "migrations/0015_account_phone_verification.sql",
+    ROOT / "migrations/0016_marketplace_wallet_kyc.sql",
+    ROOT / "migrations/0017_marketplace_withdrawal_review.sql",
+    ROOT / "migrations/0018_marketplace_catalog_local.sql",
+    ROOT / "migrations/0019_local_payment_idempotency.sql",
+    ROOT / "migrations/0020_marketplace_media_assets.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -34,7 +39,7 @@ REQUIRED_TABLES = {
     "gke_commission_policies", "gke_beneficiaries", "gke_verification_cases",
     "gke_settlement_requests", "gke_personal_transfers", "gke_ledger_transactions",
     "gke_ledger_entries", "gke_digital_asset_controls", "gke_compliance_events",
-    "phone_verification_challenges",
+    "phone_verification_challenges", "gke_marketplace_commission_tiers", "gke_marketplace_wallet_entries", "gke_marketplace_withdrawals", "gke_identity_verifications", "gke_local_providers", "gke_marketplace_product_reviews", "gke_marketplace_media_assets",
 }
 
 def main():
@@ -73,6 +78,14 @@ def main():
         "gke_personal_transfers": {"sender_account_id", "recipient_beneficiary_id", "transfer_status", "source_of_funds_status"},
         "gke_ledger_entries": {"transaction_id", "ledger_account_code", "direction", "amount_minor", "currency"},
         "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
+        "gke_marketplace_commission_tiers": {"minimum_amount_minor", "commission_percent", "currency", "active"},
+        "gke_marketplace_wallet_entries": {"account_id", "entry_type", "direction", "amount_minor", "idempotency_key"},
+        "gke_marketplace_withdrawals": {"account_id", "beneficiary_id", "amount_minor", "withdrawal_status", "idempotency_key", "reviewed_by_account_id", "reviewed_at", "rejection_reason"},
+        "gke_identity_verifications": {"account_id", "country_code", "document_type", "verification_status", "provider_case_reference"},
+        "seller_profiles": {"account_id", "business_name", "contact_phone", "location_text", "verification_status"},
+        "products": {"seller_profile_id", "slug", "title", "price_minor", "product_status", "category", "condition_label", "image_urls_json"},
+        "gke_local_providers": {"account_id", "public_name", "business_name", "registration_fee_minor", "registration_payment_status", "provider_status", "payment_reference", "payment_authorization_url", "payment_initialized_at"},
+        "gke_marketplace_media_assets": {"account_id", "object_key", "mime_type", "size_bytes", "asset_status", "product_id"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
@@ -88,6 +101,13 @@ def main():
         if not db.execute(sql).fetchone():
             raise SystemExit(f"Missing schema definition for {table}")
 
+    tiers = db.execute("SELECT minimum_amount_minor, commission_percent FROM gke_marketplace_commission_tiers WHERE currency='NGN' AND active=1 ORDER BY minimum_amount_minor").fetchall()
+    if tiers != [(0, "5"), (20000000, "2"), (500000000, "1")]:
+        raise SystemExit("Marketplace commission tiers are incorrect: " + repr(tiers))
+    flat_marketplace = db.execute("SELECT policy_status FROM gke_commission_policies WHERE id='gke-marketplace-default'").fetchone()
+    if not flat_marketplace or flat_marketplace[0] != "suspended":
+        raise SystemExit("Legacy flat marketplace commission policy must be suspended")
+
     affiliate_default = db.execute("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").fetchone()
     if not affiliate_default or affiliate_default[0] != "0":
         raise SystemExit("Affiliate commission must default to zero until the founder configures a rate")
@@ -100,7 +120,34 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
-    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns and safe-default controls")
+    # Keep GKE Local search values aligned with the values accepted by artisan registration.
+    local_html = (ROOT / "gke-local.html").read_text(encoding="utf-8")
+    for mode in ("Mobile / roadside", "Workshop / fixed premises", "Home or office visit", "Remote service"):
+        if f'<option value="{mode}">' not in local_html or f'<option>{mode}</option>' not in local_html:
+            raise SystemExit(f"GKE Local search and registration service modes are inconsistent: {mode}")
+    for category in ("Towing / recovery operator", "Welder / fabricator", "Solar / inverter technician", "Laundry / dry cleaner", "Other lawful trade"):
+        if f'<option value="{category}">' not in local_html or f'<option>{category}</option>' not in local_html:
+            raise SystemExit(f"GKE Local search category does not match artisan registration: {category}")
+    country_field = local_html.split('id="artisan-country"', 1)[1].split("</select>", 1)[0]
+    if 'value="GH"' in country_field or 'value="KE"' in country_field or 'value="ZA"' in country_field or 'value="other"' in country_field:
+        raise SystemExit("GKE Local artisan registration currently supports Nigeria only; remove unsupported country choices.")
+    print("PASS GKE Local search and registration service modes; Nigeria-only launch country")
+
+    moderation = (ROOT / "functions/api/admin-marketplace-moderation.js").read_text(encoding="utf-8")
+    for required in (
+        'if(!origin||origin!==new URL(request.url).origin)',
+        'env.GKE_DB.batch(statements)',
+        'WHERE changes()=1',
+        "registration_payment_status='paid'",
+        "registration_payment_status!='paid'",
+    ):
+        if required not in moderation:
+            raise SystemExit("GKE moderation security check missing: " + required)
+    if 'await env.GKE_DB.prepare("INSERT INTO audit_events' in moderation:
+        raise SystemExit("GKE moderation audit writes must remain in the same D1 batch as the decision")
+    print("PASS GKE moderation requires same-origin JSON requests and atomic decision/audit writes")
+
+    print(f"PASS all required tables, key columns, commission tiers and safe-default controls")
     db.close()
 
 if __name__ == "__main__":

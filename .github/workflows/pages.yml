@@ -22,6 +22,7 @@ jobs:
         run: |
           for file in assets/js/*.js functions/api/*.js functions/api/articles/*.js; do
             [ -f "$file" ] || continue
+            echo "Checking JavaScript syntax: $file"
             node --input-type=module --check < "$file"
           done
       - name: Check Cloudflare Pages configuration
@@ -33,11 +34,74 @@ jobs:
           assert config.get("pages_build_output_dir") == ".", "Pages output must be repository root"
           databases = config.get("d1_databases", [])
           assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in databases), "GKE_DB binding is missing or incorrect"
-          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql", "0015_account_phone_verification.sql"):
+          buckets = config.get("r2_buckets", [])
+          assert any(item.get("binding") == "GKE_MEDIA" and item.get("bucket_name") == "gke-marketplace-media" for item in buckets), "GKE_MEDIA R2 bucket binding is missing or incorrect"
+          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql", "0015_account_phone_verification.sql", "0016_marketplace_wallet_kyc.sql", "0017_marketplace_withdrawal_review.sql", "0018_marketplace_catalog_local.sql", "0019_local_payment_idempotency.sql", "0020_marketplace_media_assets.sql"):
               assert Path("migrations", name).is_file(), f"Missing migration: {name}"
-          print("PASS Cloudflare Pages output, D1 binding and all fifteen migrations")
+          print("PASS Cloudflare Pages output, D1 binding, GKE_MEDIA R2 binding and all twenty migrations")
           PY
 
+      - name: Set up Node.js for Wrangler runtime tests
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compile Cloudflare Pages Functions
+        run: npx --yes wrangler@4 pages functions build functions --outfile=/tmp/gke-pages-worker.js
+      - name: Apply migrations to an isolated local D1 database
+        run: npx --yes wrangler@4 d1 migrations apply global-knowledge-exchange --local --config=wrangler.toml
+      - name: Start local Pages runtime and test backend routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages dev . --ip 127.0.0.1 --port 8788 --log-level error > /tmp/gke-pages-dev.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          python3 - <<'PY'
+          import json
+          import time
+          import urllib.request
+
+          base = "http://127.0.0.1:8788"
+          last_error = None
+
+          for attempt in range(45):
+              try:
+                  request = urllib.request.Request(base + "/api/health", headers={"Accept": "application/json"})
+                  with urllib.request.urlopen(request, timeout=5) as response:
+                      health = json.loads(response.read().decode("utf-8"))
+                  if health.get("status") == "database_ready":
+                      break
+                  last_error = "Health endpoint returned " + str(health.get("status")) + ": " + json.dumps(health)
+              except Exception as exc:
+                  last_error = type(exc).__name__ + ": " + str(exc)
+              time.sleep(2)
+          else:
+              raise SystemExit("Pages runtime did not become database-ready: " + str(last_error))
+
+          print("PASS /api/health: local D1 schema is ready")
+          for endpoint, key in (
+              ("/api/marketplace-products", "products"),
+              ("/api/local-providers", "providers"),
+          ):
+              request = urllib.request.Request(base + endpoint, headers={"Accept": "application/json"})
+              with urllib.request.urlopen(request, timeout=10) as response:
+                  if response.status != 200:
+                      raise SystemExit(endpoint + " returned HTTP " + str(response.status))
+                  payload = json.loads(response.read().decode("utf-8"))
+              if not isinstance(payload.get(key), list):
+                  raise SystemExit(endpoint + " did not return a JSON " + key + " array: " + json.dumps(payload))
+              print("PASS " + endpoint + ": valid JSON " + key + " array")
+          PY
+      - name: Print local Pages log if runtime tests fail
+        if: failure()
+        run: |
+          if [ -f /tmp/gke-pages-dev.log ]; then
+            cat /tmp/gke-pages-dev.log
+          fi
       - name: Verify live production backend
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
@@ -85,8 +149,13 @@ jobs:
           if oauth != "configured":
               raise SystemExit("Google OAuth credentials are not available to the production Pages Function runtime.")
           print("PASS Google OAuth credentials are present in production (values not exposed)")
+          if health.get("runtimeConfiguration", {}).get("paystackMode") != "test":
+              raise SystemExit("Production launch is blocked until the existing Paystack account is configured with its test-mode secret key.")
+          if health.get("runtimeConfiguration", {}).get("marketplaceMediaStorage") != "configured":
+              raise SystemExit("Production launch is blocked until the GKE_MEDIA R2 bucket binding is active.")
+          print("PASS Paystack is in test mode and marketplace R2 storage is bound")
 
-          for endpoint, key in (("/api/articles", "articles"), ("/api/publications", "publications")):
+          for endpoint, key in (("/api/articles", "articles"), ("/api/publications", "publications"), ("/api/marketplace-products", "products"), ("/api/local-providers", "providers")):
               status, payload = get_json(base + endpoint, timeout=20)
               if status != 200 or not isinstance(payload.get(key), list):
                   raise SystemExit("Production endpoint returned an invalid response: " + endpoint)

@@ -12,3 +12,7 @@ binding = "GKE_DB"
 database_name = "global-knowledge-exchange"
 database_id = "c4c4a39a-2775-422b-8e31-62f05b89d12f"
 migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "GKE_MEDIA"
+bucket_name = "gke-marketplace-media"
