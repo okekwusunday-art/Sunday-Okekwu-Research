@@ -125,6 +125,9 @@ def main():
     for mode in ("Mobile / roadside", "Workshop / fixed premises", "Home or office visit", "Remote service"):
         if f'<option value="{mode}">' not in local_html or f'<option>{mode}</option>' not in local_html:
             raise SystemExit(f"GKE Local search and registration service modes are inconsistent: {mode}")
+    for category in ("Towing / recovery operator", "Welder / fabricator", "Solar / inverter technician", "Laundry / dry cleaner", "Other lawful trade"):
+        if f'<option value="{category}">' not in local_html or f'<option>{category}</option>' not in local_html:
+            raise SystemExit(f"GKE Local search category does not match artisan registration: {category}")
     country_field = local_html.split('id="artisan-country"', 1)[1].split("</select>", 1)[0]
     if 'value="GH"' in country_field or 'value="KE"' in country_field or 'value="ZA"' in country_field or 'value="other"' in country_field:
         raise SystemExit("GKE Local artisan registration currently supports Nigeria only; remove unsupported country choices.")
