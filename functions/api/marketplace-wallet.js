@@ -23,7 +23,7 @@ export async function onRequest(ctx){
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400);}
  if(b.action!=="withdrawal_request")return json({error:"Unknown wallet action."},400);
  const amountText=String(b.amountNaira??"").trim(),amount=Number(amountText),minor=Math.round(amount*100),beneficiaryId=String(b.beneficiaryId||"").slice(0,100),key=String(b.idempotencyKey||"").slice(0,100);
- if(!/^(?:0|[1-9]\d{0,8})(?:\\.\d{1,2})?$/.test(amountText)||!Number.isSafeInteger(minor)||Math.abs(amount*100-minor)>0.000001||minor<100000||minor>10000000000)return json({error:"Enter a withdrawal amount between ₦1,000 and ₦100,000,000."},400);
+ if(!/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/.test(amountText)||!Number.isSafeInteger(minor)||Math.abs(amount*100-minor)>0.000001||minor<100000||minor>10000000000)return json({error:"Enter a withdrawal amount between ₦1,000 and ₦100,000,000."},400);
  if(!beneficiaryId||key.length<16)return json({error:"Select a verified Nigerian bank beneficiary and submit again."},400);
  try{
   const prior=await env.GKE_DB.prepare("SELECT id,withdrawal_status FROM gke_marketplace_withdrawals WHERE idempotency_key=? AND account_id=?").bind(key,a.id).first();if(prior)return json({ok:true,withdrawal:prior,duplicate:true});
