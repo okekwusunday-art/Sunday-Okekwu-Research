@@ -62,3 +62,6 @@ CREATE TABLE IF NOT EXISTS gke_identity_verifications (
   UNIQUE(account_id,country_code,document_type)
 );
 CREATE INDEX IF NOT EXISTS idx_identity_verification_account ON gke_identity_verifications(account_id,verification_status);
+
+-- Retire the earlier flat 10% marketplace policy. Tiered policy is now authoritative.
+UPDATE gke_commission_policies SET policy_status='suspended',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id='gke-marketplace-default' AND service_type='marketplace';
