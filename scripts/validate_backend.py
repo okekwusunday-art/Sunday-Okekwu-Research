@@ -23,6 +23,7 @@ MIGRATIONS = [
     ROOT / "migrations/0016_marketplace_wallet_kyc.sql",
     ROOT / "migrations/0017_marketplace_withdrawal_review.sql",
     ROOT / "migrations/0018_marketplace_catalog_local.sql",
+    ROOT / "migrations/0019_local_payment_idempotency.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -82,7 +83,7 @@ def main():
         "gke_identity_verifications": {"account_id", "country_code", "document_type", "verification_status", "provider_case_reference"},
         "seller_profiles": {"account_id", "business_name", "contact_phone", "location_text", "verification_status"},
         "products": {"seller_profile_id", "slug", "title", "price_minor", "product_status", "category", "condition_label", "image_urls_json"},
-        "gke_local_providers": {"account_id", "public_name", "business_name", "registration_fee_minor", "registration_payment_status", "provider_status"},
+        "gke_local_providers": {"account_id", "public_name", "business_name", "registration_fee_minor", "registration_payment_status", "provider_status", "payment_reference", "payment_authorization_url", "payment_initialized_at"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
