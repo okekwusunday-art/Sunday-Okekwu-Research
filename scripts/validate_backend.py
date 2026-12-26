@@ -133,6 +133,20 @@ def main():
         raise SystemExit("GKE Local artisan registration currently supports Nigeria only; remove unsupported country choices.")
     print("PASS GKE Local search and registration service modes; Nigeria-only launch country")
 
+    moderation = (ROOT / "functions/api/admin-marketplace-moderation.js").read_text(encoding="utf-8")
+    for required in (
+        'if(!origin||origin!==new URL(request.url).origin)',
+        'env.GKE_DB.batch(statements)',
+        'WHERE changes()=1',
+        "registration_payment_status='paid'",
+        "registration_payment_status!='paid'",
+    ):
+        if required not in moderation:
+            raise SystemExit("GKE moderation security check missing: " + required)
+    if 'await env.GKE_DB.prepare("INSERT INTO audit_events' in moderation:
+        raise SystemExit("GKE moderation audit writes must remain in the same D1 batch as the decision")
+    print("PASS GKE moderation requires same-origin JSON requests and atomic decision/audit writes")
+
     print(f"PASS all required tables, key columns, commission tiers and safe-default controls")
     db.close()
 
