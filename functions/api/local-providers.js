@@ -19,7 +19,7 @@ export async function onRequest(ctx){
  const a=await account(ctx);if(!a)return json({error:"Sign in to an active GKE account before submitting an artisan application."},401);
  if(!a.roles.some(x=>["seller","owner","administrator"].includes(x)))return json({error:"Your account must have the approved seller role before applying as an artisan."},403);
  let b;try{b=await request.json()}catch{return json({error:"Send valid JSON."},400);}
- const name=clean(b.name,100),business=clean(b.businessName,120),phone=clean(b.phone,30),state=clean(b.state,100),town=clean(b.town,120),category=clean(b.category,100),mode=clean(b.serviceMode,80),skills=clean(b.skills,1000),fee=clean(b.indicativeFee,100);
+ if(b.consent!==true)return json({error:"Confirm the accuracy of your artisan details and consent to public provider listing."},400);const name=clean(b.name,100),business=clean(b.businessName,120),phone=clean(b.phone,30),state=clean(b.state,100),town=clean(b.town,120),category=clean(b.category,100),mode=clean(b.serviceMode,80),skills=clean(b.skills,1000),fee=clean(b.indicativeFee,100);
  if(name.length<2||business.length<2||!/^\+?[0-9][0-9\s()-]{7,24}$/.test(phone)||state.length<2||town.length<2||category.length<2||!["Workshop / fixed premises","Mobile / roadside","Home or office visit","Delivery / collection","Remote service","More than one service mode"].includes(mode))return json({error:"Complete the artisan name, business, phone, location, trade and service mode."},400);
  try{
   const old=await env.GKE_DB.prepare("SELECT id,registration_payment_status,provider_status FROM gke_local_providers WHERE account_id=?").bind(a.id).first();
