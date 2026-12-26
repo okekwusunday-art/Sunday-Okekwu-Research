@@ -190,17 +190,21 @@ export async function onRequest(ctx){
  }
  if(action==="assess-fees"){
   if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only school owners, administrators or bursars can assess fees."},403);
-  const studentId=clean(b.studentId,80),termId=clean(b.termId,80)||null;
+  const studentId=clean(b.studentId,80),termId=clean(b.termId,80)||null,requested=Array.isArray(b.feeItemIds)?[...new Set(b.feeItemIds.map(x=>clean(x,80)).filter(Boolean))].slice(0,100):[];
   const student=await env.GKE_DB.prepare("SELECT id,class_id FROM gke_students WHERE id=? AND school_id=? AND student_status='active'").bind(studentId,schoolId).first();
   if(!student)return json({error:"Student not found in this school."},404);
-  if(termId&&!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"Selected term does not belong to this school."},400);
-  const fees=await env.GKE_DB.prepare("SELECT id,term_id,fee_name,amount_minor,currency FROM gke_school_fee_items WHERE school_id=? AND is_active=1 AND fee_type='compulsory' AND (class_id IS NULL OR class_id=?) AND (term_id IS NULL OR term_id=?)").bind(schoolId,student.class_id||"",termId).all();
+  if(!termId)return json({error:"Choose the academic term for these charges."},400);
+  if(!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"Selected term does not belong to this school."},400);
+  const fees=requested.length
+   ?await env.GKE_DB.prepare("SELECT id,term_id,fee_name,amount_minor,currency FROM gke_school_fee_items WHERE school_id=? AND is_active=1 AND id IN (${requested.map(()=>"?").join(",")}) AND (class_id IS NULL OR class_id=?) AND (term_id IS NULL OR term_id=?)").bind(schoolId,...requested,student.class_id||"",termId).all()
+   :await env.GKE_DB.prepare("SELECT id,term_id,fee_name,amount_minor,currency FROM gke_school_fee_items WHERE school_id=? AND is_active=1 AND fee_type='compulsory' AND (class_id IS NULL OR class_id=?) AND (term_id IS NULL OR term_id=?)").bind(schoolId,student.class_id||"",termId).all();
+  if(requested.length&&(fees.results||[]).length!==requested.length)return json({error:"One or more selected charges are unavailable for this student, class or term."},400);
   const batch=[];let count=0;
-  for(const fee of fees.results||[]){const exists=await env.GKE_DB.prepare("SELECT id FROM gke_student_fee_assessments WHERE school_id=? AND student_id=? AND fee_item_id=? AND term_id IS ? AND assessment_status='active'").bind(schoolId,studentId,fee.id,fee.term_id).first();if(exists)continue;const assessmentId=id();batch.push(
-   env.GKE_DB.prepare("INSERT INTO gke_student_fee_assessments(id,school_id,student_id,fee_item_id,term_id,description,amount_minor,currency,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(assessmentId,schoolId,studentId,fee.id,fee.term_id,fee.fee_name,fee.amount_minor,fee.currency,a.id),
-   env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,?,'assessment',?,?,?,0,?,?)").bind(id(),schoolId,studentId,fee.term_id,assessmentId,fee.fee_name,fee.amount_minor,fee.currency,a.id)
+  for(const fee of fees.results||[]){const effectiveTerm=fee.term_id||termId;const exists=await env.GKE_DB.prepare("SELECT id FROM gke_student_fee_assessments WHERE school_id=? AND student_id=? AND fee_item_id=? AND term_id IS ? AND assessment_status='active'").bind(schoolId,studentId,fee.id,effectiveTerm).first();if(exists)continue;const assessmentId=id();batch.push(
+   env.GKE_DB.prepare("INSERT INTO gke_student_fee_assessments(id,school_id,student_id,fee_item_id,term_id,description,amount_minor,currency,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(assessmentId,schoolId,studentId,fee.id,effectiveTerm,fee.fee_name,fee.amount_minor,fee.currency,a.id),
+   env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,?,'assessment',?,?,?,0,?,?)").bind(id(),schoolId,studentId,effectiveTerm,assessmentId,fee.fee_name,fee.amount_minor,fee.currency,a.id)
   );count++;}
-  if(batch.length)await env.GKE_DB.batch(batch);await audit(env,schoolId,a.id,"student_fees_assessed","student",studentId,{termId,feeCount:count});return json({ok:true,assessedFeeCount:count});
+  if(batch.length)await env.GKE_DB.batch(batch);await audit(env,schoolId,a.id,"student_fees_assessed","student",studentId,{termId,feeCount:count,feeItemIds:(fees.results||[]).map(x=>x.id)});return json({ok:true,assessedFeeCount:count});
  }
  return json({error:"Unknown SchoolPay action."},404);
 }
