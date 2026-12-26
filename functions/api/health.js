@@ -48,7 +48,8 @@ const REQUIRED_TABLES = [
   "gke_marketplace_withdrawals",
   "gke_identity_verifications",
   "gke_local_providers",
-  "gke_marketplace_product_reviews"
+  "gke_marketplace_product_reviews",
+  "gke_marketplace_media_assets"
 ];
 
 const reply = (data, status = 200) =>
