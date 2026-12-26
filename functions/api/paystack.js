@@ -70,7 +70,7 @@ export async function onRequest(ctx){
   const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)return json({error:"Paystack is not configured in Cloudflare."},503);
   const token=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
   if(!token)return json({error:"Sign in before paying the artisan registration fee."},401);
-  const tokenHash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(token))))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+  const tokenHash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(token))))).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
   const account=await env.GKE_DB.prepare("SELECT a.id,a.email,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(tokenHash).first();
   if(!account||account.account_status!=="active")return json({error:"An active GKE account is required."},401);
   const b=await request.json().catch(()=>null),providerId=clean(b?.providerId,100);if(!providerId)return json({error:"Artisan application reference is required."},400);
