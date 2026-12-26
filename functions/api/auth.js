@@ -261,6 +261,47 @@ if(action==="founder-otp-request"){
  }catch{return json({error:"The one-time code could not be prepared. Confirm database migration 0010 is applied to the existing GKE database. No account was changed."},503);}
 }
 
+if(action==="founder-setup-key"){
+ let owners;
+ try{owners=await ownerCount();}catch{return json({error:"Founder setup cannot read owner records. No account was changed."},503);}
+ if(owners>0)return json({error:"One-time founder registration is closed. Sign in with your founder email and password."},409);
+ const supplied=String(b.setupKey||"").trim(),configured=String(env.GKE_OWNER_TOKEN||"").trim();
+ if(configured.length<32)return json({error:"Secure founder setup key is not configured. Add a strong GKE_OWNER_TOKEN secret in Cloudflare Production settings."},503);
+ if(!supplied||supplied.length>512||await digest(supplied)!==await digest(configured))return json({error:"The founder setup key is incorrect."},403);
+ const email=founderEmail,name=String(b.name||"").trim(),password=String(b.password||"");
+ if(name.length<2||name.length>100)return json({error:"Enter a valid founder name."},400);
+ let existing;
+ try{existing=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status FROM accounts WHERE email=?").bind(email).first();}catch{return json({error:"Founder account storage is unavailable."},503);}
+ if(!existing&&(password.length<12||password.length>200))return json({error:"Create a founder password of at least 12 characters."},400);
+ if(existing&&["suspended","closed"].includes(existing.account_status))return json({error:"The existing founder account is not active. No account details were changed."},403);
+ try{
+  let accountId=existing?.id;
+  if(existing){
+   const credentials=await env.GKE_DB.prepare("SELECT account_id FROM password_credentials WHERE account_id=?").bind(accountId).first();
+   const statements=[];
+   if(!credentials){if(password.length<12||password.length>200)return json({error:"This founder record has no password. Enter a password of at least 12 characters."},400);const salt=random(16),hash=await passwordHash(password,salt);statements.push(env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash));}
+   statements.push(env.GKE_DB.prepare("UPDATE accounts SET account_status='active',email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),recovery_email=COALESCE(recovery_email,?),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(String(env.GKE_FOUNDER_RECOVERY_EMAIL||"okekwus@gmail.com").trim().toLowerCase(),accountId));
+   statements.push(env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(accountId));
+   statements.push(env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner') AND NOT EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='administrator')").bind(accountId,accountId,accountId));
+   statements.push(env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) SELECT ?,?,'founder_setup_key_existing_account','account',?,'{}' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner')").bind(id(),accountId,accountId,accountId));
+   await env.GKE_DB.batch(statements);
+  }else{
+   accountId=id();const salt=random(16),hash=await passwordHash(password,salt);
+   await env.GKE_DB.batch([
+    env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email,email_verified_at) VALUES(?,?,?,?, 'active',?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"local:"+accountId,email,name,String(env.GKE_FOUNDER_RECOVERY_EMAIL||"okekwus@gmail.com").trim().toLowerCase()),
+    env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
+    env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(accountId),
+    env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner')").bind(accountId,accountId),
+    env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) SELECT ?,?,'founder_setup_key_new_account','account',?,'{}' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner')").bind(id(),accountId,accountId,accountId)
+   ]);
+  }
+  const owner=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role='owner'").bind(accountId).first();
+  if(!owner)return json({error:"Founder role was not granted. No administrator session was created."},409);
+  const token=await createSession(ctx,accountId);
+  return json({ok:true,message:"Founder setup key verified. Founder account created and signed in.",account:{email,name:existing?.display_name||name,roles:["owner","administrator"]}},201,{"set-cookie":cookie(token)});
+ }catch{return json({error:"Founder setup could not be completed because the database rejected an operation. No existing password was overwritten."},503);}
+}
+
 if(action==="founder-setup"){
  let owners;
  try{owners=await ownerCount();}catch{return json({error:"Founder setup cannot read the owner records. No account was changed."},503);}
