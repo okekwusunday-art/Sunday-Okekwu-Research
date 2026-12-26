@@ -22,6 +22,7 @@ jobs:
         run: |
           for file in assets/js/*.js functions/api/*.js functions/api/articles/*.js; do
             [ -f "$file" ] || continue
+            echo "Checking JavaScript syntax: $file"
             node --input-type=module --check < "$file"
           done
       - name: Check Cloudflare Pages configuration
