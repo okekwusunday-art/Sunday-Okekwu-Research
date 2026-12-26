@@ -74,17 +74,23 @@ export async function onRequest(ctx){
   const account=await env.GKE_DB.prepare("SELECT a.id,a.email,a.account_status FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(tokenHash).first();
   if(!account||account.account_status!=="active")return json({error:"An active GKE account is required."},401);
   const b=await request.json().catch(()=>null),providerId=clean(b?.providerId,100);if(!providerId)return json({error:"Artisan application reference is required."},400);
-  const provider=await env.GKE_DB.prepare("SELECT id,account_id,registration_fee_minor,registration_payment_status,payment_reference FROM gke_local_providers WHERE id=? AND account_id=?").bind(providerId,account.id).first();
+  const provider=await env.GKE_DB.prepare("SELECT id,account_id,registration_fee_minor,registration_payment_status,payment_reference,payment_authorization_url FROM gke_local_providers WHERE id=? AND account_id=?").bind(providerId,account.id).first();
   if(!provider)return json({error:"Artisan application not found for this account."},404);
   if(provider.registration_payment_status==="paid")return json({error:"This artisan registration fee is already paid."},409);
   if(Number(provider.registration_fee_minor)!==500000)return json({error:"The registration fee configuration is invalid. Contact GKE support."},409);
+  if(provider.registration_payment_status==="pending"&&provider.payment_reference){
+   if(provider.payment_authorization_url)return json({ok:true,providerId,reference:provider.payment_reference,amountMinor:500000,currency:"NGN",authorizationUrl:provider.payment_authorization_url,reused:true},200);
+   return json({error:"A registration checkout is already being prepared. Wait briefly and refresh your application before retrying; do not create another payment."},409);
+  }
   const reference="GKE-LOCAL-"+crypto.randomUUID().replace(/-/g,"");
-  await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_reference=?,registration_payment_status='pending',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND account_id=? AND registration_payment_status!='paid'").bind(reference,providerId,account.id).run();
+  const reserved=await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_reference=?,payment_authorization_url=NULL,registration_payment_status='pending',payment_initialized_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND account_id=? AND registration_payment_status IN ('pending','failed') AND payment_reference IS NULL").bind(reference,providerId,account.id).run();
+  if(Number(reserved.meta?.changes||0)!==1)return json({error:"A checkout attempt is already in progress. Refresh the application before retrying."},409);
   try{
    const data=await paystack("/transaction/initialize",secret,{method:"POST",body:JSON.stringify({email:account.email,amount:500000,currency:"NGN",reference,callback_url:new URL("/payment-callback.html",url.origin).toString(),metadata:{gke_order_type:"local_artisan_registration",provider_id:providerId,registration_fee_minor:500000}})});
    if(!data.authorization_url||data.reference!==reference)throw new Error("Paystack did not return the expected registration checkout.");
+   await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_authorization_url=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status='pending'").bind(data.authorization_url,providerId,reference).run();
    return json({ok:true,providerId,reference,amountMinor:500000,currency:"NGN",authorizationUrl:data.authorization_url},201);
-  }catch(error){await env.GKE_DB.prepare("UPDATE gke_local_providers SET registration_payment_status='failed',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status!='paid'").bind(providerId,reference).run();return json({error:String(error.message||"Unable to initialise the registration payment.")},502);}
+  }catch(error){return json({error:String(error.message||"Unable to initialise the registration payment. Keep the application reference and contact GKE support before retrying.")},502);}
  }
  if(request.method==="POST"&&action==="initialize"){
   if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
