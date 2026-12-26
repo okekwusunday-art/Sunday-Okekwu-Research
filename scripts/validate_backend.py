@@ -24,6 +24,7 @@ MIGRATIONS = [
     ROOT / "migrations/0017_schoolpay_settlement_controls.sql",
     ROOT / "migrations/0018_schoolpay_parent_access_limits.sql",
     ROOT / "migrations/0019_schoolpay_term_ledger_reporting.sql",
+    ROOT / "migrations/0020_schoolpay_cash_receipt_details.sql",
 ]
 
 REQUIRED_TABLES = {
