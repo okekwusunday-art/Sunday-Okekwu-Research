@@ -1,0 +1,97 @@
+name: GKE Pages runtime integration tests
+
+on:
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gke-pages-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pages-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout development branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate complete D1 migration chain
+        run: python3 scripts/validate_backend.py
+
+      - name: Compile Cloudflare Pages Functions
+        run: npx --yes wrangler@4 pages functions build functions --outfile=/tmp/gke-pages-worker.js
+
+      - name: Apply migrations to an isolated local D1 database
+        run: npx --yes wrangler@4 d1 migrations apply global-knowledge-exchange --local --config=wrangler.toml
+
+      - name: Start local Cloudflare Pages runtime and test APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler@4 pages dev . --ip 127.0.0.1 --port 8788 --log-level error > /tmp/gke-pages-dev.log 2>&1 &
+          SERVER_PID=$!
+          cleanup() {
+            kill "$SERVER_PID" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+
+          python3 - <<'PY'
+          import json
+          import time
+          import urllib.error
+          import urllib.request
+
+          base = "http://127.0.0.1:8788"
+          last_error = None
+
+          for attempt in range(45):
+              try:
+                  request = urllib.request.Request(base + "/api/health", headers={"Accept": "application/json"})
+                  with urllib.request.urlopen(request, timeout=5) as response:
+                      health = json.loads(response.read().decode("utf-8"))
+                  if health.get("status") == "database_ready":
+                      break
+                  last_error = "Health endpoint returned " + str(health.get("status")) + ": " + json.dumps(health)
+              except Exception as exc:
+                  last_error = type(exc).__name__ + ": " + str(exc)
+              time.sleep(2)
+          else:
+              raise SystemExit("Pages runtime did not become database-ready: " + str(last_error))
+
+          print("PASS /api/health: local D1 schema is ready")
+
+          for endpoint, key in (
+              ("/api/marketplace-products", "products"),
+              ("/api/local-providers", "providers"),
+          ):
+              request = urllib.request.Request(base + endpoint, headers={"Accept": "application/json"})
+              with urllib.request.urlopen(request, timeout=10) as response:
+                  if response.status != 200:
+                      raise SystemExit(endpoint + " returned HTTP " + str(response.status))
+                  payload = json.loads(response.read().decode("utf-8"))
+              if not isinstance(payload.get(key), list):
+                  raise SystemExit(endpoint + " did not return a JSON " + key + " array: " + json.dumps(payload))
+              print("PASS " + endpoint + ": valid JSON " + key + " array")
+          PY
+
+      - name: Show Pages runtime log if the integration test fails
+        if: failure()
+        run: |
+          if [ -f /tmp/gke-pages-dev.log ]; then
+            cat /tmp/gke-pages-dev.log
+          fi
