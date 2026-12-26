@@ -83,14 +83,14 @@ export async function onRequest(ctx){
    return json({error:"A registration checkout is already being prepared. Wait briefly and refresh your application before retrying; do not create another payment."},409);
   }
   const reference="GKE-LOCAL-"+crypto.randomUUID().replace(/-/g,"");
-  const reserved=await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_reference=?,payment_authorization_url=NULL,registration_payment_status='pending',payment_initialized_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND account_id=? AND registration_payment_status IN ('pending','failed') AND payment_reference IS NULL").bind(reference,providerId,account.id).run();
+  const reserved=await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_reference=?,payment_authorization_url=NULL,registration_payment_status='pending',payment_initialized_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND account_id=? AND (payment_reference IS NULL OR registration_payment_status='failed')").bind(reference,providerId,account.id).run();
   if(Number(reserved.meta?.changes||0)!==1)return json({error:"A checkout attempt is already in progress. Refresh the application before retrying."},409);
   try{
    const data=await paystack("/transaction/initialize",secret,{method:"POST",body:JSON.stringify({email:account.email,amount:500000,currency:"NGN",reference,callback_url:new URL("/payment-callback.html",url.origin).toString(),metadata:{gke_order_type:"local_artisan_registration",provider_id:providerId,registration_fee_minor:500000}})});
    if(!data.authorization_url||data.reference!==reference)throw new Error("Paystack did not return the expected registration checkout.");
    await env.GKE_DB.prepare("UPDATE gke_local_providers SET payment_authorization_url=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status='pending'").bind(data.authorization_url,providerId,reference).run();
    return json({ok:true,providerId,reference,amountMinor:500000,currency:"NGN",authorizationUrl:data.authorization_url},201);
-  }catch(error){return json({error:String(error.message||"Unable to initialise the registration payment. Keep the application reference and contact GKE support before retrying.")},502);}
+  }catch(error){if(!(error instanceof TypeError)){await env.GKE_DB.prepare("UPDATE gke_local_providers SET registration_payment_status='failed',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND payment_reference=? AND registration_payment_status='pending'").bind(providerId,reference).run();}return json({error:String(error.message||"Unable to initialise the registration payment. Keep the application reference and contact GKE support before retrying.")},502);}
  }
  if(request.method==="POST"&&action==="initialize"){
   if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
