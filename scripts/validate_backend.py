@@ -20,6 +20,7 @@ MIGRATIONS = [
     ROOT / "migrations/0013_affiliate_commission_setting.sql",
     ROOT / "migrations/0014_gke_global_network_foundation.sql",
     ROOT / "migrations/0015_account_phone_verification.sql",
+    ROOT / "migrations/0016_marketplace_wallet_kyc.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -34,7 +35,7 @@ REQUIRED_TABLES = {
     "gke_commission_policies", "gke_beneficiaries", "gke_verification_cases",
     "gke_settlement_requests", "gke_personal_transfers", "gke_ledger_transactions",
     "gke_ledger_entries", "gke_digital_asset_controls", "gke_compliance_events",
-    "phone_verification_challenges",
+    "phone_verification_challenges", "gke_marketplace_commission_tiers", "gke_marketplace_wallet_entries", "gke_marketplace_withdrawals", "gke_identity_verifications",
 }
 
 def main():
@@ -73,6 +74,10 @@ def main():
         "gke_personal_transfers": {"sender_account_id", "recipient_beneficiary_id", "transfer_status", "source_of_funds_status"},
         "gke_ledger_entries": {"transaction_id", "ledger_account_code", "direction", "amount_minor", "currency"},
         "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
+        "gke_marketplace_commission_tiers": {"minimum_amount_minor", "commission_percent", "currency", "active"},
+        "gke_marketplace_wallet_entries": {"account_id", "entry_type", "direction", "amount_minor", "idempotency_key"},
+        "gke_marketplace_withdrawals": {"account_id", "beneficiary_id", "amount_minor", "withdrawal_status", "idempotency_key"},
+        "gke_identity_verifications": {"account_id", "country_code", "document_type", "verification_status", "provider_case_reference"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
@@ -88,6 +93,13 @@ def main():
         if not db.execute(sql).fetchone():
             raise SystemExit(f"Missing schema definition for {table}")
 
+    tiers = db.execute("SELECT minimum_amount_minor, commission_percent FROM gke_marketplace_commission_tiers WHERE currency='NGN' AND active=1 ORDER BY minimum_amount_minor").fetchall()
+    if tiers != [(0, "5"), (20000000, "2"), (500000000, "1")]:
+        raise SystemExit("Marketplace commission tiers are incorrect: " + repr(tiers))
+    flat_marketplace = db.execute("SELECT policy_status FROM gke_commission_policies WHERE id='gke-marketplace-default'").fetchone()
+    if not flat_marketplace or flat_marketplace[0] != "suspended":
+        raise SystemExit("Legacy flat marketplace commission policy must be suspended")
+
     affiliate_default = db.execute("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").fetchone()
     if not affiliate_default or affiliate_default[0] != "0":
         raise SystemExit("Affiliate commission must default to zero until the founder configures a rate")
@@ -100,7 +112,7 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
-    print(f"PASS all {len(REQUIRED_TABLES)} required tables, key columns and safe-default controls")
+    print(f"PASS all required tables, key columns, commission tiers and safe-default controls")
     db.close()
 
 if __name__ == "__main__":
