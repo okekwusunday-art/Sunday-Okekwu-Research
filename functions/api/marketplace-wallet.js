@@ -22,11 +22,11 @@ export async function onRequest(ctx){
  if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400);}
  if(b.action!=="withdrawal_request")return json({error:"Unknown wallet action."},400);
- const amount=Number(b.amountNaira),minor=Math.round(amount*100),beneficiaryId=String(b.beneficiaryId||"").slice(0,100),key=String(b.idempotencyKey||"").slice(0,100);
- if(!Number.isSafeInteger(minor)||minor<100000||minor>10000000000)return json({error:"Enter a withdrawal amount between ₦1,000 and ₦100,000,000."},400);
+ const amountText=String(b.amountNaira??"").trim(),amount=Number(amountText),minor=Math.round(amount*100),beneficiaryId=String(b.beneficiaryId||"").slice(0,100),key=String(b.idempotencyKey||"").slice(0,100);
+ if(!/^(?:0|[1-9]\\d{0,8})(?:\\.\\d{1,2})?$/.test(amountText)||!Number.isSafeInteger(minor)||Math.abs(amount*100-minor)>0.000001||minor<100000||minor>10000000000)return json({error:"Enter a withdrawal amount between ₦1,000 and ₦100,000,000."},400);
  if(!beneficiaryId||key.length<16)return json({error:"Select a verified Nigerian bank beneficiary and submit again."},400);
  try{
-  const prior=await env.GKE_DB.prepare("SELECT id,withdrawal_status FROM gke_marketplace_withdrawals WHERE idempotency_key=?").bind(key).first();if(prior)return json({ok:true,withdrawal:prior,duplicate:true});
+  const prior=await env.GKE_DB.prepare("SELECT id,withdrawal_status FROM gke_marketplace_withdrawals WHERE idempotency_key=? AND account_id=?").bind(key,a.id).first();if(prior)return json({ok:true,withdrawal:prior,duplicate:true});
   const kyc=await env.GKE_DB.prepare("SELECT verification_status FROM gke_identity_verifications WHERE account_id=? AND country_code='NG' AND document_type='NIN'").bind(a.id).first();
   if(kyc?.verification_status!=="verified")return json({error:"Nigerian NIN verification must be completed by an authorised provider before withdrawals are enabled."},403);
   const beneficiary=await env.GKE_DB.prepare("SELECT id,verification_status,payout_currency FROM gke_beneficiaries WHERE id=? AND account_id=? AND country_code='NG'").bind(beneficiaryId,a.id).first();
@@ -38,7 +38,7 @@ export async function onRequest(ctx){
    env.GKE_DB.prepare("INSERT INTO gke_marketplace_withdrawals(id,account_id,beneficiary_id,amount_minor,currency,idempotency_key) SELECT ?,?,?,?,'NGN',? WHERE COALESCE((SELECT SUM(CASE WHEN direction='credit' THEN amount_minor ELSE -amount_minor END) FROM gke_marketplace_wallet_entries WHERE account_id=? AND currency='NGN' AND entry_status='posted'),0)>=?").bind(wid,a.id,beneficiaryId,minor,key,a.id,minor),
    env.GKE_DB.prepare("INSERT INTO gke_marketplace_wallet_entries(id,account_id,entry_type,direction,amount_minor,currency,entry_status,idempotency_key,description) SELECT ?,?,'withdrawal_hold','debit',?,'NGN','posted',?,'Seller withdrawal request hold' WHERE EXISTS(SELECT 1 FROM gke_marketplace_withdrawals WHERE id=?)").bind(hold,a.id,minor,"withdrawal-hold:"+key,wid)
   ]);
-  if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"Insufficient available seller balance. Refresh your wallet and try again."},409);
+  if(Number(results?.[0]?.meta?.changes||0)!==1)return json({error:"Insufficient available seller balance. Refresh your wallet and try again."},409);\n  if(Number(results?.[1]?.meta?.changes||0)!==1)return json({error:"The withdrawal reserve could not be recorded. No withdrawal was accepted."},503);
   return json({ok:true,withdrawal:{id:wid,amountMinor:minor,currency:"NGN",status:"requested"},message:"Withdrawal request recorded. It will be reviewed; no money has been transferred yet."},201);
  }catch{return json({error:"Withdrawal request could not be recorded. Check that migration 0016 is applied and retry with a new request."},503);}
 }
