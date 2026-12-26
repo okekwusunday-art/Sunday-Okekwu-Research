@@ -45,6 +45,8 @@ const REQUIRED_TABLES = [
   "phone_verification_challenges"
 ];
 
+const OPTIONAL_MODULE_TABLES = ["gke_schools","gke_school_users","gke_school_terms","gke_school_classes","gke_school_fee_items","gke_students","gke_student_access_codes","gke_student_guardians","gke_student_fee_assessments","gke_school_payment_orders","gke_school_payment_events","gke_student_ledger_entries","gke_school_audit_events","gke_school_bank_accounts","gke_school_settlements","gke_school_disputes","gke_school_fee_adjustments","gke_schoolpay_parent_access_limits"];
+
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: HEADERS });
 
@@ -84,6 +86,9 @@ export async function onRequestGet({ env }) {
     ).bind(...REQUIRED_TABLES).all();
     const present = new Set((result.results || []).map(row => row.name));
     const missing = REQUIRED_TABLES.filter(name => !present.has(name));
+    const moduleResult = await env.GKE_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + OPTIONAL_MODULE_TABLES.map(() => "?").join(",") + ")").bind(...OPTIONAL_MODULE_TABLES).all();
+    const modulePresent = new Set((moduleResult.results || []).map(row => row.name));
+    const missingSchoolPay = OPTIONAL_MODULE_TABLES.filter(name => !modulePresent.has(name));
     const ready = probe && probe.ok === 1 && missing.length === 0;
 
     let emailProviderStatus = "missing";
@@ -100,6 +105,7 @@ export async function onRequestGet({ env }) {
         present: REQUIRED_TABLES.length - missing.length,
         missing
       },
+      modules: { schoolPay: { status: missingSchoolPay.length ? "migration_required" : "ready", expectedTables: OPTIONAL_MODULE_TABLES.length, presentTables: OPTIONAL_MODULE_TABLES.length - missingSchoolPay.length, missingTables: missingSchoolPay } },
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
         founderEmail: founderEmailConfigured ? "available" : "missing",
