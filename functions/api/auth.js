@@ -241,12 +241,12 @@ if(action==="founder-otp-request"){
  const hasResend=!!env.RESEND_API_KEY;
  if(!from||(!hasEmailBinding&&!hasResend))return json({error:"One-time code delivery is not configured. The server needs a verified sender address and its email provider."},503);
  try{
-  const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM founder_email_codes WHERE email=? AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(founderEmail).first();
+  const recent=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM founder_email_codes WHERE email=? AND delivery_status='sent' AND created_at>strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hour')").bind(founderEmail).first();
   if(Number(recent?.n||0)>=3)return json({error:"For security, only three founder codes can be requested in one hour. Try again later."},429);
   const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
   const codeHash=await digest(code),codeId=id();
   await env.GKE_DB.prepare("UPDATE founder_email_codes SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE email=? AND used_at IS NULL").bind(founderEmail).run();
-  await env.GKE_DB.prepare("INSERT INTO founder_email_codes(id,email,code_hash,attempts,expires_at) VALUES(?,?,?,0,strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'))").bind(codeId,founderEmail,codeHash).run();
+  await env.GKE_DB.prepare("INSERT INTO founder_email_codes(id,email,code_hash,attempts,expires_at,delivery_status) VALUES(?,?,?,0,strftime('%Y-%m-%dT%H:%M:%fZ','now','+10 minutes'),'pending')").bind(codeId,founderEmail,codeHash).run();
   const subject="Your Global Knowledge Exchange founder verification code";
   const textBody="Your GKE founder verification code is "+code+". It expires in 10 minutes and can be used once. If you did not request this code, ignore this email.";
   const htmlBody="<p>Your GKE founder verification code is:</p><p style=\"font-size:28px;font-weight:700;letter-spacing:6px\">"+code+"</p><p>It expires in 10 minutes and can be used once. If you did not request this code, ignore this email.</p>";
@@ -254,9 +254,10 @@ if(action==="founder-otp-request"){
    if(hasEmailBinding)await env.EMAIL.send({from,to:recoveryEmail,subject,text:textBody,html:htmlBody});
    else {const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from,to:[recoveryEmail],subject,text:textBody,html:htmlBody})});if(!sent.ok)throw new Error("Email provider rejected the message.");}
   }catch{
-   await env.GKE_DB.prepare("UPDATE founder_email_codes SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(codeId).run();
+   await env.GKE_DB.prepare("UPDATE founder_email_codes SET used_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),delivery_status='failed' WHERE id=?").bind(codeId).run();
    return json({error:"The verification code could not be delivered. Check the verified sender address and email-provider configuration; no account was changed."},503);
   }
+  await env.GKE_DB.prepare("UPDATE founder_email_codes SET delivery_status='sent' WHERE id=?").bind(codeId).run();
   return json({ok:true,message:"A one-time verification code has been sent to the founder recovery email. It expires in 10 minutes."});
  }catch{return json({error:"The one-time code could not be prepared. Confirm database migration 0010 is applied to the existing GKE database. No account was changed."},503);}
 }
