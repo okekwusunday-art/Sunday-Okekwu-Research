@@ -236,7 +236,7 @@ if(action==="founder-otp-request"){
  try{owners=await ownerCount();}catch{return json({error:"Founder verification is temporarily unavailable because the account database could not be read. No account was changed."},503);}
  if(owners>0)return json({error:"Founder setup is already complete. Sign in with your founder email and password."},409);
  const email=String(b.email||"").trim().toLowerCase();
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||email!==founderEmail)return json({error:"Enter the authorised founder email address."},403);
+ if(!/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)||email!==founderEmail)return json({error:"Enter the authorised founder email address."},403);
  const from=String(env.GKE_EMAIL_FROM||"").trim();
  const hasEmailBinding=!!env.EMAIL&&typeof env.EMAIL.send==="function";
  const hasResend=!!env.RESEND_API_KEY;
@@ -259,7 +259,7 @@ if(action==="founder-otp-request"){
    return json({error:"The verification code could not be delivered. Check the verified sender address and email-provider configuration; no account was changed."},503);
   }
   await env.GKE_DB.prepare("UPDATE founder_email_codes SET delivery_status='sent' WHERE id=?").bind(codeId).run();
-  return json({ok:true,message:"A one-time verification code has been sent to the founder recovery email. It expires in 10 minutes."});
+  return json({ok:true,message:"A one-time verification code has been sent to your authorised founder email. It expires in 10 minutes."});
  }catch{return json({error:"The one-time code could not be prepared. Confirm database migration 0010 is applied to the existing GKE database. No account was changed."},503);}
 }
 
