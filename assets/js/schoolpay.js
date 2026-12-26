@@ -28,26 +28,35 @@ function renderFinancialReports(){
  const host=$("#sp-financial-report");if(!host||!latestData)return;
  const d=latestData,rows=reportRows(),students=d.students||[],classes=d.classes||[];
  const summaries=classes.map(c=>{
-  const members=students.filter(s=>s.class_id===c.id),currencyMap={};
-  members.forEach(st=>studentMoney(st.id,rows).forEach(v=>{const x=currencyMap[v.currency]||(currencyMap[v.currency]={assessed:0,paid:0,balance:0,fully:0,partial:0,unpaid:0});x.assessed+=v.assessed;x.paid+=Math.max(0,v.paid-v.refunded);x.balance+=v.balance;if(v.assessed>0&&v.balance===0)x.fully++;else if(v.paid>0)x.partial++;else x.unpaid++;}));
-  return {id:c.id,name:c.class_name,campus:c.campus_name,count:members.length,active:members.filter(x=>x.student_status==="active").length,currencies:currencyMap};
+  const members=students.filter(st=>st.class_id===c.id),currencyMap={},statusCounts={fully:0,partial:0,unpaid:0,covered:0};
+  members.forEach(st=>{
+   const values=studentMoney(st.id,rows);
+   values.forEach(v=>{const x=currencyMap[v.currency]||(currencyMap[v.currency]={assessed:0,paid:0,balance:0});x.assessed+=v.assessed;x.paid+=Math.max(0,v.paid-v.refunded);x.balance+=v.balance;});
+   const assessed=values.reduce((n,v)=>n+v.assessed,0),paid=values.reduce((n,v)=>n+Math.max(0,v.paid-v.refunded),0),balance=values.reduce((n,v)=>n+v.balance,0);
+   if(assessed>0&&balance===0&&paid>=assessed)statusCounts.fully++;
+   else if(paid>0&&balance>0)statusCounts.partial++;
+   else if(assessed>0&&balance>0&&paid===0)statusCounts.unpaid++;
+   else if(assessed>0&&balance===0)statusCounts.covered++;
+  });
+  return {id:c.id,name:c.class_name,campus:c.campus_name,count:members.length,active:members.filter(x=>x.student_status==="active").length,currencies:currencyMap,statusCounts};
  });
- const totalStudents=students.length, activeStudents=students.filter(x=>x.student_status==="active").length;
- const totals={};
+ const totalStudents=students.length,activeStudents=students.filter(x=>x.student_status==="active").length,totals={};
  summaries.forEach(c=>Object.entries(c.currencies).forEach(([currency,v])=>{const t=totals[currency]||(totals[currency]={assessed:0,paid:0,balance:0});t.assessed+=v.assessed;t.paid+=v.paid;t.balance+=v.balance;}));
  const totalMoney=Object.entries(totals).map(([c,v])=>'<span>'+esc(moneyMinor(v.assessed,c))+' assessed · '+esc(moneyMinor(v.paid,c))+' collected · '+esc(moneyMinor(v.balance,c))+' outstanding</span>').join('<br>')||'<span>No fee ledger entries yet.</span>';
- let html='<div class="sp-grid"><div class="sp-stat"><small>REGISTERED STUDENTS</small><b>'+totalStudents+'</b><span>'+activeStudents+' active</span></div><div class="sp-stat"><small>FINANCIAL POSITION</small><b style="font-size:14px;line-height:1.7">'+totalMoney+'</b></div></div><h3>Class-by-class collection report</h3><table class="sp-list"><thead><tr><th>Class</th><th>Students</th><th>Expected fees</th><th>Collected</th><th>Outstanding</th><th>Details</th></tr></thead><tbody>';
+ let html='<div class="sp-grid"><div class="sp-stat"><small>REGISTERED STUDENTS</small><b>'+totalStudents+'</b><span>'+activeStudents+' active</span></div><div class="sp-stat"><small>FINANCIAL POSITION</small><b style="font-size:14px;line-height:1.7">'+totalMoney+'</b></div></div><h3>Class-by-class collection report</h3><table class="sp-list"><thead><tr><th>Class</th><th>Students</th><th>Expected fees</th><th>Collected</th><th>Outstanding</th><th>Fully paid</th><th>Partial</th><th>Unpaid</th><th>Details</th></tr></thead><tbody>';
  summaries.forEach(c=>{
   const vals=Object.entries(c.currencies);
-  if(!vals.length){html+='<tr><td>'+esc(c.name)+'</td><td>'+c.count+'</td><td>—</td><td>—</td><td>—</td><td><button type="button" class="sp-dispute-action" data-report-class="'+esc(c.id)+'">View students</button></td></tr>';return;}
-  vals.forEach(([currency,v])=>{html+='<tr><td>'+esc(c.name)+(c.campus?' · '+esc(c.campus):'')+'<br><small>'+esc(currency)+'</small></td><td>'+c.count+'</td><td>'+esc(moneyMinor(v.assessed,currency))+'</td><td>'+esc(moneyMinor(v.paid,currency))+'</td><td>'+esc(moneyMinor(v.balance,currency))+'</td><td><button type="button" class="sp-dispute-action" data-report-class="'+esc(c.id)+'">View students</button></td></tr>';});
+  if(!vals.length){html+='<tr><td>'+esc(c.name)+'</td><td>'+c.count+'</td><td>—</td><td>—</td><td>—</td><td>'+c.statusCounts.fully+'</td><td>'+c.statusCounts.partial+'</td><td>'+c.statusCounts.unpaid+'</td><td><button type="button" class="sp-dispute-action" data-report-class="'+esc(c.id)+'">View students</button></td></tr>';return;}
+  vals.forEach(([currency,v])=>{html+='<tr><td>'+esc(c.name)+(c.campus?' · '+esc(c.campus):'')+'<br><small>'+esc(currency)+'</small></td><td>'+c.count+'</td><td>'+esc(moneyMinor(v.assessed,currency))+'</td><td>'+esc(moneyMinor(v.paid,currency))+'</td><td>'+esc(moneyMinor(v.balance,currency))+'</td><td>'+c.statusCounts.fully+'</td><td>'+c.statusCounts.partial+'</td><td>'+c.statusCounts.unpaid+'</td><td><button type="button" class="sp-dispute-action" data-report-class="'+esc(c.id)+'">View students</button></td></tr>';});
  });
  html+='</tbody></table>';
  if(selectedReportClass){
   const cls=classes.find(x=>x.id===selectedReportClass),members=students.filter(x=>x.class_id===selectedReportClass);
   html+='<h3>Students in '+esc(cls?.class_name||'selected class')+' ('+members.length+')</h3><table class="sp-list"><thead><tr><th>Student</th><th>Student code</th><th>Expected</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>';
-  members.forEach(st=>{const values=studentMoney(st.id,rows);if(!values.length){html+='<tr><td>'+esc(st.first_name+' '+st.last_name)+'</td><td>•••• '+esc(st.code_hint||'—')+'</td><td>—</td><td>—</td><td>—</td><td>No fee assessment</td></tr>';return;}
-   values.forEach(v=>{const paid=Math.max(0,v.paid-v.refunded),state=v.assessed>0&&v.balance===0?'Fully paid':paid>0?'Partially paid':'Unpaid';html+='<tr><td>'+esc(st.first_name+' '+st.last_name)+'</td><td>•••• '+esc(st.code_hint||'—')+'</td><td>'+esc(moneyMinor(v.assessed,v.currency))+'</td><td>'+esc(moneyMinor(paid,v.currency))+'</td><td>'+esc(moneyMinor(v.balance,v.currency))+'</td><td>'+state+'</td></tr>';});
+  members.forEach(st=>{
+   const values=studentMoney(st.id,rows);
+   if(!values.length){html+='<tr><td>'+esc(st.first_name+' '+st.last_name)+'</td><td>•••• '+esc(st.code_hint||'—')+'</td><td>—</td><td>—</td><td>—</td><td>No fee assessment</td></tr>';return;}
+   values.forEach(v=>{const paid=Math.max(0,v.paid-v.refunded),state=v.assessed>0&&v.balance===0&&paid>=v.assessed?'Fully paid':paid>0&&v.balance>0?'Partially paid':v.assessed>0&&v.balance===0?'Covered by credit / adjustment':'Unpaid';html+='<tr><td>'+esc(st.first_name+' '+st.last_name)+'</td><td>•••• '+esc(st.code_hint||'—')+'</td><td>'+esc(moneyMinor(v.assessed,v.currency))+'</td><td>'+esc(moneyMinor(paid,v.currency))+'</td><td>'+esc(moneyMinor(v.balance,v.currency))+'</td><td>'+state+'</td></tr>';});
   });
   html+='</tbody></table><button type="button" class="sp-dispute-action" data-report-class="">Close class details</button>';
  }
