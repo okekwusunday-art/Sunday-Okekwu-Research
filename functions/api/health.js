@@ -42,7 +42,9 @@ const REQUIRED_TABLES = [
   "gke_ledger_entries",
   "gke_digital_asset_controls",
   "gke_compliance_events",
-  "phone_verification_challenges"
+  "phone_verification_challenges",
+  "founder_passkeys",
+  "founder_auth_flows"
 ];
 
 const OPTIONAL_MODULE_TABLES = ["gke_schools","gke_school_users","gke_school_terms","gke_school_classes","gke_school_fee_items","gke_students","gke_student_access_codes","gke_student_guardians","gke_student_fee_assessments","gke_school_payment_orders","gke_school_payment_events","gke_student_ledger_entries","gke_school_audit_events","gke_school_bank_accounts","gke_school_settlements","gke_school_disputes","gke_school_fee_adjustments","gke_schoolpay_parent_access_limits"];
