@@ -89,7 +89,7 @@ if(request.method==="GET"&&action==="google-callback"){
  }catch(error){return new Response("Google sign-in could not be completed: "+String(error.message||"Please try again."),{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});}
 }
 
-if(request.method==="GET"&&action==="google-config"){const clientId=String(env.GOOGLE_CLIENT_ID||"").trim();if(!clientId)return json({error:"The Google Client ID is missing from Cloudflare Production."},503);const nonce=random(32);return json({clientId,nonce},200,{"set-cookie":undefined.replace("$NONCE",nonce)});}
+if(request.method==="GET"&&action==="google-config"){const clientId=String(env.GOOGLE_CLIENT_ID||"").trim();if(!clientId)return json({error:"The Google Client ID is missing from Cloudflare Production."},503);const nonce=random(32);return json({clientId,nonce},200,{"set-cookie":"gke_google_nonce="+nonce+"; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=300"});}
 if(request.method==="GET"&&action==="founder-status"){let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});}
 if(request.method==="GET"&&action==="me"){const a=await session(ctx);return json({authenticated:!!a,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null});}
 if(request.method!=="POST")return json({error:"Method not allowed."},405);
