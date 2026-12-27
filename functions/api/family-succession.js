@@ -1,7 +1,7 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 const enc=new TextEncoder();
-const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
+const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");};
 const uuid=()=>crypto.randomUUID();
 const getCookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
 async function founder(ctx){
@@ -32,8 +32,8 @@ export async function onRequest(ctx){
     const v=await env.GKE_DB.prepare("SELECT name_variant FROM founder_successor_name_variants WHERE successor_id=? ORDER BY name_variant").bind(row.id).all();
     records.push({...row,name_variants:(v.results||[]).map(x=>x.name_variant)});
    }
-   return json({successors:records,documentsConfigured:!!env.GKE_DOCUMENTS});
-  }catch{return json({error:"Family succession tables are not ready. Apply database migrations 0021 and 0022 before using this register."},503);}
+   return json({successors:records});
+  }catch{return json({error:"Family succession tables are not ready. Apply the required family-register database migrations before using this register."},503);}
  }
  if(method!=="POST")return json({error:"Method not allowed."},405);
  if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
@@ -50,13 +50,9 @@ export async function onRequest(ctx){
     if(!found)await env.GKE_DB.prepare("INSERT INTO founder_family_successors(id,founder_account_id,legal_name,relationship,succession_role,verification_status,notes) VALUES(?,?,?,'child','beneficiary','unverified',?)").bind(childId,actor.id,child.name,"Named by founder as a family beneficiary. No NIN required for beneficiary listing.").run();
     for(const name of child.variants)await env.GKE_DB.prepare("INSERT OR IGNORE INTO founder_successor_name_variants(id,successor_id,name_variant) VALUES(?,?,?)").bind(uuid(),childId,name).run();
    }
-   await env.GKE_DB.prepare("INSERT INTO founder_succession_events(id,founder_account_id,event_type,event_metadata) VALUES(?,?,'notice_received',?)").bind(uuid(),actor.id,JSON.stringify({action:"family_register_created",spouse:"Ede Blessing Egbunu",marriage_year:2015,marriage_certificate_required:false,children:["Prince Great Okpanachi","Princess Marywealth Okpanachi"],nin_required:false})).run();
+   await env.GKE_DB.prepare("INSERT INTO founder_succession_events(id,founder_account_id,event_type,event_metadata) VALUES(?,?,'notice_received',?)").bind(uuid(),actor.id,JSON.stringify({action:"family_register_created",spouse:"Ede Blessing Egbunu",marriage_year:2015,marriage_certificate_required:false,children:["Prince Great Okpanachi","Princess Marywealth Okpanachi"],nin_required:false,death_certificate_upload_required:false})).run();
    return json({ok:true,message:"Family successor and beneficiary records saved. No family member has been given founder login access."});
-  }catch{return json({error:"The family register could not be saved. Confirm migrations 0021 and 0022 are applied; no founder credentials were changed."},503);}
- }
- if(body.action==="submit_document"){
-  const type=String(body.documentType||"");
-  return json({error:type==="death_certificate"?"Secure death-certificate upload is not enabled until a private document-storage binding is configured. No file has been uploaded or stored.":"Secure document upload is not enabled yet."},503);
+  }catch{return json({error:"The family register could not be saved. Confirm the required family-register database migrations are applied; no founder credentials were changed."},503);}
  }
  return json({error:"Unknown family succession action."},400);
 }
