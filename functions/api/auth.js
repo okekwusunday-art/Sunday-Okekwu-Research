@@ -52,7 +52,7 @@ if(request.method==="GET"&&action==="google-callback"){
   if(!clientId||!clientSecret)throw Error("Google sign-in is not configured on the server.");
   const redirectUri=new URL("/api/auth?action=google-callback",u.origin).toString();
   const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code:u.searchParams.get("code"),client_id:clientId,client_secret:clientSecret,redirect_uri:redirectUri,grant_type:"authorization_code",code_verifier:flow.verifier})});
-  const tokenData=await tokenResponse.json();if(!tokenResponse.ok||!tokenData.id_token)throw Error("Google could not complete sign-in. Check the OAuth client and redirect URI.");
+  const tokenData=await tokenResponse.json().catch(()=>({}));if(!tokenResponse.ok||!tokenData.id_token){const oauthError=String(tokenData.error||"unknown_error").slice(0,80);const oauthDetail=String(tokenData.error_description||"Google returned no additional explanation.").replace(/[\\r\\n\\t]+/g," ").slice(0,240);throw Error("Google token exchange failed (HTTP "+tokenResponse.status+", "+oauthError+"): "+oauthDetail);}
   const identity=await googleIdentity(tokenData.id_token,clientId,flow.nonce);
   let account=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status FROM accounts WHERE auth_subject=?").bind("google:"+identity.sub).first();
   if(!account){
