@@ -1,5 +1,5 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
-const json=(d,s=200,extra={})=>new Response(JSON.stringify(d),{status:s,headers:{...H,...extra}});
+const json=(d,s=200,extra={})=>{const headers=new Headers(H);for(const [k,v] of Object.entries(extra)){if(k.toLowerCase()==="set-cookie"&&Array.isArray(v)){for(const item of v)headers.append("set-cookie",item);}else headers.set(k,v);}return new Response(JSON.stringify(d),{status:s,headers});};
 const enc=new TextEncoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const random=n=>{const b=new Uint8Array(n);crypto.getRandomValues(b);return b64(b)};
