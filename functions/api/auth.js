@@ -89,12 +89,36 @@ if(request.method==="GET"&&action==="google-callback"){
  }catch(error){return new Response("Google sign-in could not be completed: "+String(error.message||"Please try again."),{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});}
 }
 
+if(request.method==="GET"&&action==="google-config"){const clientId=String(env.GOOGLE_CLIENT_ID||"").trim();if(!clientId)return json({error:"The Google Client ID is missing from Cloudflare Production."},503);const nonce=random(32);return json({clientId,nonce},200,{"set-cookie":undefined.replace("$NONCE",nonce)});}
 if(request.method==="GET"&&action==="founder-status"){let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});}
 if(request.method==="GET"&&action==="me"){const a=await session(ctx);return json({authenticated:!!a,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null});}
 if(request.method!=="POST")return json({error:"Method not allowed."},405);
 if(!originOK(request))return json({error:"Request origin rejected."},403);
 const b=await body(request);if(!b)return json({error:"Send valid JSON."},400);
 
+if(action==="google-credential"){
+ const credential=String(b.credential||""),nonce=String(b.nonce||""),cookieNonce=readCookie(request,"gke_google_nonce");
+ if(!credential||!nonce||!cookieNonce||nonce!==cookieNonce)return json({error:"Google verification expired. Reload the Founder Login and try again."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ let identity;try{identity=await googleIdentity(credential,String(env.GOOGLE_CLIENT_ID||"").trim(),nonce);}catch{return json({error:"Google could not verify this sign-in. Check that the Founder Login uses the authorised Google account, then try again."},401,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});}
+ let account=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status,auth_subject FROM accounts WHERE email=?").bind(identity.email).first();
+ if(!account){
+  if(identity.email!==founderEmail||await ownerCount()!==0)return json({error:"This Google account is not authorised for Founder Control Centre access."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+  const founderId=id(),recoveryEmail=String(env.GKE_FOUNDER_RECOVERY_EMAIL||"okekw@gmail.com").trim().toLowerCase();
+  await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,recovery_email,email_verified_at) SELECT ?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(founderId,"google:"+identity.sub,founderEmail,identity.name,"active",recoveryEmail),
+   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'owner' WHERE EXISTS (SELECT 1 FROM accounts WHERE id=?) AND NOT EXISTS (SELECT 1 FROM account_roles WHERE role='owner')").bind(founderId,founderId),
+   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) SELECT ?, 'administrator' WHERE EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='owner') AND NOT EXISTS (SELECT 1 FROM account_roles WHERE account_id=? AND role='administrator')").bind(founderId,founderId,founderId)
+  ]);
+  account=await env.GKE_DB.prepare("SELECT id,email,display_name,account_status,auth_subject FROM accounts WHERE id=?").bind(founderId).first();
+ }
+ if(!account||["suspended","closed"].includes(account.account_status))return json({error:"This account is not permitted to sign in."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ const role=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
+ if(!role)return json({error:"This Google account is not authorised for Founder Control Centre access."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ if(String(account.auth_subject||"").startsWith("google:")&&account.auth_subject!=="google:"+identity.sub)return json({error:"This founder account is already linked to a different Google identity."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ if(account.auth_subject!=="google:"+identity.sub)await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
+ const token=await createSession(ctx,account.id);
+ return json({ok:true,message:"Founder identity verified."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",cookie(token)]});
+}
 if(action==="phone-send-otp"){
  const phone=String(b.phoneE164||"").trim();
  if(!/^\+[1-9]\d{7,14}$/.test(phone))return json({error:"Enter your mobile number in international format, including + and your country calling code."},400);
