@@ -88,10 +88,12 @@ export async function onRequestGet({ env }) {
     ).bind(...REQUIRED_TABLES).all();
     const present = new Set((result.results || []).map(row => row.name));
     const missing = REQUIRED_TABLES.filter(name => !present.has(name));
+    const sessionColumnResult = await env.GKE_DB.prepare("PRAGMA table_info(auth_sessions)").all();
+    const founderMfaColumnPresent = (sessionColumnResult.results || []).some(column => column.name === "founder_mfa_verified");
     const moduleResult = await env.GKE_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + OPTIONAL_MODULE_TABLES.map(() => "?").join(",") + ")").bind(...OPTIONAL_MODULE_TABLES).all();
     const modulePresent = new Set((moduleResult.results || []).map(row => row.name));
     const missingSchoolPay = OPTIONAL_MODULE_TABLES.filter(name => !modulePresent.has(name));
-    const ready = probe && probe.ok === 1 && missing.length === 0;
+    const ready = probe && probe.ok === 1 && missing.length === 0 && founderMfaColumnPresent;
 
     let emailProviderStatus = "missing";
     if (cloudflareEmailBindingConfigured) emailProviderStatus = "cloudflare_binding_available_not_delivery_tested";
@@ -105,7 +107,8 @@ export async function onRequestGet({ env }) {
       requiredTables: {
         expected: REQUIRED_TABLES.length,
         present: REQUIRED_TABLES.length - missing.length,
-        missing
+        missing,
+        founderMfaColumnPresent
       },
       modules: { schoolPay: { status: missingSchoolPay.length ? "migration_required" : "ready", expectedTables: OPTIONAL_MODULE_TABLES.length, presentTables: OPTIONAL_MODULE_TABLES.length - missingSchoolPay.length, missingTables: missingSchoolPay } },
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
