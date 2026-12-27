@@ -1,0 +1,8 @@
+{
+  "name": "gke-pages-functions",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@simplewebauthn/server": "14.2.1"
+  }
+}

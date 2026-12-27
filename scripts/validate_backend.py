@@ -25,6 +25,7 @@ MIGRATIONS = [
     ROOT / "migrations/0018_schoolpay_parent_access_limits.sql",
     ROOT / "migrations/0019_schoolpay_term_ledger_reporting.sql",
     ROOT / "migrations/0020_schoolpay_cash_receipt_details.sql",
+    ROOT / "migrations/0021_founder_passkey_google_mfa.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -32,7 +33,7 @@ REQUIRED_TABLES = {
     "article_books", "seller_profiles", "products", "orders",
     "affiliate_referrals", "financial_ledger", "audit_events",
     "imported_articles", "site_publications", "password_credentials",
-    "auth_sessions", "support_tickets", "account_reviews",
+    "auth_sessions", "founder_passkeys", "founder_auth_flows", "support_tickets", "account_reviews",
     "affiliate_codes", "affiliate_clicks", "password_reset_tokens", "founder_email_codes", "platform_settings",
     "publication_orders", "payment_webhook_events",
     "gke_country_profiles", "gke_payment_providers", "gke_payment_routes",
@@ -68,7 +69,9 @@ def main():
     expected_columns = {
         "accounts": {"id", "email", "display_name", "account_status", "email_verified_at", "recovery_email", "phone_e164", "phone_verified_at"},
         "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
-        "auth_sessions": {"token_hash", "account_id", "expires_at"},
+        "auth_sessions": {"token_hash", "account_id", "expires_at", "founder_mfa_verified"},
+        "founder_passkeys": {"account_id", "credential_id", "credential_public_key", "sign_count", "transports"},
+        "founder_auth_flows": {"account_id", "challenge", "purpose", "origin", "rp_id", "passkey_verified", "expires_at", "consumed_at"},
         "phone_verification_challenges": {"id", "phone_e164", "request_fingerprint", "otp_hash", "attempts", "expires_at", "verified_at", "consumed_at"},
         "support_tickets": {"id", "email", "category", "message", "status"},
         "account_reviews": {"account_id", "reviewer_account_id", "decision"},
@@ -101,6 +104,26 @@ def main():
         absent = expected - actual
         if absent:
             raise SystemExit(f"{table} is missing columns: " + ", ".join(sorted(absent)))
+
+    # Founder administration requires a registered WebAuthn passkey followed by Google.
+    auth_source = (ROOT / "functions/api/auth.js").read_text(encoding="utf-8")
+    middleware_source = (ROOT / "functions/api/_middleware.js").read_text(encoding="utf-8")
+    founder_admin_source = (ROOT / "functions/api/admin.js").read_text(encoding="utf-8")
+    sales_admin_source = (ROOT / "functions/api/admin-sales.js").read_text(encoding="utf-8")
+    founder_ui_source = (ROOT / "assets/js/admin.js").read_text(encoding="utf-8")
+    security_requirements = {
+        "WebAuthn registration verification": "verifyRegistrationResponse" in auth_source,
+        "WebAuthn assertion verification": "verifyAuthenticationResponse" in auth_source,
+        "two-factor Founder session issuance": "createSession(ctx,account.id,true)" in auth_source,
+        "password-only Founder login blocked": "Founder access requires your Android passkey" in auth_source,
+        "Founder API middleware assurance": "founder_mfa_verified" in middleware_source,
+        "admin endpoint assurance": "founder_mfa_verified=1" in founder_admin_source,
+        "sales endpoint assurance": "founder_mfa_verified=1" in sales_admin_source,
+        "browser WebAuthn ceremony": "navigator.credentials.get" in founder_ui_source and "navigator.credentials.create" in founder_ui_source,
+    }
+    failed_security = [name for name, passed in security_requirements.items() if not passed]
+    if failed_security:
+        raise SystemExit("Founder passkey security checks failed: " + ", ".join(failed_security))
 
     # Verify the intended role and status constraints, not only table existence.
     for table, sql in (
