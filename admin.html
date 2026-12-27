@@ -1,62 +1,6 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101d35"><meta name="robots" content="noindex,nofollow"><title>Founder Control Centre | Global Knowledge Exchange</title><link rel="stylesheet" href="assets/css/style.css">
-<style id="gke-founder-institutional-redesign">
-/* GKE Founder Control Room — institutional visual system */
-.founder-admin-page{--fc-navy:#10243b;--fc-blue:#1b3854;--fc-gold:#b99b61;--fc-ivory:#f5f3ed;--fc-teal:#276b68;background:var(--fc-ivory)}
-.founder-admin-page .site-header{height:82px;padding-inline:clamp(20px,5vw,76px);background:var(--fc-navy);border-bottom:2px solid var(--fc-gold)}
-.founder-admin-page .brand-mark{width:46px;height:46px;border:1px solid var(--fc-gold);color:#eadbb8}
-.founder-admin-page .brand strong{font-size:13px;letter-spacing:.08em}
-.founder-admin-page .nav{gap:22px}
-.founder-admin-page main{min-height:75vh}
-.founder-admin-page .page-hero{padding:42px clamp(22px,6vw,90px) 48px;background:linear-gradient(112deg,#10243b,#1b3854);border-bottom:1px solid rgba(185,155,97,.45)}
-.founder-admin-page .page-hero .eyebrow{color:#d7bd86;margin-bottom:10px}
-.founder-admin-page .page-hero h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.025em}
-.founder-admin-page .page-hero p:not(.eyebrow){font-size:13px;color:#d3dce5}
-.founder-admin-page .content-wrap{max-width:1500px;padding:38px clamp(16px,4vw,58px) 78px}
-.founder-admin-page #adminWorkspace{display:grid;gap:22px}
-.founder-admin-page #founder-control-centre{position:relative;overflow:hidden;border:1px solid rgba(185,155,97,.55)!important;border-radius:8px!important;background:linear-gradient(118deg,#10243b 0%,#1a3551 64%,#214b55 100%)!important;padding:clamp(26px,4vw,48px)!important;box-shadow:0 18px 48px rgba(16,36,59,.16)!important}
-.founder-admin-page #founder-control-centre:after{content:"GKE";position:absolute;right:3%;bottom:-.34em;font:700 clamp(100px,19vw,250px)/1 Georgia,serif;color:rgba(255,255,255,.035);pointer-events:none}
-.founder-admin-page #founder-control-centre .hero-actions{position:relative;z-index:1}
-.founder-admin-page #founder-control-centre h2{font-family:Georgia,serif;font-weight:500;letter-spacing:-.025em}
-.founder-admin-page #adminIdentity{font-size:12px;letter-spacing:.025em}
-.founder-admin-page #adminLoadMessage{font-size:12px}
-.founder-admin-page #adminWorkspace>.contact-card{max-width:none!important;margin:0!important;border:1px solid #e0e3e3!important;border-radius:7px;background:#fff!important;padding:clamp(22px,3vw,34px)!important;box-shadow:0 7px 24px rgba(16,36,59,.045)!important}
-.founder-admin-page #adminWorkspace>.contact-card h2{margin:4px 0 8px;font:500 clamp(23px,2.4vw,30px)/1.3 Georgia,serif;color:var(--fc-navy)}
-.founder-admin-page #adminWorkspace>.contact-card h3,.founder-admin-page #adminWorkspace>h3{font:600 19px/1.35 Georgia,serif;color:var(--fc-navy);letter-spacing:-.01em}
-.founder-admin-page .admin-panel-kicker{color:#8b713f!important;font-size:9px!important;letter-spacing:.18em!important}
-.founder-admin-page .admin-panel-description{font-size:13px;color:#657181}
-.founder-admin-page .gke-founder-nav{gap:10px!important}
-.founder-admin-page .gke-founder-nav a{min-height:54px;border-radius:4px;font-size:10px;letter-spacing:.075em}
-.founder-admin-page .gke-founder-nav a.button-gold{background:var(--fc-gold);border-color:var(--fc-gold);color:#10243b}
-.founder-admin-page .gke-founder-nav a.button-outline{background:#fff;border-color:#d8dee2;color:#21384f}
-.founder-admin-page .gke-founder-nav a.button-outline:hover{background:#edf3f2;border-color:var(--fc-teal);color:var(--fc-teal)}
-.founder-admin-page #adminWorkspace .notice{height:100%;border:1px solid #e3e7e7;border-left:3px solid var(--fc-teal);border-radius:3px;background:#f6f8f7;padding:17px 18px;color:#536171;font-size:12px;line-height:1.65}
-.founder-admin-page #adminWorkspace .notice strong{display:inline-block;margin-bottom:4px;color:var(--fc-navy);font:600 14px Georgia,serif}
-.founder-admin-page #artisanAdministration{background:#f8faf9!important;border-top:3px solid var(--fc-teal)!important}
-.founder-admin-page #commissionSettings{border-top:3px solid var(--fc-gold)!important}
-.founder-admin-page #commissionSettings form{max-width:680px}
-.founder-admin-page #commissionSettings label{display:block;margin:15px 0 7px;color:var(--fc-navy);font-size:12px;font-weight:700}
-.founder-admin-page #commissionSettings input{width:100%;max-width:440px;display:block;margin-top:7px;padding:13px 14px;border:1px solid #d5dce0;border-radius:3px;background:#fff;color:#1c2d40;font:14px Arial,sans-serif}
-.founder-admin-page #commissionSettings .button{min-width:170px;border-radius:3px;cursor:pointer}
-.founder-admin-page #adminWorkspace>h3{margin:14px 0 -12px;padding:18px 22px;background:#e9eeed;border-left:3px solid var(--fc-teal);border-radius:3px}
-.founder-admin-page #accountsTable,.founder-admin-page #salesTable,.founder-admin-page #submissionsTable,.founder-admin-page #ticketsTable,.founder-admin-page #salesSummary{overflow-x:auto;background:#fff;border:1px solid #e0e5e6;border-radius:5px;padding:16px;color:#5d6875;font-size:12px}
-.founder-admin-page #adminWorkspace table{width:100%;border-collapse:collapse;min-width:640px}
-.founder-admin-page #adminWorkspace th{background:#edf1f0;color:#24394f;text-align:left;font-size:10px;letter-spacing:.07em;text-transform:uppercase}
-.founder-admin-page #adminWorkspace th,.founder-admin-page #adminWorkspace td{padding:12px 14px;border-bottom:1px solid #e5e9e9}
-.founder-admin-page #adminWorkspace .button{border-radius:3px}
-.founder-admin-page .site-footer{border-top:2px solid var(--fc-gold);padding:28px clamp(20px,5vw,76px);background:#0b192b}
-@media(max-width:760px){
- .founder-admin-page .site-header{height:auto;min-height:72px;padding:12px 18px;gap:12px;flex-wrap:wrap}
- .founder-admin-page .nav{gap:12px;flex-wrap:wrap;font-size:10px}
- .founder-admin-page .page-hero{padding:34px 22px}
- .founder-admin-page .content-wrap{padding:22px 14px 54px}
- .founder-admin-page #founder-control-centre .hero-actions{align-items:stretch!important}
- .founder-admin-page #founder-control-centre .hero-actions .button{width:100%;text-align:center}
- .founder-admin-page #adminWorkspace>.contact-card{padding:20px!important}
- .founder-admin-page #adminWorkspace>h3{padding:15px}
-}
-</style></head>
-<body class="founder-admin-page"><header class="site-header"><a class="brand" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>Private administration</small></span></a><nav class="nav"><a href="index.html">Public website</a><a href="account.html">Account access</a><a href="contact.html">Support</a></nav></header>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101d35"><meta name="robots" content="noindex,nofollow"><title>Founder Control Centre | Global Knowledge Exchange</title><link rel="stylesheet" href="assets/css/style.css"></head>
+<body><header class="site-header"><a class="brand" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>Private administration</small></span></a><nav class="nav"><a href="index.html">Public website</a><a href="account.html">Account access</a><a href="contact.html">Support</a></nav></header>
 <main><section class="page-hero"><p class="eyebrow">RESTRICTED ACCESS</p><h1>Founder Control Centre</h1><p>Secure sign-in for the platform owner and authorised administrators.</p></section><section class="content-wrap">
 <div class="contact-card" id="authStatusPanel" hidden role="status" aria-live="polite"><p class="admin-panel-kicker">ACCOUNT SETUP STATUS</p><h2>Checking secure access</h2><p id="authStatusMessage">The system is checking whether the founder account has been registered. Do not enter your password until this check is complete.</p><button class="button button-outline" type="button" onclick="location.reload()">Retry status check</button></div><div class="admin-access-layout">
 <div class="contact-card" id="bootstrapPanel"><p class="admin-panel-kicker">FIRST FOUNDER REGISTRATION</p><h2>Register the platform owner</h2><p class="admin-panel-description">This is the one-time registration space for the first GKE Founder. Continue with the authorised founder Google account. GKE verifies your identity directly with Google before creating the owner account. No NIN, phone number, 32-character setup key, email code or separate registration password is required. Your phone number is not compulsory for this registration.</p><div id="googleBootstrapButton" aria-label="Continue with Google"></div><p id="bootstrapMessage" role="status" aria-live="polite"></p></div>
