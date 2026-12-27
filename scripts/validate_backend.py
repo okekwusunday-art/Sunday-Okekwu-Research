@@ -105,6 +105,26 @@ def main():
         if absent:
             raise SystemExit(f"{table} is missing columns: " + ", ".join(sorted(absent)))
 
+    # Founder administration requires a registered WebAuthn passkey followed by Google.
+    auth_source = (ROOT / "functions/api/auth.js").read_text(encoding="utf-8")
+    middleware_source = (ROOT / "functions/api/_middleware.js").read_text(encoding="utf-8")
+    founder_admin_source = (ROOT / "functions/api/admin.js").read_text(encoding="utf-8")
+    sales_admin_source = (ROOT / "functions/api/admin-sales.js").read_text(encoding="utf-8")
+    founder_ui_source = (ROOT / "assets/js/admin.js").read_text(encoding="utf-8")
+    security_requirements = {
+        "WebAuthn registration verification": "verifyRegistrationResponse" in auth_source,
+        "WebAuthn assertion verification": "verifyAuthenticationResponse" in auth_source,
+        "two-factor Founder session issuance": "createSession(ctx,account.id,true)" in auth_source,
+        "password-only Founder login blocked": "Founder access requires your Android passkey" in auth_source,
+        "Founder API middleware assurance": "founder_mfa_verified" in middleware_source,
+        "admin endpoint assurance": "founder_mfa_verified=1" in founder_admin_source,
+        "sales endpoint assurance": "founder_mfa_verified=1" in sales_admin_source,
+        "browser WebAuthn ceremony": "navigator.credentials.get" in founder_ui_source and "navigator.credentials.create" in founder_ui_source,
+    }
+    failed_security = [name for name, passed in security_requirements.items() if not passed]
+    if failed_security:
+        raise SystemExit("Founder passkey security checks failed: " + ", ".join(failed_security))
+
     # Verify the intended role and status constraints, not only table existence.
     for table, sql in (
         ("accounts", "SELECT sql FROM sqlite_master WHERE type='table' AND name='accounts'"),
