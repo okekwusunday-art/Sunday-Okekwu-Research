@@ -96,6 +96,55 @@ export async function onRequest(ctx){
   );}
   try{await env.GKE_DB.batch(batch);await audit(env,schoolId,a.id,"student_created_and_code_issued","student",studentId,{classId,assessedFeeCount:(fees.results||[]).length,guardianAdded:hasGuardian,codeHint:rawCode.slice(-4)});return json({ok:true,student:{id:studentId,firstName:first,lastName:last,classId},studentPaymentCode:rawCode,assessedFeeCount:(fees.results||[]).length,codeNotice:"Copy or print this code now and share it privately with the verified parent/guardian. The full code is shown only once."},201);}catch{return json({error:"Student record could not be saved. Check for a duplicate admission reference or fee configuration."},409);}
  }
+ if(action==="bulk-add-students"){
+  if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can enrol students."},403);
+  if(!Array.isArray(b.students)||b.students.length<1||b.students.length>100)return json({error:"Upload between 1 and 100 student rows per batch."},400);
+  const results=[];
+  for(let index=0;index<b.students.length;index++){
+   const row=b.students[index]||{},first=clean(row.firstName,80),last=clean(row.lastName,80),other=clean(row.otherNames,100),admission=clean(row.admissionReference,80)||null,className=clean(row.className,80),campus=clean(row.campusName,100),session=clean(row.academicSession,40),termName=clean(row.termName,40),guardianName=clean(row.guardianName,160),guardianEmail=clean(row.guardianEmail,254).toLowerCase(),guardianPhoneInput=clean(row.guardianPhone,30).replace(/[ ()-]/g,""),relationship=clean(row.guardianRelationship||"parent",40);
+   const rowNumber=index+2;
+   if(!first||!last){results.push({row:rowNumber,ok:false,error:"First name and last name are required."});continue;}
+   if((guardianName||guardianEmail||guardianPhoneInput)&&(!guardianName||(!guardianEmail&&!guardianPhoneInput))){results.push({row:rowNumber,ok:false,error:"Guardian details require a name and at least one phone number or email."});continue;}
+   if(guardianEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(guardianEmail)){results.push({row:rowNumber,ok:false,error:"Guardian email is invalid."});continue;}
+   if(guardianPhoneInput&&!/^\\+?[0-9]{7,24}$/.test(guardianPhoneInput)){results.push({row:rowNumber,ok:false,error:"Guardian phone number is invalid."});continue;}
+   if(!["parent","guardian","other_authorised_adult"].includes(relationship)){results.push({row:rowNumber,ok:false,error:"Guardian relationship is invalid."});continue;}
+   let classId=null,termId=null;
+   if(className){
+    const found=await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE school_id=? AND class_name=? AND campus_name=?").bind(schoolId,className,campus).first();
+    if(!found){results.push({row:rowNumber,ok:false,error:"Class and campus do not match an existing school class."});continue;}classId=found.id;
+   }else if(campus){results.push({row:rowNumber,ok:false,error:"A campus name requires a class name."});continue;}
+   if(session||termName){
+    if(!session||!termName){results.push({row:rowNumber,ok:false,error:"Academic session and term name must both be supplied."});continue;}
+    const found=await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE school_id=? AND academic_session=? AND term_name=?").bind(schoolId,session,termName).first();
+    if(!found){results.push({row:rowNumber,ok:false,error:"Academic session and term do not match an existing school term."});continue;}termId=found.id;
+   }
+   if(admission&&await env.GKE_DB.prepare("SELECT id FROM gke_students WHERE school_id=? AND admission_reference=?").bind(schoolId,admission).first()){results.push({row:rowNumber,ok:false,error:"Admission reference already exists in this school."});continue;}
+   const school=await env.GKE_DB.prepare("SELECT country_code FROM gke_schools WHERE id=?").bind(schoolId).first();
+   const guardianPhone=school?.country_code==="NG"?(guardianPhoneInput.startsWith("+")?guardianPhoneInput:guardianPhoneInput.startsWith("234")?"+"+guardianPhoneInput:guardianPhoneInput.startsWith("0")?"+234"+guardianPhoneInput.slice(1):guardianPhoneInput):guardianPhoneInput;
+   let rawCode="",hash="";
+   for(let attempt=0;attempt<5;attempt++){rawCode=randomCode(12);hash=await digest(rawCode);if(!await env.GKE_DB.prepare("SELECT id FROM gke_student_access_codes WHERE code_hash=?").bind(hash).first())break;rawCode="";}
+   if(!rawCode){results.push({row:rowNumber,ok:false,error:"A secure student code could not be generated. Retry this row."});continue;}
+   const studentId=id(),codeId=id(),batch=[
+    env.GKE_DB.prepare("INSERT INTO gke_students(id,school_id,class_id,admission_reference,first_name,last_name,other_names,created_by) VALUES(?,?,?,?,?,?,?,?)").bind(studentId,schoolId,classId,admission,first,last,other,a.id),
+    env.GKE_DB.prepare("INSERT INTO gke_student_access_codes(id,school_id,student_id,code_hash,code_hint,created_by) VALUES(?,?,?,?,?,?)").bind(codeId,schoolId,studentId,hash,rawCode.slice(-4),a.id)
+   ];
+   if(guardianName)batch.push(env.GKE_DB.prepare("INSERT INTO gke_student_guardians(id,school_id,student_id,guardian_name,guardian_email,guardian_phone,relationship,verification_status) VALUES(?,?,?,?,?,?,?,'unverified')").bind(id(),schoolId,studentId,guardianName,guardianEmail||null,guardianPhone||null,relationship));
+   const fees=await env.GKE_DB.prepare("SELECT id,term_id,fee_name,amount_minor,currency FROM gke_school_fee_items WHERE school_id=? AND is_active=1 AND fee_type='compulsory' AND (term_id IS NULL OR term_id=?) AND (class_id IS NULL OR class_id=?)").bind(schoolId,termId,classId||"").all();
+   for(const fee of fees.results||[]){const assessmentId=id(),effectiveTerm=fee.term_id||termId;batch.push(
+    env.GKE_DB.prepare("INSERT INTO gke_student_fee_assessments(id,school_id,student_id,fee_item_id,term_id,description,amount_minor,currency,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(assessmentId,schoolId,studentId,fee.id,effectiveTerm,fee.fee_name,fee.amount_minor,fee.currency,a.id),
+    env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,?,'assessment',?,?,?,0,?,?)").bind(id(),schoolId,studentId,effectiveTerm,assessmentId,fee.fee_name,fee.amount_minor,fee.currency,a.id)
+   );}
+   try{
+    await env.GKE_DB.batch(batch);
+    await audit(env,schoolId,a.id,"student_created_and_code_issued","student",studentId,{classId,termId,assessedFeeCount:(fees.results||[]).length,guardianAdded:!!guardianName,codeHint:rawCode.slice(-4),source:"bulk_csv"});
+    results.push({row:rowNumber,ok:true,studentId,studentName:first+" "+last,studentPaymentCode:rawCode,assessedFeeCount:(fees.results||[]).length});
+   }catch{
+    results.push({row:rowNumber,ok:false,error:"Student could not be saved. Check for a duplicate admission reference or database conflict."});
+   }
+  }
+  const created=results.filter(x=>x.ok).length;
+  return json({ok:true,created,rejected:results.length-created,results,message:created+" student record(s) created; "+(results.length-created)+" row(s) need review. Copy or securely print each generated code now; full codes are shown only once."},200);
+ }
  if(action==="submit-collection-account"){
   if(!["owner","administrator"].includes(member.school_role))return json({error:"Only the school owner or an administrator can submit collection-account details."},403);
   const bankName=clean(b.bankName,120),accountName=clean(b.accountName,160),accountNumber=clean(b.accountNumber,34).replace(/[^0-9]/g,""),currency=clean(b.currency||"NGN",3).toUpperCase();
