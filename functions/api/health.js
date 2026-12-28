@@ -30,6 +30,7 @@ const REQUIRED_TABLES = [
   "platform_settings",
   "publication_orders",
   "payment_webhook_events",
+  "publication_affiliate_commissions",
   "gke_country_profiles",
   "gke_payment_providers",
   "gke_payment_routes",
