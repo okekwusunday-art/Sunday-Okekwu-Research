@@ -82,18 +82,20 @@ function renderFinancialReports(){
 }
 function renderServiceChargeDashboard(){
  const host=$("#sp-service-charge-dashboard");if(!host||!latestData)return;
- const rows=latestData.serviceChargeLedger||[],receipts=latestData.serviceChargeReceipts||[];
- const termMap={},classMap={},currencyTotals={};
+ const rows=latestData.serviceChargeLedger||[],receipts=latestData.serviceChargeReceipts||[],schedules=latestData.serviceChargeSchedules||[];
+ const classMap={},termMap={};
  rows.forEach(r=>{
   const currency=r.currency||"NGN",termId=r.term_id,termLabel=(r.academic_session||"")+(r.term_name?" · "+r.term_name:"");
-  const termKey=termId+"|"+currency;
-  const term=termMap[termKey]||(termMap[termKey]={termId,label:termLabel,currency,base:0,due:0,students:new Set()});
-  term.base+=Number(r.assessed_base_minor||0);term.due+=Number(r.obligation_minor||0);term.students.add(r.student_id);
-  const className=r.class_name||"Unassigned",classKey=className+"|"+termKey;
-  const cls=classMap[classKey]||(classMap[classKey]={name:className,term:termLabel,currency,base:0,due:0,students:new Set()});
-  cls.base+=Number(r.assessed_base_minor||0);cls.due+=Number(r.obligation_minor||0);cls.students.add(r.student_id);
-  const total=currencyTotals[currency]||(currencyTotals[currency]={base:0,due:0,students:new Set()});
-  total.base+=Number(r.assessed_base_minor||0);total.due+=Number(r.obligation_minor||0);total.students.add(r.student_id);
+  const termKey=termId+"|"+currency,classId=r.class_id||"__unassigned__",classKey=classId+"|"+termKey;
+  const cls=classMap[classKey]||(classMap[classKey]={classId,name:r.class_name||"Unassigned",termId,term:termLabel,currency,base:0,students:new Set()});
+  cls.base+=Number(r.assessed_base_minor||0);cls.students.add(r.student_id);
+ });
+ Object.values(classMap).forEach(c=>{
+  c.due=Math.round(c.base*.02);
+  const key=c.termId+"|"+c.currency;
+  const term=termMap[key]||(termMap[key]={termId:c.termId,label:c.term,currency:c.currency,base:0,due:0,students:new Set()});
+  term.base+=c.base;term.due+=c.due;c.share=term.due?c.due/term.due:0;
+  c.students.forEach(id=>term.students.add(id));
  });
  Object.values(termMap).forEach(t=>{
   const termReceipts=receipts.filter(r=>r.term_id===t.termId&&r.currency===t.currency);
@@ -101,31 +103,36 @@ function renderServiceChargeDashboard(){
   t.pending=termReceipts.filter(r=>r.receipt_status==="pending").reduce((n,r)=>n+Number(r.amount_minor||0),0);
   t.rejected=termReceipts.filter(r=>r.receipt_status==="rejected").reduce((n,r)=>n+Number(r.amount_minor||0),0);
   t.outstanding=Math.max(0,t.due-t.verified);
+  t.schedule=schedules.find(s=>s.term_id===t.termId)||null;
  });
- let out='<h3>GKE service-charge position · school-wide</h3>';
- if(!rows.length)out+='<p class="sp-muted">No term-based assessments have created a GKE obligation yet. The balance will appear after student charges are assessed against an academic term.</p>';
+ let out='<h3>GKE service-charge position · school-wide</h3><p class="sp-note">The GKE service charge is calculated at 2% of the assessed school charges in each class, then aggregated for the school by academic term and currency. This is a school-owner obligation; it is not added to parent or student invoices.</p>';
+ if(!rows.length)out+='<p class="sp-muted">No term-based assessments have created a GKE obligation yet. The balance will appear automatically after student charges are assessed against an academic term.</p>';
  const allTerms=Object.values(termMap);
  if(allTerms.length){
   const totalsByCurrency={};
-  allTerms.forEach(t=>{const v=totalsByCurrency[t.currency]||(totalsByCurrency[t.currency]={due:0,verified:0,pending:0,outstanding:0});v.due+=t.due;v.verified+=t.verified;v.pending+=t.pending;v.outstanding+=t.outstanding;});
+  allTerms.forEach(t=>{const v=totalsByCurrency[t.currency]||(totalsByCurrency[t.currency]={base:0,due:0,verified:0,pending:0,outstanding:0});v.base+=t.base;v.due+=t.due;v.verified+=t.verified;v.pending+=t.pending;v.outstanding+=t.outstanding;});
   out+='<div class="sp-grid">';
   Object.entries(totalsByCurrency).forEach(([currency,v])=>{
-   out+='<div class="sp-stat"><small>GKE OBLIGATION · '+esc(currency)+'</small><b>'+esc(moneyMinor(v.due,currency))+'</b><span>Verified paid: '+esc(moneyMinor(v.verified,currency))+' · Pending review: '+esc(moneyMinor(v.pending,currency))+' · Balance outstanding: '+esc(moneyMinor(v.outstanding,currency))+'</span></div>';
+   out+='<div class="sp-stat"><small>ASSESSED SCHOOL CHARGES · '+esc(currency)+'</small><b>'+esc(moneyMinor(v.base,currency))+'</b><span>GKE 2% due: '+esc(moneyMinor(v.due,currency))+' · Verified GKE payments: '+esc(moneyMinor(v.verified,currency))+' · Pending review: '+esc(moneyMinor(v.pending,currency))+' · Balance outstanding: '+esc(moneyMinor(v.outstanding,currency))+'</span></div>';
   });
-  out+='</div><h3>Term-by-term GKE settlement reconciliation</h3><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Academic term</th><th>Students</th><th>Assessed school charges</th><th>GKE 2% due</th><th>Verified paid</th><th>Pending verification</th><th>Balance outstanding</th><th>50% / 30% / 20% allocation</th></tr></thead><tbody>';
-  allTerms.forEach(t=>{const first=Math.round(t.due*.5),second=Math.round(t.due*.3),third=t.due-first-second;out+='<tr><td>'+esc(t.label)+' · '+esc(t.currency)+'</td><td>'+t.students.size+'</td><td>'+esc(moneyMinor(t.base,t.currency))+'</td><td><strong>'+esc(moneyMinor(t.due,t.currency))+'</strong></td><td>'+esc(moneyMinor(t.verified,t.currency))+'</td><td>'+esc(moneyMinor(t.pending,t.currency))+'</td><td><strong>'+esc(moneyMinor(t.outstanding,t.currency))+'</strong></td><td>'+esc(moneyMinor(first,t.currency))+' / '+esc(moneyMinor(second,t.currency))+' / '+esc(moneyMinor(third,t.currency))+'</td></tr>';});
+  out+='</div><h3>Term-by-term GKE settlement reconciliation</h3><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Academic term</th><th>Students</th><th>Assessed school charges</th><th>GKE 2% due</th><th>Verified paid</th><th>Pending review</th><th>Balance outstanding</th><th>50% / 30% / 20% plan</th></tr></thead><tbody>';
+  allTerms.forEach(t=>{
+   const first=Math.round(t.due*.5),second=Math.round(t.due*.3),third=t.due-first-second,s=t.schedule;
+   const weeks=s?'Month 1 · Week '+s.first_month_week+' ('+moneyMinor(first,t.currency)+') / Month 2 · Week '+s.second_month_week+' ('+moneyMinor(second,t.currency)+') / Month 3 · Week '+s.third_month_week+' ('+moneyMinor(third,t.currency)+')':'50% '+moneyMinor(first,t.currency)+' / 30% '+moneyMinor(second,t.currency)+' / 20% '+moneyMinor(third,t.currency)+' · collection weeks not yet selected';
+   out+='<tr><td>'+esc(t.label)+' · '+esc(t.currency)+'</td><td>'+t.students.size+'</td><td>'+esc(moneyMinor(t.base,t.currency))+'</td><td><strong>'+esc(moneyMinor(t.due,t.currency))+'</strong></td><td>'+esc(moneyMinor(t.verified,t.currency))+'</td><td>'+esc(moneyMinor(t.pending,t.currency))+'</td><td><strong>'+esc(moneyMinor(t.outstanding,t.currency))+'</strong></td><td>'+esc(weeks)+'</td></tr>';
+  });
   out+='</tbody></table></div>';
  }
  if(Object.keys(classMap).length){
-  out+='<h3>GKE obligation by class</h3><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Class</th><th>Academic term</th><th>Students</th><th>Assessed school charges</th><th>GKE 2% owed by school</th></tr></thead><tbody>';
-  Object.values(classMap).forEach(v=>out+='<tr><td>'+esc(v.name)+'</td><td>'+esc(v.term)+'</td><td>'+v.students.size+'</td><td>'+esc(moneyMinor(v.base,v.currency))+'</td><td><strong>'+esc(moneyMinor(v.due,v.currency))+'</strong></td></tr>');
+  out+='<h3>Class-by-class GKE contribution</h3><p class="sp-note">Each class contribution is calculated as 2% of that class’s total assessed charges for the term. The percentage shows the class share of the school’s GKE obligation. GKE receipts are paid and verified at school/term level, so the system does not falsely assign one school-wide transfer to a particular class.</p><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Class</th><th>Academic term</th><th>Students</th><th>Class assessed total</th><th>Class GKE 2% contribution</th><th>Share of term total</th></tr></thead><tbody>';
+  Object.values(classMap).sort((a,b)=>a.term.localeCompare(b.term)||a.name.localeCompare(b.name)).forEach(v=>out+='<tr><td>'+esc(v.name)+'</td><td>'+esc(v.term)+'</td><td>'+v.students.size+'</td><td>'+esc(moneyMinor(v.base,v.currency))+'</td><td><strong>'+esc(moneyMinor(v.due,v.currency))+'</strong></td><td>'+((v.share||0)*100).toFixed(2)+'%</td></tr>');
   out+='</tbody></table></div>';
  }
- out+='<p class="sp-note">GKE service-charge transfers are submitted for the whole school and academic term, not allocated to individual classes. Therefore, verified payments reduce the school-wide term balance; the class table shows each class contribution to the amount owed. Pending submissions are displayed separately and do not reduce the balance until GKE verifies cleared funds.</p>';
+ out+='<p class="sp-note">Payment status rule: only receipts independently verified by GKE reduce the outstanding balance. Pending submissions remain visible but are not treated as money received. The 50/30/20 figures are instalment targets; they do not trigger automatic debits or prove that an instalment has been paid.</p>';
  if(rows.length){
-  out+='<h3>Student-level GKE obligation register</h3><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Student</th><th>Class</th><th>Academic term</th><th>Assessed charges</th><th>GKE 2%</th><th>Last recalculated</th></tr></thead><tbody>';
-  rows.forEach(r=>out+='<tr><td>'+esc(r.first_name+" "+r.last_name)+'</td><td>'+esc(r.class_name||"Unassigned")+'</td><td>'+esc(r.academic_session+" · "+r.term_name)+'</td><td>'+esc(moneyMinor(r.assessed_base_minor,r.currency))+'</td><td><strong>'+esc(moneyMinor(r.obligation_minor,r.currency))+'</strong></td><td>'+esc(r.updated_at?new Date(r.updated_at).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}):"—")+'</td></tr>');
-  out+='</tbody></table></div>';
+  out+='<h3>Student-level GKE calculation register</h3><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Student</th><th>Class</th><th>Academic term</th><th>Assessed charges</th><th>Indicative student-level 2%</th><th>Last recalculated</th></tr></thead><tbody>';
+  rows.forEach(r=>out+='<tr><td>'+esc(r.first_name+" "+r.last_name)+'</td><td>'+esc(r.class_name||"Unassigned")+'</td><td>'+esc(r.academic_session+" · "+r.term_name)+'</td><td>'+esc(moneyMinor(r.assessed_base_minor,r.currency))+'</td><td>'+esc(moneyMinor(r.obligation_minor,r.currency))+'</td><td>'+esc(r.updated_at?new Date(r.updated_at).toLocaleString("en-NG",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Lagos"}):"—")+'</td></tr>');
+  out+='</tbody></table></div><p class="sp-note">The class-level amount is authoritative for class reconciliation: the 2% rate is applied once to the class total to avoid cumulative rounding differences from individual student calculations.</p>';
  }
  host.innerHTML=out;
 }
