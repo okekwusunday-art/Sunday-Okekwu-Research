@@ -42,6 +42,9 @@ jobs:
           assert "/schoolpay.html" in sw and "/schoolpay-parent.html" in sw and "/offline.html" in sw, "SchoolPay offline shell is incomplete"
           assert "sp-financial-report" in school_page and "data-report-class" in school_js, "SchoolPay class report is missing"
           assert "payment_received_from" in school_api, "SchoolPay cash receipt API fields are missing"
+          assert "sp-gke-remittance-form" in school_page and "submit-gke-remittance" in school_js, "SchoolPay GKE remittance form is missing"
+          assert "gke_affiliate_commissions" in school_api and "commissionMinor" in school_api, "SchoolPay affiliate commission integration is missing"
+          assert "verify-gke-remittance" in school_api and "founder_mfa_verified=1" in school_api, "Founder-only receipt verification is missing"
           print("PASS SchoolPay owner, class reports, cash receipt and offline-shell checks")
           PY
       - name: Check Cloudflare Pages configuration
