@@ -141,19 +141,19 @@ setDefaultPaymentDate();loadSchools().catch(e=>status(e.message,"error"));
 
 function parseStudentCsv(source){
  const rows=[];let row=[],cell="",quoted=false;
- source=String(source||"").replace(/^\\uFEFF/,"");
+ source=String(source||"").replace(/^\uFEFF/,"");
  for(let i=0;i<source.length;i++){
   const ch=source[i],next=source[i+1];
   if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"'){quoted=false;}else cell+=ch;}
   else if(ch==='"'&&cell===""){quoted=true;}
   else if(ch===","){row.push(cell.trim());cell="";}
-  else if(ch==="\\n"||ch==="\\r"){if(ch==="\\r"&&next==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&next==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}
   else cell+=ch;
  }
  if(quoted)throw new Error("The CSV contains an unfinished quoted field.");
  row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);
  if(rows.length<2)throw new Error("The CSV needs a header row and at least one student.");
- const key=s=>String(s||"").trim().toLowerCase().replace(/[\\s-]+/g,"").replace(/_/g,"");
+ const key=s=>String(s||"").trim().toLowerCase().replace(/[\s-]+/g,"").replace(/_/g,"");
  const headers=rows.shift().map(key),required=["firstname","lastname"];
  if(required.some(k=>!headers.includes(k)))throw new Error("Required CSV columns: firstName and lastName.");
  if(rows.length>100)throw new Error("Upload no more than 100 students at a time.");
@@ -164,7 +164,7 @@ function parseStudentCsv(source){
   guardianPhone:obj.guardianphone||"",guardianEmail:obj.guardianemail||"",guardianRelationship:obj.guardianrelationship||"parent"
  };});
 }
-const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\\nAda,Okafor,Chinwe,ADM-001,Primary 1,Main Campus,2027/2028,Term 1,Grace Okafor,+2348012345678,grace@example.com,parent\\n';
+const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\nAda,Okafor,Chinwe,ADM-001,Primary 1,Main Campus,2027/2028,Term 1,Grace Okafor,+2348012345678,grace@example.com,parent\n';
 const templateLink=$("#sp-csv-template");
 if(templateLink){const blob=new Blob([csvTemplate],{type:"text/csv;charset=utf-8"});templateLink.href=URL.createObjectURL(blob);templateLink.download="gke-schoolpay-student-import-template.csv";}
 const bulkForm=$("#sp-bulk-form");
