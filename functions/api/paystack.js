@@ -98,7 +98,7 @@ export async function onRequest(ctx){
   if(!publication||publication.publication_status!=="published"||publication.content_type!=="book")return json({error:"This book is not available for GKE checkout."},404);
   if(String(publication.currency||"NGN").toUpperCase()!=="NGN")return json({error:"GKE Paystack checkout currently accepts NGN prices. Keep other currency purchase links connected to their original distributors."},400);
   const amount=minorAmount(publication.price);if(!amount)return json({error:"This book needs a valid price greater than zero before GKE checkout can be used."},400);
-  let affiliateAccountId=null;if(affiliateCode){const a=await env.GKE_DB.prepare("SELECT account_id FROM affiliate_codes WHERE referral_code=? COLLATE NOCASE").bind(affiliateCode).first();if(a)affiliateAccountId=a.account_id;}
+  let affiliateAccountId=null;if(affiliateCode){const a=await env.GKE_DB.prepare("SELECT c.account_id FROM affiliate_codes c JOIN accounts a ON a.id=c.account_id JOIN account_roles r ON r.account_id=a.id AND r.role='affiliate' WHERE c.referral_code=? COLLATE NOCASE AND a.account_status='active'").bind(affiliateCode).first();if(a)affiliateAccountId=a.account_id;}
   const orderId=id(),reference="GKE-"+crypto.randomUUID().replace(/-/g,"");
   await env.GKE_DB.prepare("INSERT INTO publication_orders(id,publication_id,buyer_email,currency,amount_minor,affiliate_code,affiliate_account_id,payment_reference,seller_account_id) VALUES(?,?,?,'NGN',?,?,?,?,?)").bind(orderId,publication.id,email,amount,affiliateCode||null,affiliateAccountId,reference,publication.owner_account_id||null).run();
   try{
