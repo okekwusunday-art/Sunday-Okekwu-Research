@@ -138,3 +138,48 @@ $("#sp-report-session")?.addEventListener("change",()=>{selectedReportClass="";r
 $("#sp-report-term")?.addEventListener("change",()=>{selectedReportClass="";renderFinancialReports();});
 $("#sp-financial-report")?.addEventListener("click",e=>{const b=e.target.closest("[data-report-class]");if(!b)return;selectedReportClass=b.dataset.reportClass||"";renderFinancialReports();});
 setDefaultPaymentDate();loadSchools().catch(e=>status(e.message,"error"));
+
+function parseStudentCsv(source){
+ const rows=[];let row=[],cell="",quoted=false;
+ source=String(source||"").replace(/^\\uFEFF/,"");
+ for(let i=0;i<source.length;i++){
+  const ch=source[i],next=source[i+1];
+  if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"'){quoted=false;}else cell+=ch;}
+  else if(ch==='"'&&cell===""){quoted=true;}
+  else if(ch===","){row.push(cell.trim());cell="";}
+  else if(ch==="\\n"||ch==="\\r"){if(ch==="\\r"&&next==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}
+  else cell+=ch;
+ }
+ if(quoted)throw new Error("The CSV contains an unfinished quoted field.");
+ row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);
+ if(rows.length<2)throw new Error("The CSV needs a header row and at least one student.");
+ const key=s=>String(s||"").trim().toLowerCase().replace(/[\\s-]+/g,"").replace(/_/g,"");
+ const headers=rows.shift().map(key),required=["firstname","lastname"];
+ if(required.some(k=>!headers.includes(k)))throw new Error("Required CSV columns: firstName and lastName.");
+ if(rows.length>100)throw new Error("Upload no more than 100 students at a time.");
+ return rows.map(values=>{const obj={};headers.forEach((h,i)=>{if(h)obj[h]=values[i]||"";});return {
+  firstName:obj.firstname||"",lastName:obj.lastname||"",otherNames:obj.othernames||"",
+  admissionReference:obj.admissionreference||"",className:obj.classname||"",campusName:obj.campusname||"",
+  academicSession:obj.academicsession||"",termName:obj.termname||"",guardianName:obj.guardianname||"",
+  guardianPhone:obj.guardianphone||"",guardianEmail:obj.guardianemail||"",guardianRelationship:obj.guardianrelationship||"parent"
+ };});
+}
+const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\\nAda,Okafor,Chinwe,ADM-001,Primary 1,Main Campus,2027/2028,Term 1,Grace Okafor,+2348012345678,grace@example.com,parent\\n';
+const templateLink=$("#sp-csv-template");
+if(templateLink){const blob=new Blob([csvTemplate],{type:"text/csv;charset=utf-8"});templateLink.href=URL.createObjectURL(blob);templateLink.download="gke-schoolpay-student-import-template.csv";}
+const bulkForm=$("#sp-bulk-form");
+if(bulkForm)bulkForm.addEventListener("submit",async e=>{
+ e.preventDefault();const button=bulkForm.querySelector("button[type=submit]"),file=$("#sp-bulk-file")?.files?.[0],host=$("#sp-bulk-results");
+ if(!schoolId){status("Select or create a school before importing students.","error");return;}
+ if(!file){status("Choose a CSV file first.","error");return;}
+ if(file.size>1024*1024){status("The CSV file must be smaller than 1 MB.","error");return;}
+ button.disabled=true;host.textContent="Reading and validating the student file…";
+ try{
+  const rows=parseStudentCsv(await file.text());
+  const result=await api("bulk-add-students",{students:rows});
+  const output=(result.results||[]).map(x=>'<tr><td>'+x.row+'</td><td>'+esc(x.studentName||"—")+'</td><td>'+(x.ok?'<code>'+esc(x.studentPaymentCode)+'</code>':esc(x.error||"Not imported"))+'</td><td>'+(x.ok?"Created":"Needs correction")+'</td></tr>').join("");
+  host.innerHTML='<p class="sp-status success">'+esc(result.message)+'</p><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>CSV row</th><th>Student</th><th>Generated code / reason</th><th>Result</th></tr></thead><tbody>'+output+'</tbody></table></div><p class="sp-note">Copy or securely print each generated code now. Codes are shown only in this response and are not stored in this browser. Keep this result private and give each code only to its verified parent or guardian.</p>';
+  bulkForm.reset();await refresh();
+ }catch(err){host.innerHTML='<p class="sp-status error">'+esc(err.message)+'</p>';status(err.message,"error");}
+ finally{button.disabled=false;}
+});
