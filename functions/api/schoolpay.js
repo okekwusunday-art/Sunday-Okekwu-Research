@@ -56,7 +56,7 @@ export async function onRequest(ctx){
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400)}
  const action=clean(b.action,60);
- if(action==="verify-gke-remittance"){
+ if(action==="verify-gke-remittance"||action==="reject-gke-remittance"){
   const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
   const token=cookie(request),sessionHash=token?await digest(token):"";
   const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(sessionHash).first();
@@ -66,6 +66,11 @@ export async function onRequest(ctx){
   const receipt=await env.GKE_DB.prepare("SELECT r.*,s.affiliate_account_id FROM gke_school_service_charge_receipts r JOIN gke_schools s ON s.id=r.school_id WHERE r.id=?").bind(receiptId).first();
   if(!receipt)return json({error:"GKE remittance submission not found."},404);
   if(receipt.receipt_status!=="pending")return json({error:"This submission has already been reviewed."},409);
+  if(action==="reject-gke-remittance"){
+   await env.GKE_DB.prepare("UPDATE gke_school_service_charge_receipts SET receipt_status='rejected',reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),gke_bank_reference=? WHERE id=? AND receipt_status='pending'").bind(a.id,bankReference,receiptId).run();
+   await audit(env,receipt.school_id,a.id,"gke_service_charge_receipt_rejected","gke_service_charge_receipt",receiptId,{gkeBankReference:bankReference});
+   return json({ok:true,receiptStatus:"rejected",message:"Submission rejected. No amount was credited and no affiliate commission was created."});
+  }
   const batch=[env.GKE_DB.prepare("UPDATE gke_school_service_charge_receipts SET receipt_status='verified',reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),gke_bank_reference=? WHERE id=? AND receipt_status='pending'").bind(a.id,bankReference,receiptId)];
   const commissionMinor=receipt.affiliate_account_id?Math.round(Number(receipt.amount_minor)*0.05):0;
   if(receipt.affiliate_account_id)batch.push(env.GKE_DB.prepare("INSERT INTO gke_affiliate_commissions(id,affiliate_account_id,school_id,receipt_id,commission_rate_basis_points,commission_base_minor,commission_minor,currency,commission_status) VALUES(?,?,?,?,500,?,?,?,'payable')").bind(id(),receipt.affiliate_account_id,receipt.school_id,receiptId,receipt.amount_minor,commissionMinor,receipt.currency));
