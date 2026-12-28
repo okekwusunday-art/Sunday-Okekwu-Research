@@ -17,11 +17,28 @@ async function completeOrder(env,reference,data){
  const pct=await commission(env),fee=Math.round(order.amount_minor*pct/100),net=order.amount_minor-fee;
  let affiliatePct=0;
  if(order.affiliate_account_id){try{const setting=await env.GKE_DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").first();const n=Number(setting?.setting_value??0);if(Number.isFinite(n)&&n>=0&&n<=100)affiliatePct=n;}catch{}}
- const affiliate=Math.round(net*affiliatePct/100),publisher=net-affiliate;
+ const affiliate=Math.min(net,Math.round(order.amount_minor*affiliatePct/100)),publisher=net-affiliate;
  const payload=JSON.stringify({status:data.status,reference:data.reference,amount:data.amount,currency:data.currency,transactionId:data.id,paidAt:data.paid_at||null,channel:data.channel||null});
  await env.GKE_DB.prepare("UPDATE publication_orders SET order_status='paid',platform_fee_minor=?,publisher_amount_minor=?,affiliate_commission_minor=?,provider_transaction_id=?,provider_payload=?,paid_at=COALESCE(?,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND order_status!='paid'").bind(fee,publisher,affiliate,String(data.id||""),payload,data.paid_at||null,order.id).run();
+ if(order.affiliate_account_id&&affiliate>0){
+  await env.GKE_DB.prepare("INSERT OR IGNORE INTO publication_affiliate_commissions(id,order_id,affiliate_account_id,currency,eligible_amount_minor,commission_rate_basis_points,commission_minor) VALUES(?,?,?,?,?,?,?)")
+   .bind(id(),order.id,order.affiliate_account_id,order.currency,order.amount_minor,Math.round(affiliatePct*100),affiliate).run();
+ }
  const final=await env.GKE_DB.prepare("SELECT order_status,platform_fee_minor,publisher_amount_minor,affiliate_commission_minor FROM publication_orders WHERE id=?").bind(order.id).first();
  return {ok:final?.order_status==="paid",orderId:order.id,alreadyPaid:false,platformFeeMinor:final?.platform_fee_minor,publisherAmountMinor:final?.publisher_amount_minor,affiliateCommissionMinor:final?.affiliate_commission_minor,currency:order.currency};
+}
+async function reverseAffiliateCommission(env,reference,refundAmount){
+ const order=await env.GKE_DB.prepare("SELECT id,amount_minor,order_status FROM publication_orders WHERE payment_reference=?").bind(reference).first();
+ if(!order)return {ok:false,reason:"order_not_found"};
+ const commission=await env.GKE_DB.prepare("SELECT id,commission_minor,refunded_amount_minor,reversed_commission_minor FROM publication_affiliate_commissions WHERE order_id=?").bind(order.id).first();
+ if(!commission)return {ok:true,ignored:true};
+ const cumulative=Math.min(Number(order.amount_minor),Number(commission.refunded_amount_minor||0)+refundAmount);
+ const reversed=Math.min(Number(commission.commission_minor),Math.round(Number(commission.commission_minor)*cumulative/Number(order.amount_minor)));
+ const status=reversed>=Number(commission.commission_minor)?"reversed":"partially_reversed";
+ await env.GKE_DB.prepare("UPDATE publication_affiliate_commissions SET refunded_amount_minor=?,reversed_commission_minor=?,status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?")
+  .bind(cumulative,reversed,status,commission.id).run();
+ if(cumulative>=Number(order.amount_minor))await env.GKE_DB.prepare("UPDATE publication_orders SET order_status='refunded',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(order.id).run();
+ return {ok:true,reversedCommissionMinor:reversed};
 }
 async function verifyReference(env,reference){
  const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)throw new Error("Paystack secret key is not configured in Cloudflare.");
@@ -53,6 +70,11 @@ export async function onRequest(ctx){
    const prior=await env.GKE_DB.prepare("SELECT id FROM payment_webhook_events WHERE event_key=?").bind(eventKey).first();
    if(prior)return json({received:true,duplicate:true});
    if(event.event==="charge.success"){const result=await verifyReference(env,ref);if(!result.ok)return json({received:true,verificationPending:true});}
+   if(event.event==="refund.processed"){
+    const refundRef=clean(event?.data?.transaction?.reference||event?.data?.reference||event?.data?.transaction_reference,100);
+    const refundAmount=Number(event?.data?.amount);
+    if(refundRef&&Number.isSafeInteger(refundAmount)&&refundAmount>0)await reverseAffiliateCommission(env,refundRef,refundAmount);
+   }
    await env.GKE_DB.prepare("INSERT INTO payment_webhook_events(id,provider,event_key,event_type,payment_reference) VALUES(?,'paystack',?,?,?) ON CONFLICT(event_key) DO NOTHING").bind(id(),eventKey,clean(event.event,80),ref).run();
    return json({received:true});
   }catch{return json({received:true,processingPending:true});}
