@@ -233,34 +233,55 @@ function parseStudentCsv(source){
  }
  if(quoted)throw new Error("The CSV contains an unfinished quoted field.");
  row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);
- if(rows.length<2)throw new Error("The CSV needs a header row and at least one student.");
+ return mapStudentRows(rows);
+}
+function mapStudentRows(rows){
+ if(!Array.isArray(rows)||rows.length<2)throw new Error("The spreadsheet needs a header row and at least one student.");
  const key=s=>String(s||"").trim().toLowerCase().replace(/[\s-]+/g,"").replace(/_/g,"");
- const headers=rows.shift().map(key),required=["firstname","lastname"];
- if(required.some(k=>!headers.includes(k)))throw new Error("Required CSV columns: firstName and lastName.");
+ const aliases={firstname:["firstname","givenname","forename"],lastname:["lastname","surname","familyname"],othernames:["othernames","middlename","othername"],admissionreference:["admissionreference","admissionnumber","admissionno","studentid"],classname:["classname","class","grade","yeargroup"],campusname:["campusname","campus","branch"],academicsession:["academicsession","session","schoolyear"],termname:["termname","term"],guardianname:["guardianname","parentname","contactname"],guardianphone:["guardianphone","parentphone","contactphone","phonenumber"],guardianemail:["guardianemail","parentemail","contactemail"],guardianrelationship:["guardianrelationship","relationship"]};
+ const headers=rows.shift().map(key),index={};for(const [field,names] of Object.entries(aliases)){index[field]=headers.findIndex(h=>names.includes(h));}
+ if(index.firstname<0||index.lastname<0)throw new Error("The spreadsheet must contain separate First Name and Last Name columns. You can rename the headings or use the GKE template.");
  if(rows.length>100)throw new Error("Upload no more than 100 students at a time.");
- return rows.map(values=>{const obj={};headers.forEach((h,i)=>{if(h)obj[h]=values[i]||"";});return {
-  firstName:obj.firstname||"",lastName:obj.lastname||"",otherNames:obj.othernames||"",
-  admissionReference:obj.admissionreference||"",className:obj.classname||"",campusName:obj.campusname||"",
-  academicSession:obj.academicsession||"",termName:obj.termname||"",guardianName:obj.guardianname||"",
-  guardianPhone:obj.guardianphone||"",guardianEmail:obj.guardianemail||"",guardianRelationship:obj.guardianrelationship||"parent"
- };});
+ const result=rows.filter(values=>values.some(v=>String(v??"").trim()!=="")).map(values=>{const get=k=>index[k]>=0?String(values[index[k]]??"").trim():"";return {firstName:get("firstname"),lastName:get("lastname"),otherNames:get("othernames"),admissionReference:get("admissionreference"),className:get("classname"),campusName:get("campusname"),academicSession:get("academicsession"),termName:get("termname"),guardianName:get("guardianname"),guardianPhone:get("guardianphone"),guardianEmail:get("guardianemail"),guardianRelationship:get("guardianrelationship")||"parent"};});
+ if(!result.length)throw new Error("No student rows were found below the header.");
+ return result;
+}
+async function readStudentSpreadsheet(file){
+ const name=file.name.toLowerCase();
+ if(name.endsWith(".csv"))return parseStudentCsv(await file.text());
+ if(!/\.xlsx?$/.test(name))throw new Error("Choose an Excel .xlsx/.xls workbook or a CSV file.");
+ if(!window.XLSX)throw new Error("The Excel reader could not load. Check your internet connection, reload SchoolPay, or use the CSV template.");
+ const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});
+ const first=workbook.SheetNames[0];if(!first)throw new Error("The workbook contains no worksheets.");
+ const rows=XLSX.utils.sheet_to_json(workbook.Sheets[first],{header:1,defval:"",raw:false,blankrows:false});
+ return mapStudentRows(rows);
 }
 const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\n';
 const templateLink=$("#sp-csv-template");
 if(templateLink){const blob=new Blob([csvTemplate],{type:"text/csv;charset=utf-8"});templateLink.href=URL.createObjectURL(blob);templateLink.download="gke-schoolpay-student-import-template.csv";}
-const bulkForm=$("#sp-bulk-form");
+const bulkForm=$("#sp-bulk-form");let pendingImportRows=null;
+async function submitStudentImport(rows,button,host){
+ button.disabled=true;host.textContent="Creating student records and generating secure codes…";
+ try{
+  const result=await api("bulk-add-students",{students:rows});
+  const output=(result.results||[]).map(x=>'<tr><td>'+x.row+'</td><td>'+esc(x.studentName||"—")+'</td><td>'+(x.ok?'<code>'+esc(x.studentPaymentCode)+'</code>':esc(x.error||"Not imported"))+'</td><td>'+(x.ok?"Created":"Needs correction")+'</td></tr>').join("");
+  host.innerHTML='<p class="sp-status success">'+esc(result.message)+'</p><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Spreadsheet row</th><th>Student</th><th>Generated code / reason</th><th>Result</th></tr></thead><tbody>'+output+'</tbody></table></div><p class="sp-note">Copy or securely print each generated code now. Codes are shown only in this response and are not stored in this browser. Give each code only to its verified parent or guardian.</p>';
+  pendingImportRows=null;bulkForm.reset();await refresh();
+ }catch(err){host.innerHTML='<p class="sp-status error">'+esc(err.message)+'</p>';status(err.message,"error");}
+ finally{button.disabled=false;}
+}
 if(bulkForm)bulkForm.addEventListener("submit",async e=>{
  e.preventDefault();const button=bulkForm.querySelector("button[type=submit]"),file=$("#sp-bulk-file")?.files?.[0],host=$("#sp-bulk-results");
  if(!schoolId){status("Select or create a school before importing students.","error");return;}
- if(!file){status("Choose a CSV file first.","error");return;}
- if(file.size>1024*1024){status("The CSV file must be smaller than 1 MB.","error");return;}
- button.disabled=true;host.textContent="Reading and validating the student file…";
+ if(!file){status("Choose an Excel workbook or CSV file first.","error");return;}
+ if(file.size>5*1024*1024){status("The spreadsheet must be smaller than 5 MB.","error");return;}
+ button.disabled=true;host.textContent="Reading and validating the student spreadsheet…";
  try{
-  const rows=parseStudentCsv(await file.text());
-  const result=await api("bulk-add-students",{students:rows});
-  const output=(result.results||[]).map(x=>'<tr><td>'+x.row+'</td><td>'+esc(x.studentName||"—")+'</td><td>'+(x.ok?'<code>'+esc(x.studentPaymentCode)+'</code>':esc(x.error||"Not imported"))+'</td><td>'+(x.ok?"Created":"Needs correction")+'</td></tr>').join("");
-  host.innerHTML='<p class="sp-status success">'+esc(result.message)+'</p><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>CSV row</th><th>Student</th><th>Generated code / reason</th><th>Result</th></tr></thead><tbody>'+output+'</tbody></table></div><p class="sp-note">Copy or securely print each generated code now. Codes are shown only in this response and are not stored in this browser. Keep this result private and give each code only to its verified parent or guardian.</p>';
-  bulkForm.reset();await refresh();
- }catch(err){host.innerHTML='<p class="sp-status error">'+esc(err.message)+'</p>';status(err.message,"error");}
- finally{button.disabled=false;}
+  const rows=await readStudentSpreadsheet(file);pendingImportRows=rows;
+  const seen=new Set(),duplicates=new Set();rows.forEach((r,i)=>{const ref=String(r.admissionReference||"").trim().toLowerCase();if(ref){if(seen.has(ref))duplicates.add(ref);seen.add(ref);}});
+  const preview=rows.slice(0,10).map((r,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(r.firstName+' '+r.lastName)+'</td><td>'+esc(r.className||"Not assigned")+'</td><td>'+esc(r.admissionReference||"—")+'</td></tr>').join("");
+  host.innerHTML='<p class="sp-status success">Spreadsheet read successfully. '+rows.length+' student row(s) are ready for review.</p>'+(duplicates.size?'<p class="sp-status error">Warning: duplicate admission references were detected within this file. The server will reject duplicate records; correct the spreadsheet before importing.</p>':'')+'<div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Row</th><th>Student</th><th>Class</th><th>Admission reference</th></tr></thead><tbody>'+preview+'</tbody></table></div><p class="sp-note">Preview shows the first 10 of '+rows.length+' rows. The server will still validate existing classes, terms, admission references and guardian details. No student records have been created yet.</p><button id="sp-confirm-import" class="sp-btn" type="button">Confirm and import '+rows.length+' students</button> <button id="sp-cancel-import" class="sp-btn" type="button">Cancel</button>';
+  $("#sp-confirm-import").addEventListener("click",()=>{if(pendingImportRows)submitStudentImport(pendingImportRows,button,host);});
+  $("#sp-cancel-import").addEventListener("click",()=>{pendingImportRows=null;host.textContent="Import cancelled. No student records were created.";button.disabled=false;});
+ }catch(err){pendingImportRows=null;host.innerHTML='<p class="sp-status error">'+esc(err.message)+'</p>';status(err.message,"error");button.disabled=false;}
 });
