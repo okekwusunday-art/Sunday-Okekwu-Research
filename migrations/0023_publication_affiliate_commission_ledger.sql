@@ -32,8 +32,8 @@ WHERE setting_key='affiliate_commission_percent' AND setting_value='0';
 -- Credit eligible historical paid orders once, if a referral was captured and no
 -- affiliate amount had previously been configured. This is idempotent.
 UPDATE publication_orders
-SET affiliate_commission_minor=MIN(amount_minor, MAX(0, amount_minor-platform_fee_minor))
-  * CAST((SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent') AS REAL) / 100
+SET affiliate_commission_minor=MIN(MAX(0,amount_minor-platform_fee_minor),
+  CAST(ROUND(amount_minor * CAST((SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent') AS REAL) / 100) AS INTEGER))
 WHERE order_status='paid' AND affiliate_account_id IS NOT NULL
   AND affiliate_commission_minor=0;
 
