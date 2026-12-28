@@ -29,6 +29,7 @@ MIGRATIONS = [
     ROOT / "migrations/0022_schoolpay_gke_service_charge_ledger.sql",
     ROOT / "migrations/0023_schoolpay_affiliate_commission_receipts.sql",
     ROOT / "migrations/0024_founder_additional_device_passkeys.sql",
+    ROOT / "migrations/0025_schoolpay_instalment_collection_weeks.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -50,7 +51,7 @@ REQUIRED_TABLES = {
     "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events",
     "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
-    "gke_school_service_charge_receipts", "gke_affiliate_commissions",
+    "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
 }
 
 def main():
@@ -104,6 +105,7 @@ def main():
         "gke_school_service_charge_obligations": {"school_id", "student_id", "term_id", "assessed_base_minor", "rate_basis_points", "obligation_minor"},
         "gke_school_service_charge_receipts": {"school_id", "term_id", "amount_minor", "payer_reference", "receipt_status", "reviewed_by"},
         "gke_affiliate_commissions": {"affiliate_account_id", "school_id", "receipt_id", "commission_rate_basis_points", "commission_base_minor", "commission_minor", "commission_status"},
+        "gke_school_service_charge_schedules": {"school_id", "term_id", "first_month_week", "second_month_week", "third_month_week", "created_by", "updated_at"},
         "gke_school_settlements": {"school_id", "gross_amount_minor", "net_amount_minor", "settlement_status"},
     }
     for table, expected in expected_columns.items():
