@@ -72,10 +72,10 @@ export async function onRequest(ctx){
   return json({ok:true,created:missing.length,message:missing.length+" missing term record(s) created for "+session+". Dates remain blank until confirmed against the official "+school.state_region+" education calendar."},201);
  }
  if(action==="create-term"){
-  const session=clean(b.academicSession,40),term=clean(b.termName,40),start=clean(b.startsOn,10),end=clean(b.endsOn,10),resume=clean(b.resumesOn,10);
-  const date=v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split("-").map(Number);const parsed=new Date(Date.UTC(y,m-1,d));return parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===d;};
-  if(!session||!term||!date(start)||!date(end)||!date(resume)||(start&&end&&start>end))return json({error:"Enter the academic session, term name and real calendar dates. The term closing date cannot be before its opening date."},400);
-  const termId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_terms(id,school_id,academic_session,term_name,starts_on,ends_on,resumes_on) VALUES(?,?,?,?,?,?,?)").bind(termId,schoolId,session,term,start||null,end||null,resume||null).run();await audit(env,schoolId,a.id,"term_created","term",termId,{session,term});return json({ok:true,termId},201);}catch{return json({error:"This term already exists or could not be saved."},409);}
+  const session=clean(b.academicSession,40),term=clean(b.termName,40),resume=clean(b.resumesOn,10);
+  const validResume=!resume||(()=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(resume))return false;const [y,m,d]=resume.split("-").map(Number);const parsed=new Date(Date.UTC(y,m-1,d));return parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===d;})();
+  if(!session||!term||!validResume)return json({error:"Enter a valid academic session, term name and resumption date."},400);
+  const termId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_terms(id,school_id,academic_session,term_name,starts_on,ends_on,resumes_on) VALUES(?,?,?,?,NULL,NULL,?)").bind(termId,schoolId,session,term,resume||null).run();await audit(env,schoolId,a.id,"term_created","term",termId,{session,term,resumptionDate:resume||null});return json({ok:true,termId,message:"Academic term saved. Only the resumption date is recorded."},201);}catch{return json({error:"This term already exists or could not be saved."},409);}
  }
  if(action==="create-fee"){
   const name=clean(b.feeName,120),category=clean(b.category||"other",50),amount=Number(b.amount),currency=clean(b.currency||"NGN",3).toUpperCase(),feeType=clean(b.feeType||"compulsory",20),termId=clean(b.termId,80)||null,classId=clean(b.classId,80)||null;
@@ -199,11 +199,11 @@ export async function onRequest(ctx){
     const old=await env.GKE_DB.prepare("SELECT id FROM gke_school_classes WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Class record not found."},404);
     await env.GKE_DB.prepare("UPDATE gke_school_classes SET class_name=?,campus_name=? WHERE id=? AND school_id=?").bind(name,campus,recordId,schoolId).run();
    }else if(type==="term"){
-    const session=clean(b.academicSession,40),term=clean(b.termName,40),start=clean(b.startsOn,10),end=clean(b.endsOn,10),resume=clean(b.resumesOn,10);
-    const validDate=v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;};
-    if(!session||!term||!validDate(start)||!validDate(end)||!validDate(resume)||(start&&end&&start>end))return json({error:"Enter a valid session, term and calendar dates."},400);
+    const session=clean(b.academicSession,40),term=clean(b.termName,40),resume=clean(b.resumesOn,10);
+    const validResume=!resume||(()=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(resume))return false;const [y,m,d]=resume.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;})();
+    if(!session||!term||!validResume)return json({error:"Enter a valid academic session, term and resumption date."},400);
     const old=await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(recordId,schoolId).first();if(!old)return json({error:"Academic term not found."},404);
-    await env.GKE_DB.prepare("UPDATE gke_school_terms SET academic_session=?,term_name=?,starts_on=?,ends_on=?,resumes_on=? WHERE id=? AND school_id=?").bind(session,term,start||null,end||null,resume||null,recordId,schoolId).run();
+    await env.GKE_DB.prepare("UPDATE gke_school_terms SET academic_session=?,term_name=?,resumes_on=? WHERE id=? AND school_id=?").bind(session,term,resume||null,recordId,schoolId).run();
    }else if(type==="fee"){
     const name=clean(b.feeName,120),category=clean(b.category,50),amount=Number(b.amount),currency=clean(b.currency,3).toUpperCase(),feeType=clean(b.feeType,20),termId=clean(b.termId,80)||null,classId=clean(b.classId,80)||null;
     if(!name||!Number.isSafeInteger(amount)||amount<0||amount>100000000000||!/^[A-Z]{3}$/.test(currency)||!["compulsory","optional","conditional"].includes(feeType))return json({error:"Enter a valid fee name, amount in minor units, currency and fee type."},400);
