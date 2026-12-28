@@ -105,8 +105,8 @@ export async function onRequest(ctx){
    const rowNumber=index+2;
    if(!first||!last){results.push({row:rowNumber,ok:false,error:"First name and last name are required."});continue;}
    if((guardianName||guardianEmail||guardianPhoneInput)&&(!guardianName||(!guardianEmail&&!guardianPhoneInput))){results.push({row:rowNumber,ok:false,error:"Guardian details require a name and at least one phone number or email."});continue;}
-   if(guardianEmail&&!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(guardianEmail)){results.push({row:rowNumber,ok:false,error:"Guardian email is invalid."});continue;}
-   if(guardianPhoneInput&&!/^\\+?[0-9]{7,24}$/.test(guardianPhoneInput)){results.push({row:rowNumber,ok:false,error:"Guardian phone number is invalid."});continue;}
+   if(guardianEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)){results.push({row:rowNumber,ok:false,error:"Guardian email is invalid."});continue;}
+   if(guardianPhoneInput&&!/^\+?[0-9]{7,24}$/.test(guardianPhoneInput)){results.push({row:rowNumber,ok:false,error:"Guardian phone number is invalid."});continue;}
    if(!["parent","guardian","other_authorised_adult"].includes(relationship)){results.push({row:rowNumber,ok:false,error:"Guardian relationship is invalid."});continue;}
    let classId=null,termId=null;
    if(className){
