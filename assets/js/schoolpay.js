@@ -222,13 +222,13 @@ setDefaultPaymentDate();loadSchools().catch(e=>status(e.message,"error"));
 
 function parseStudentCsv(source){
  const rows=[];let row=[],cell="",quoted=false;
- source=String(source||"").replace(/^\\uFEFF/,"");
+ source=String(source||"").replace(/^\uFEFF/,"");
  for(let i=0;i<source.length;i++){
   const ch=source[i],next=source[i+1];
   if(quoted){if(ch==='"'&&next==='"'){cell+='"';i++;}else if(ch==='"'){quoted=false;}else cell+=ch;}
   else if(ch==='"'&&cell===""){quoted=true;}
   else if(ch===","){row.push(cell.trim());cell="";}
-  else if(ch==="\\n"||ch==="\\r"){if(ch==="\\r"&&next==="\\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}
+  else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&next==="\n")i++;row.push(cell.trim());if(row.some(v=>v!==""))rows.push(row);row=[];cell="";}
   else cell+=ch;
  }
  if(quoted)throw new Error("The CSV contains an unfinished quoted field.");
@@ -237,7 +237,7 @@ function parseStudentCsv(source){
 }
 function mapStudentRows(rows){
  if(!Array.isArray(rows)||rows.length<2)throw new Error("The spreadsheet needs a header row and at least one student.");
- const key=s=>String(s||"").trim().toLowerCase().replace(/[\\s-]+/g,"").replace(/_/g,"");
+ const key=s=>String(s||"").trim().toLowerCase().replace(/[\s-]+/g,"").replace(/_/g,"");
  const aliases={firstname:["firstname","givenname","forename"],lastname:["lastname","surname","familyname"],othernames:["othernames","middlename","othername"],admissionreference:["admissionreference","admissionnumber","admissionno","studentid"],classname:["classname","class","grade","yeargroup"],campusname:["campusname","campus","branch"],academicsession:["academicsession","session","schoolyear"],termname:["termname","term"],guardianname:["guardianname","parentname","contactname"],guardianphone:["guardianphone","parentphone","contactphone","phonenumber"],guardianemail:["guardianemail","parentemail","contactemail"],guardianrelationship:["guardianrelationship","relationship"]};
  const headers=rows.shift().map(key),index={};for(const [field,names] of Object.entries(aliases)){index[field]=headers.findIndex(h=>names.includes(h));}
  if(index.firstname<0||index.lastname<0)throw new Error("The spreadsheet must contain separate First Name and Last Name columns. You can rename the headings or use the GKE template.");
@@ -249,14 +249,14 @@ function mapStudentRows(rows){
 async function readStudentSpreadsheet(file){
  const name=file.name.toLowerCase();
  if(name.endsWith(".csv"))return parseStudentCsv(await file.text());
- if(!/\\.xlsx?$/.test(name))throw new Error("Choose an Excel .xlsx/.xls workbook or a CSV file.");
+ if(!/\.xlsx?$/.test(name))throw new Error("Choose an Excel .xlsx/.xls workbook or a CSV file.");
  if(!window.XLSX)throw new Error("The Excel reader could not load. Check your internet connection, reload SchoolPay, or use the CSV template.");
  const workbook=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:false});
  const first=workbook.SheetNames[0];if(!first)throw new Error("The workbook contains no worksheets.");
  const rows=XLSX.utils.sheet_to_json(workbook.Sheets[first],{header:1,defval:"",raw:false,blankrows:false});
  return mapStudentRows(rows);
 }
-const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\\n';
+const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\n';
 const templateLink=$("#sp-csv-template");
 if(templateLink){const blob=new Blob([csvTemplate],{type:"text/csv;charset=utf-8"});templateLink.href=URL.createObjectURL(blob);templateLink.download="gke-schoolpay-student-import-template.csv";}
 const bulkForm=$("#sp-bulk-form");let pendingImportRows=null;
