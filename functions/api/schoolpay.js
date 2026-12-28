@@ -134,9 +134,9 @@ export async function onRequest(ctx){
     env.GKE_DB.prepare("INSERT INTO gke_student_fee_assessments(id,school_id,student_id,fee_item_id,term_id,description,amount_minor,currency,created_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(assessmentId,schoolId,studentId,fee.id,effectiveTerm,fee.fee_name,fee.amount_minor,fee.currency,a.id),
     env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,?,'assessment',?,?,?,0,?,?)").bind(id(),schoolId,studentId,effectiveTerm,assessmentId,fee.fee_name,fee.amount_minor,fee.currency,a.id)
    );}
+   batch.push(env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'student_created_and_code_issued','student',?,?)").bind(id(),schoolId,a.id,studentId,JSON.stringify({classId,termId,assessedFeeCount:(fees.results||[]).length,guardianAdded:!!guardianName,codeHint:rawCode.slice(-4),source:"bulk_csv"})));
    try{
     await env.GKE_DB.batch(batch);
-    await audit(env,schoolId,a.id,"student_created_and_code_issued","student",studentId,{classId,termId,assessedFeeCount:(fees.results||[]).length,guardianAdded:!!guardianName,codeHint:rawCode.slice(-4),source:"bulk_csv"});
     results.push({row:rowNumber,ok:true,studentId,studentName:first+" "+last,studentPaymentCode:rawCode,assessedFeeCount:(fees.results||[]).length});
    }catch{
     results.push({row:rowNumber,ok:false,error:"Student could not be saved. Check for a duplicate admission reference or database conflict."});
