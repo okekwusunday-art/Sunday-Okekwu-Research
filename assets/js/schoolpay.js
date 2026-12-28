@@ -97,6 +97,7 @@ function renderServiceChargeDashboard(){
   term.base+=c.base;term.due+=c.due;c.share=term.due?c.due/term.due:0;
   c.students.forEach(id=>term.students.add(id));
  });
+ Object.values(classMap).forEach(c=>{const t=termMap[c.termId+"|"+c.currency];c.share=t&&t.due?c.due/t.due:0;});
  Object.values(termMap).forEach(t=>{
   const termReceipts=receipts.filter(r=>r.term_id===t.termId&&r.currency===t.currency);
   t.verified=termReceipts.filter(r=>r.receipt_status==="verified").reduce((n,r)=>n+Number(r.amount_minor||0),0);
