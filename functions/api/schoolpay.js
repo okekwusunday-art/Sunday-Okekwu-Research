@@ -26,6 +26,14 @@ export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
  const u=new URL(request.url);if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
  const a=await account(ctx);if(!a)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
+ if(request.method==="GET"&&u.searchParams.get("action")==="gke-remittance-review"){
+  const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
+  const token=cookie(request),sessionHash=token?await digest(token):"";
+  const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(sessionHash).first();
+  if(!(roles.results||[]).some(x=>x.role==="owner")||!session)return json({error:"Founder account with verified MFA is required."},403);
+  const pending=await env.GKE_DB.prepare("SELECT r.id,r.school_id,s.display_name AS school_name,s.school_code,r.term_id,t.academic_session,t.term_name,r.currency,r.amount_minor,r.payer_reference,r.payment_channel,r.evidence_note,r.created_at,a.display_name AS affiliate_name,a.email AS affiliate_email FROM gke_school_service_charge_receipts r JOIN gke_schools s ON s.id=r.school_id JOIN gke_school_terms t ON t.id=r.term_id LEFT JOIN accounts a ON a.id=s.affiliate_account_id WHERE r.receipt_status='pending' ORDER BY r.created_at ASC LIMIT 200").all();
+  return json({pending:pending.results||[]});
+ }
  if(request.method==="GET"){
   const schools=await env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.verification_status,s.operating_status,m.school_role FROM gke_school_users m JOIN gke_schools s ON s.id=m.school_id WHERE m.account_id=? AND m.membership_status='active' ORDER BY s.created_at DESC").bind(a.id).all();
   const selected=clean(u.searchParams.get("schoolId"),80);if(!selected)return json({schools:schools.results||[]});
@@ -50,7 +58,9 @@ export async function onRequest(ctx){
  const action=clean(b.action,60);
  if(action==="verify-gke-remittance"){
   const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
-  if(!(roles.results||[]).some(x=>x.role==="owner"))return json({error:"Only an authorised GKE founder account can verify GKE bank receipts."},403);
+  const token=cookie(request),sessionHash=token?await digest(token):"";
+  const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(sessionHash).first();
+  if(!(roles.results||[]).some(x=>x.role==="owner")||!session)return json({error:"Only the GKE founder with verified MFA can verify GKE bank receipts."},403);
   const receiptId=clean(b.receiptId,80),bankReference=clean(b.gkeBankReference,120);
   if(!receiptId||bankReference.length<3)return json({error:"Enter the receipt and matching GKE bank statement reference."},400);
   const receipt=await env.GKE_DB.prepare("SELECT r.*,s.affiliate_account_id FROM gke_school_service_charge_receipts r JOIN gke_schools s ON s.id=r.school_id WHERE r.id=?").bind(receiptId).first();
