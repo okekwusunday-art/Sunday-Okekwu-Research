@@ -58,7 +58,7 @@ export async function onRequest(ctx){
  if(action==="generate-standard-terms"){
   if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can generate an academic session."},403);
   const session=clean(b.academicSession,40);
-  if(!/^\\d{4}\\/\\d{4}$/.test(session))return json({error:"Enter the session in YYYY/YYYY format, for example 2027/2028."},400);
+  if(!/^\d{4}\/\d{4}$/.test(session))return json({error:"Enter the session in YYYY/YYYY format, for example 2027/2028."},400);
   const school=await env.GKE_DB.prepare("SELECT state_region FROM gke_schools WHERE id=?").bind(schoolId).first();
   if(!school?.state_region)return json({error:"Select the school's state or FCT in its registration details first."},400);
   const names=["First Term","Second Term","Third Term"];
