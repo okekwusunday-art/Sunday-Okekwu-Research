@@ -91,7 +91,7 @@ def main():
         "gke_ledger_entries": {"transaction_id", "ledger_account_code", "direction", "amount_minor", "currency"},
         "gke_student_ledger_entries": {"school_id", "student_id", "term_id", "source_type", "debit_minor", "credit_minor", "currency"},
         "gke_digital_asset_controls": {"asset_code", "asset_status", "approved_payment_instrument", "custody_enabled"},
-        "gke_schools": {"id", "school_code", "owner_account_id", "verification_status", "operating_status"},
+        "gke_schools": {"id", "school_code", "owner_account_id", "verification_status", "operating_status", "affiliate_account_id", "affiliate_referral_code"},
         "gke_school_users": {"school_id", "account_id", "school_role", "membership_status"},
         "gke_school_terms": {"school_id", "academic_session", "term_name", "starts_on", "ends_on", "resumes_on"},
         "gke_students": {"school_id", "first_name", "last_name", "student_status"},
