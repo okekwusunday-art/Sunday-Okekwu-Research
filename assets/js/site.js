@@ -1,4 +1,12 @@
 document.addEventListener('DOMContentLoaded', () => {
+  // Persist a valid affiliate referral on the first-party domain so attribution
+  // survives navigation from the landing page to a later publication checkout.
+  const referralCode = new URLSearchParams(location.search).get('ref') || '';
+  if (/^[A-Z0-9]{6,16}$/i.test(referralCode)) {
+    fetch('/api/referrals?action=click&code=' + encodeURIComponent(referralCode) + '&path=' + encodeURIComponent(location.pathname), {
+      credentials: 'same-origin', headers: { accept: 'application/json' }
+    }).catch(() => {});
+  }
   const menu = document.querySelector('.menu-toggle');
   const nav = document.querySelector('.nav');
   if (menu && nav) menu.addEventListener('click', () => {
