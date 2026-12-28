@@ -13,7 +13,14 @@ async function completeOrder(env,reference,data){
  const order=await env.GKE_DB.prepare("SELECT * FROM publication_orders WHERE payment_reference=?").bind(reference).first();
  if(!order)return {ok:false,status:404,error:"GKE order not found."};
  if(data.status!=="success"||String(data.reference)!==reference||Number(data.amount)!==Number(order.amount_minor)||String(data.currency).toUpperCase()!==order.currency)return {ok:false,status:409,error:"Payment verification did not match the expected order amount, currency and reference."};
- if(order.order_status==="paid")return {ok:true,alreadyPaid:true,orderId:order.id};
+ if(order.order_status==="paid"){
+  if(order.affiliate_account_id&&Number(order.affiliate_commission_minor||0)>0){
+   let rate=5;try{const setting=await env.GKE_DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").first();const n=Number(setting?.setting_value??5);if(Number.isFinite(n)&&n>=0&&n<=100)rate=n;}catch{}
+   await env.GKE_DB.prepare("INSERT OR IGNORE INTO publication_affiliate_commissions(id,order_id,affiliate_account_id,currency,eligible_amount_minor,commission_rate_basis_points,commission_minor) VALUES(?,?,?,?,?,?,?)")
+    .bind(id(),order.id,order.affiliate_account_id,order.currency,order.amount_minor,Math.round(rate*100),Number(order.affiliate_commission_minor)).run();
+  }
+  return {ok:true,alreadyPaid:true,orderId:order.id,affiliateCommissionMinor:Number(order.affiliate_commission_minor||0)};
+ }
  const pct=await commission(env),fee=Math.round(order.amount_minor*pct/100),net=order.amount_minor-fee;
  let affiliatePct=0;
  if(order.affiliate_account_id){try{const setting=await env.GKE_DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='affiliate_commission_percent'").first();const n=Number(setting?.setting_value??0);if(Number.isFinite(n)&&n>=0&&n<=100)affiliatePct=n;}catch{}}
