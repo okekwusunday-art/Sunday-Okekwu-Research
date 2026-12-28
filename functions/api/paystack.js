@@ -90,7 +90,9 @@ export async function onRequest(ctx){
   if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
   const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)return json({error:"Paystack is not configured yet. Add PAYSTACK_SECRET_KEY in Cloudflare Pages secrets."},503);
   let b;try{b=await request.json()}catch{return json({error:"Send valid JSON."},400);}
-  const publicationId=clean(b.publicationId,100),email=clean(b.email,254).toLowerCase(),affiliateCode=clean(b.affiliateCode,64);
+  const publicationId=clean(b.publicationId,100),email=clean(b.email,254).toLowerCase();
+  const affiliateCookie=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_affiliate_ref="))?.slice("gke_affiliate_ref=".length)||"";
+  let affiliateCode="";try{affiliateCode=decodeURIComponent(affiliateCookie).slice(0,32);}catch{affiliateCode="";}
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address for your receipt."},400);
   const publication=await env.GKE_DB.prepare("SELECT id,title,author,price,currency,publication_status,content_type,owner_account_id FROM site_publications WHERE id=? LIMIT 1").bind(publicationId).first();
   if(!publication||publication.publication_status!=="published"||publication.content_type!=="book")return json({error:"This book is not available for GKE checkout."},404);
