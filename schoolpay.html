@@ -51,6 +51,20 @@
 <article class="sp-card sp-wide" id="sp-gke-service-charge-policy">
 <h2>9. GKE service-charge obligations and reconciliation</h2><p class="sp-note"><strong>OPERATING METHOD · AUTOMATED CALCULATION + MANUAL SETTLEMENT / REVIEW.</strong> SchoolPay calculates the school's 2% obligation from assessed charges. The school owner is responsible for settlement; GKE verifies supplementary transfers. Parents are not charged this 2% as a separate fee.</p>
 <div id="sp-service-charge-dashboard" class="sp-section"><p class="sp-muted">The separate GKE service-charge ledger will load after you select a school.</p></div>
+<div class="sp-card sp-section" id="sp-gke-remittance-panel">
+ <h3>Submit GKE service-charge payment reference</h3>
+ <p class="sp-note"><strong>OPERATING METHOD · MANUAL ENTRY + MANUAL REVIEW.</strong> The school owner enters a transfer reference and amount. GKE checks its own bank records. A submission is not treated as money received until GKE verifies cleared funds.</p>
+ <p>GKE beneficiary details remain hidden until officially approved and securely configured. Do not transfer to a private or substitute account.</p>
+ <form id="sp-gke-remittance-form" class="sp-form">
+  <label>Academic term<select id="sp-gke-remittance-term" name="termId" required><option value="">Choose term</option></select></label>
+  <label>Amount transferred (NGN)<input name="amountNaira" type="number" min="0.01" step="0.01" required></label>
+  <label>Bank / payment reference<input name="payerReference" maxlength="120" required></label>
+  <label>Payment channel<select name="paymentChannel"><option value="bank_transfer">Bank transfer</option><option value="pos">POS</option><option value="other">Other approved channel</option></select></label>
+  <label>Additional note (optional)<input name="evidenceNote" maxlength="500" placeholder="Optional transaction detail"></label>
+  <button class="sp-btn" type="submit">Submit for GKE verification</button>
+ </form>
+ <h3>Submitted GKE payments</h3><div id="sp-gke-remittance-history"><p class="sp-muted">Payment submissions will appear here.</p></div>
+</div>
 <h3>Payment and settlement controls</h3>
 <p><strong>Who pays:</strong> The school owner is responsible for GKE's 2% service charge. Parents pay only the school's published charges. GKE's service charge must never be added to a student's invoice, assessment or parent balance.</p>
 <p><strong>Calculation basis:</strong> The agreed policy is 2% of all school charges assessed for each student in each term, including tuition, books, uniforms, examination fees, transport, meals, levies, boarding and other configured school charges. The obligation is summarised by student, class and whole school, separately for each academic term.</p>
@@ -71,4 +85,4 @@
 </section>
 <p class="sp-note">Payment collection is not represented as live by this setup screen. A school must pass verification and an approved provider integration must be configured before parents can make online payments. GKE does not hold school funds.</p>
 </main>
-<script src="assets/js/schoolpay.js" defer></script><script>function schoolPayConnection(){const box=document.getElementById("sp-connectivity");if(!box)return;box.textContent=navigator.onLine?"Internet connection available. SchoolPay still checks database readiness at sign-in; a change is accepted only after the server confirms it.":"Offline: only the page shell is available. Student records, fees and payment entries cannot be saved until the connection returns.";box.className="sp-status "+(navigator.onLine?"success":"error");}addEventListener("online",schoolPayConnection);addEventListener("offline",schoolPayConnection);schoolPayConnection();if("serviceWorker" in navigator)navigator.serviceWorker.register("/service-worker.js").catch(()=>{});</script></body></html>
+<script src="assets/js/referral.js" defer></script><script src="assets/js/schoolpay.js" defer></script><script>function schoolPayConnection(){const box=document.getElementById("sp-connectivity");if(!box)return;box.textContent=navigator.onLine?"Internet connection available. SchoolPay still checks database readiness at sign-in; a change is accepted only after the server confirms it.":"Offline: only the page shell is available. Student records, fees and payment entries cannot be saved until the connection returns.";box.className="sp-status "+(navigator.onLine?"success":"error");}addEventListener("online",schoolPayConnection);addEventListener("offline",schoolPayConnection);schoolPayConnection();if("serviceWorker" in navigator)navigator.serviceWorker.register("/service-worker.js").catch(()=>{});</script></body></html>

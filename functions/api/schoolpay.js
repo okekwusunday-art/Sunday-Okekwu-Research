@@ -26,6 +26,14 @@ export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
  const u=new URL(request.url);if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
  const a=await account(ctx);if(!a)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
+ if(request.method==="GET"&&u.searchParams.get("action")==="gke-remittance-review"){
+  const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
+  const token=cookie(request),sessionHash=token?await digest(token):"";
+  const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(sessionHash).first();
+  if(!(roles.results||[]).some(x=>x.role==="owner")||!session)return json({error:"Founder account with verified MFA is required."},403);
+  const pending=await env.GKE_DB.prepare("SELECT r.id,r.school_id,s.display_name AS school_name,s.school_code,r.term_id,t.academic_session,t.term_name,r.currency,r.amount_minor,r.payer_reference,r.payment_channel,r.evidence_note,r.created_at,a.display_name AS affiliate_name,a.email AS affiliate_email FROM gke_school_service_charge_receipts r JOIN gke_schools s ON s.id=r.school_id JOIN gke_school_terms t ON t.id=r.term_id LEFT JOIN accounts a ON a.id=s.affiliate_account_id WHERE r.receipt_status='pending' ORDER BY r.created_at ASC LIMIT 200").all();
+  return json({pending:pending.results||[]});
+ }
  if(request.method==="GET"){
   const schools=await env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.verification_status,s.operating_status,m.school_role FROM gke_school_users m JOIN gke_schools s ON s.id=m.school_id WHERE m.account_id=? AND m.membership_status='active' ORDER BY s.created_at DESC").bind(a.id).all();
   const selected=clean(u.searchParams.get("schoolId"),80);if(!selected)return json({schools:schools.results||[]});
@@ -42,22 +50,55 @@ export async function onRequest(ctx){
    ["owner","administrator","bursar"].includes(selectedMembership.school_role)?env.GKE_DB.prepare("SELECT le.id,le.student_id,le.term_id,le.description,le.credit_minor,le.currency,le.source_reference,le.payment_date,le.payment_received_from,le.payment_method,le.recorded_by,ac.display_name AS recorded_by_name,le.created_at,st.first_name,st.last_name FROM gke_student_ledger_entries le JOIN gke_students st ON st.id=le.student_id LEFT JOIN accounts ac ON ac.id=le.recorded_by WHERE le.school_id=? AND le.source_type='offline_payment' ORDER BY le.payment_date DESC,le.created_at DESC LIMIT 500").bind(selected).all():Promise.resolve({results:[]})
   ]);
   const serviceChargeLedger=["owner","administrator"].includes(selectedMembership.school_role)?await env.GKE_DB.prepare("SELECT o.id,o.student_id,o.term_id,o.currency,o.assessed_base_minor,o.rate_basis_points,o.obligation_minor,o.updated_at,st.first_name,st.last_name,st.class_id,cl.class_name,t.academic_session,t.term_name FROM gke_school_service_charge_obligations o JOIN gke_students st ON st.id=o.student_id LEFT JOIN gke_school_classes cl ON cl.id=st.class_id JOIN gke_school_terms t ON t.id=o.term_id WHERE o.school_id=? ORDER BY t.academic_session DESC,t.term_name,cl.class_name,st.last_name,st.first_name").bind(selected).all():{results:[]};
-  return json({schools:schools.results||[],selectedSchoolId:selected,schoolRole:selectedMembership.school_role,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[],disputes:disputes.results||[],ledgerSummary:ledgerSummary.results||[],offlinePayments:offlinePayments.results||[],serviceChargeLedger:serviceChargeLedger.results||[]});
+  const serviceChargeReceipts=["owner","administrator"].includes(selectedMembership.school_role)?await env.GKE_DB.prepare("SELECT id,term_id,currency,amount_minor,payer_reference,payment_channel,evidence_note,receipt_status,created_at,reviewed_at,gke_bank_reference FROM gke_school_service_charge_receipts WHERE school_id=? ORDER BY created_at DESC LIMIT 100").bind(selected).all():{results:[]};
+  return json({schools:schools.results||[],selectedSchoolId:selected,schoolRole:selectedMembership.school_role,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[],disputes:disputes.results||[],ledgerSummary:ledgerSummary.results||[],offlinePayments:offlinePayments.results||[],serviceChargeLedger:serviceChargeLedger.results||[],serviceChargeReceipts:serviceChargeReceipts.results||[]});
  }
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400)}
  const action=clean(b.action,60);
+ if(action==="verify-gke-remittance"||action==="reject-gke-remittance"){
+  const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
+  const token=cookie(request),sessionHash=token?await digest(token):"";
+  const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(sessionHash).first();
+  if(!(roles.results||[]).some(x=>x.role==="owner")||!session)return json({error:"Only the GKE founder with verified MFA can verify GKE bank receipts."},403);
+  const receiptId=clean(b.receiptId,80),bankReference=clean(b.gkeBankReference,120);
+  if(!receiptId||bankReference.length<3)return json({error:"Enter the receipt and matching GKE bank statement reference."},400);
+  const receipt=await env.GKE_DB.prepare("SELECT r.*,s.affiliate_account_id FROM gke_school_service_charge_receipts r JOIN gke_schools s ON s.id=r.school_id WHERE r.id=?").bind(receiptId).first();
+  if(!receipt)return json({error:"GKE remittance submission not found."},404);
+  if(receipt.receipt_status!=="pending")return json({error:"This submission has already been reviewed."},409);
+  if(action==="reject-gke-remittance"){
+   await env.GKE_DB.prepare("UPDATE gke_school_service_charge_receipts SET receipt_status='rejected',reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),gke_bank_reference=? WHERE id=? AND receipt_status='pending'").bind(a.id,bankReference,receiptId).run();
+   await audit(env,receipt.school_id,a.id,"gke_service_charge_receipt_rejected","gke_service_charge_receipt",receiptId,{gkeBankReference:bankReference});
+   return json({ok:true,receiptStatus:"rejected",message:"Submission rejected. No amount was credited and no affiliate commission was created."});
+  }
+  const batch=[env.GKE_DB.prepare("UPDATE gke_school_service_charge_receipts SET receipt_status='verified',reviewed_by=?,reviewed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),gke_bank_reference=? WHERE id=? AND receipt_status='pending'").bind(a.id,bankReference,receiptId)];
+  const commissionMinor=receipt.affiliate_account_id?Math.round(Number(receipt.amount_minor)*0.05):0;
+  if(receipt.affiliate_account_id)batch.push(env.GKE_DB.prepare("INSERT INTO gke_affiliate_commissions(id,affiliate_account_id,school_id,receipt_id,commission_rate_basis_points,commission_base_minor,commission_minor,currency,commission_status) VALUES(?,?,?,?,500,?,?,?,'payable')").bind(id(),receipt.affiliate_account_id,receipt.school_id,receiptId,receipt.amount_minor,commissionMinor,receipt.currency));
+  try{await env.GKE_DB.batch(batch);await audit(env,receipt.school_id,a.id,"gke_service_charge_receipt_verified","gke_service_charge_receipt",receiptId,{amountMinor:receipt.amount_minor,currency:receipt.currency,affiliateCommissionMinor:commissionMinor,gkeBankReference:bankReference});return json({ok:true,receiptStatus:"verified",commissionMinor,currency:receipt.currency,message:receipt.affiliate_account_id?"GKE receipt verified. The referred affiliate's 5% commission has been recorded as payable.":"GKE receipt verified. No affiliate commission applies because this school has no recorded affiliate attribution."});}catch{return json({error:"Receipt verification could not be completed. Check whether it was already processed."},409);}
+ }
  if(action==="create-school"){
-  const legal=clean(b.legalName,160),display=clean(b.displayName||b.legalName,160),country=clean(b.countryCode||"NG",2).toUpperCase(),region=clean(b.stateRegion,100),address=clean(b.address,300),phone=clean(b.phone,30);
+  const legal=clean(b.legalName,160),display=clean(b.displayName||b.legalName,160),country=clean(b.countryCode||"NG",2).toUpperCase(),region=clean(b.stateRegion,100),address=clean(b.address,300),phone=clean(b.phone,30),affiliateCode=clean(b.affiliateCode,32).toUpperCase();
   if(legal.length<2||display.length<2||!/^[A-Z]{2}$/.test(country)||!/^\+?[0-9 ()-]{7,24}$/.test(phone))return json({error:"Enter the school name, valid two-letter country code and contact telephone."},400);
+  let affiliateAccountId=null;if(affiliateCode){const ref=await env.GKE_DB.prepare("SELECT c.account_id FROM affiliate_codes c JOIN accounts a ON a.id=c.account_id JOIN account_roles ar ON ar.account_id=a.id AND ar.role='affiliate' WHERE c.referral_code=? COLLATE NOCASE AND a.account_status='active'").bind(affiliateCode).first();if(ref)affiliateAccountId=ref.account_id;}
   const schoolId=id(),schoolCode="GKS-"+randomCode(8);
   try{await env.GKE_DB.batch([
-   env.GKE_DB.prepare("INSERT INTO gke_schools(id,school_code,owner_account_id,legal_name,display_name,country_code,state_region,address,contact_email,contact_phone) VALUES(?,?,?,?,?,?,?,?,?,?)").bind(schoolId,schoolCode,a.id,legal,display,country,region,address,a.email,phone),
+   env.GKE_DB.prepare("INSERT INTO gke_schools(id,school_code,owner_account_id,legal_name,display_name,country_code,state_region,address,contact_email,contact_phone,affiliate_account_id,affiliate_referral_code) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)").bind(schoolId,schoolCode,a.id,legal,display,country,region,address,a.email,phone,affiliateAccountId,affiliateAccountId?affiliateCode:null),
    env.GKE_DB.prepare("INSERT INTO gke_school_users(id,school_id,account_id,school_role) VALUES(?,?,?,'owner')").bind(id(),schoolId,a.id)
   ]);await audit(env,schoolId,a.id,"school_created","school",schoolId,{schoolCode});return json({ok:true,school:{id:schoolId,schoolCode,displayName:display,verificationStatus:"pending",operatingStatus:"setup"},message:"School account created. Verification is required before payment collection can be activated."},201);}catch{return json({error:"School registration could not be completed. Check the details or contact support."},409);}
  }
  const schoolId=clean(b.schoolId,80);if(!schoolId)return json({error:"School ID is required."},400);
  const member=await membership(env,schoolId,a.id,["owner","administrator","registrar","bursar"]);if(!member)return json({error:"You do not have permission to manage this school."},403);
+ if(action==="submit-gke-remittance"){
+  if(!["owner","administrator"].includes(member.school_role))return json({error:"Only the school owner or administrator can submit a GKE remittance."},403);
+  const termId=clean(b.termId,80),currency=clean(b.currency||"NGN",3).toUpperCase(),amount=Number(b.amountMinor),reference=clean(b.payerReference,120),channel=clean(b.paymentChannel||"bank_transfer",30),note=clean(b.evidenceNote,500);
+  if(!termId||!Number.isSafeInteger(amount)||amount<1||!/^[A-Z]{3}$/.test(currency)||reference.length<3||!["bank_transfer","pos","other"].includes(channel))return json({error:"Enter the term, amount in minor units, currency, transfer reference and payment channel."},400);
+  if(!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"The selected term does not belong to this school."},400);
+  const due=await env.GKE_DB.prepare("SELECT COALESCE(SUM(obligation_minor),0) AS amount FROM gke_school_service_charge_obligations WHERE school_id=? AND term_id=? AND currency=?").bind(schoolId,termId,currency).first();
+  const received=await env.GKE_DB.prepare("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM gke_school_service_charge_receipts WHERE school_id=? AND term_id=? AND currency=? AND receipt_status IN ('pending','verified')").bind(schoolId,termId,currency).first();
+  const outstanding=Math.max(0,Number(due?.amount||0)-Number(received?.amount||0));
+  if(amount>outstanding)return json({error:"The submitted amount exceeds the outstanding GKE obligation after pending and verified submissions are counted. Refresh and check the amount."},400);
+  const receiptId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_service_charge_receipts(id,school_id,term_id,currency,amount_minor,payer_reference,payment_channel,evidence_note,submitted_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(receiptId,schoolId,termId,currency,amount,reference,channel,note,a.id).run();await audit(env,schoolId,a.id,"gke_service_charge_receipt_submitted","gke_service_charge_receipt",receiptId,{amountMinor:amount,currency,termId,channel});return json({ok:true,receiptId,receiptStatus:"pending",message:"Your GKE remittance reference has been submitted. It reduces the outstanding balance only after GKE independently confirms cleared funds."},201);}catch{return json({error:"This payment reference may already have been submitted. No duplicate submission was created."},409);}
+ }
  if(action==="create-class"){
   const name=clean(b.className,80),campus=clean(b.campusName,100);if(name.length<1)return json({error:"Enter a class name."},400);
   const classId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_classes(id,school_id,class_name,campus_name) VALUES(?,?,?,?)").bind(classId,schoolId,name,campus).run();await audit(env,schoolId,a.id,"class_created","class",classId,{className:name,campus});return json({ok:true,classId},201);}catch{return json({error:"This class already exists or could not be saved."},409);}
