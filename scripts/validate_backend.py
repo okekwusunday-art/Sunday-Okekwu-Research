@@ -124,7 +124,7 @@ def main():
         "WebAuthn registration verification": "verifyRegistrationResponse" in auth_source,
         "WebAuthn assertion verification": "verifyAuthenticationResponse" in auth_source,
         "two-factor Founder session issuance": "createSession(ctx,account.id,true)" in auth_source,
-        "password-only Founder login blocked": "Founder access requires your Android passkey" in auth_source,
+        "password-only Founder login blocked": "Founder access requires your registered passkey" in auth_source,
         "Founder API middleware assurance": "founder_mfa_verified" in middleware_source,
         "admin endpoint assurance": "founder_mfa_verified=1" in founder_admin_source,
         "sales endpoint assurance": "founder_mfa_verified=1" in sales_admin_source,
