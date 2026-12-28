@@ -19,7 +19,8 @@ export async function onRequest(ctx){
  const actor=await founder(ctx);if(!actor)return json({error:"Founder sign-in with verified passkey and Google identity is required."},401);
  const schoolId=String(u.searchParams.get("schoolId")||"").trim().slice(0,80);
  const classId=String(u.searchParams.get("classId")||"").trim().slice(0,80);
- const termId=String(u.searchParams.get("termId")||"").trim().slice(0,80);\n const requestedOffset=Number(u.searchParams.get("offset")||0);const offset=Number.isSafeInteger(requestedOffset)&&requestedOffset>=0?Math.min(requestedOffset,10000000):0;
+ const termId=String(u.searchParams.get("termId")||"").trim().slice(0,80);
+ const requestedOffset=Number(u.searchParams.get("offset")||0);const offset=Number.isSafeInteger(requestedOffset)&&requestedOffset>=0?Math.min(requestedOffset,10000000):0;
  try{
   const [schools,schoolTotals,serviceCharges]=await Promise.all([
    env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.state_region,s.verification_status,s.operating_status,s.created_at,a.display_name AS owner_name,a.email AS owner_email,COUNT(DISTINCT st.id) AS student_count FROM gke_schools s LEFT JOIN accounts a ON a.id=s.owner_account_id LEFT JOIN gke_students st ON st.school_id=s.id GROUP BY s.id ORDER BY s.created_at DESC").all(),
