@@ -55,6 +55,22 @@ export async function onRequest(ctx){
   const name=clean(b.className,80),campus=clean(b.campusName,100);if(name.length<1)return json({error:"Enter a class name."},400);
   const classId=id();try{await env.GKE_DB.prepare("INSERT INTO gke_school_classes(id,school_id,class_name,campus_name) VALUES(?,?,?,?)").bind(classId,schoolId,name,campus).run();await audit(env,schoolId,a.id,"class_created","class",classId,{className:name,campus});return json({ok:true,classId},201);}catch{return json({error:"This class already exists or could not be saved."},409);}
  }
+ if(action==="generate-standard-terms"){
+  if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only school owners, administrators or registrars can generate an academic session."},403);
+  const session=clean(b.academicSession,40);
+  if(!/^\\d{4}\\/\\d{4}$/.test(session))return json({error:"Enter the session in YYYY/YYYY format, for example 2027/2028."},400);
+  const school=await env.GKE_DB.prepare("SELECT state_region FROM gke_schools WHERE id=?").bind(schoolId).first();
+  if(!school?.state_region)return json({error:"Select the school's state or FCT in its registration details first."},400);
+  const names=["First Term","Second Term","Third Term"];
+  const existing=await env.GKE_DB.prepare("SELECT term_name FROM gke_school_terms WHERE school_id=? AND academic_session=?").bind(schoolId,session).all();
+  const found=new Set((existing.results||[]).map(x=>String(x.term_name).toLowerCase()));
+  const missing=names.filter(n=>!found.has(n.toLowerCase()));
+  if(!missing.length)return json({ok:true,created:0,message:"All three standard terms already exist for this academic session. Existing dates and records were left unchanged."});
+  const batch=missing.map(term=>env.GKE_DB.prepare("INSERT INTO gke_school_terms(id,school_id,academic_session,term_name,starts_on,ends_on,resumes_on) VALUES(?,?,?,?,NULL,NULL,NULL)").bind(id(),schoolId,session,term));
+  await env.GKE_DB.batch(batch);
+  await audit(env,schoolId,a.id,"academic_session_structure_generated","academic_session",session,{state:school.state_region,createdTerms:missing});
+  return json({ok:true,created:missing.length,message:missing.length+" missing term record(s) created for "+session+". Dates remain blank until confirmed against the official "+school.state_region+" education calendar."},201);
+ }
  if(action==="create-term"){
   const session=clean(b.academicSession,40),term=clean(b.termName,40),start=clean(b.startsOn,10),end=clean(b.endsOn,10),resume=clean(b.resumesOn,10);
   const date=v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const [y,m,d]=v.split("-").map(Number);const parsed=new Date(Date.UTC(y,m-1,d));return parsed.getUTCFullYear()===y&&parsed.getUTCMonth()===m-1&&parsed.getUTCDate()===d;};

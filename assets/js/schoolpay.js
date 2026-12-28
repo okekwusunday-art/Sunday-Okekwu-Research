@@ -77,6 +77,7 @@ function renderCashRegister(){
 function formData(f){return Object.fromEntries(new FormData(f).entries());}
 async function bind(id,action,after){$(id).addEventListener("submit",async e=>{e.preventDefault();try{const d=await api(action,formData(e.currentTarget));status(d.message||"Saved successfully.","success");e.currentTarget.reset();if(after)await after(d);}catch(err){status(err.message,"error");}});}
 bind("#sp-school-form","create-school",async d=>{await loadSchools();$("#sp-school-select").value=d.school.id;schoolId=d.school.id;await refresh();});
+bind("#sp-generate-terms-form","generate-standard-terms",async d=>{status(d.message||"Three-term structure generated.", "success");await refresh();});
 bind("#sp-term-form","create-term",refresh);
 bind("#sp-class-form","create-class",refresh);
 bind("#sp-fee-form","create-fee",refresh);
