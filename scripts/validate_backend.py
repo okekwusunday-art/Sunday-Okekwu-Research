@@ -28,6 +28,7 @@ MIGRATIONS = [
     ROOT / "migrations/0021_founder_passkey_google_mfa.sql",
     ROOT / "migrations/0022_schoolpay_gke_service_charge_ledger.sql",
     ROOT / "migrations/0023_schoolpay_affiliate_commission_receipts.sql",
+    ROOT / "migrations/0024_founder_additional_device_passkeys.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -74,7 +75,7 @@ def main():
         "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
         "auth_sessions": {"token_hash", "account_id", "expires_at", "founder_mfa_verified"},
         "founder_passkeys": {"account_id", "credential_id", "credential_public_key", "sign_count", "transports"},
-        "founder_auth_flows": {"account_id", "challenge", "purpose", "origin", "rp_id", "passkey_verified", "expires_at", "consumed_at"},
+        "founder_auth_flows": {"account_id", "challenge", "purpose", "origin", "rp_id", "passkey_verified", "expires_at", "consumed_at", "registration_mode"},
         "phone_verification_challenges": {"id", "phone_e164", "request_fingerprint", "otp_hash", "attempts", "expires_at", "verified_at", "consumed_at"},
         "support_tickets": {"id", "email", "category", "message", "status"},
         "account_reviews": {"account_id", "reviewer_account_id", "decision"},
@@ -126,6 +127,8 @@ def main():
         "admin endpoint assurance": "founder_mfa_verified=1" in founder_admin_source,
         "sales endpoint assurance": "founder_mfa_verified=1" in sales_admin_source,
         "browser WebAuthn ceremony": "navigator.credentials.get" in founder_ui_source and "navigator.credentials.create" in founder_ui_source,
+        "additional device passkey management": "founder-passkey-add-options" in auth_source and "registerLaptopPasskeyButton" in founder_ui_source,
+        "cross-device passkey transport": '"hybrid"' in auth_source,
     }
     failed_security = [name for name, passed in security_requirements.items() if not passed]
     if failed_security:
