@@ -122,8 +122,6 @@ $("#sp-dashboard").addEventListener("click",async e=>{
   record=latestData.terms.find(x=>x.id===id);if(!record)return;
   data.academicSession=ask("Academic session",record.academic_session);if(data.academicSession===null)return;
   data.termName=ask("Term name",record.term_name);if(data.termName===null)return;
-  data.startsOn=ask("Start date YYYY-MM-DD",record.starts_on);if(data.startsOn===null)return;
-  data.endsOn=ask("End date YYYY-MM-DD",record.ends_on);if(data.endsOn===null)return;
   data.resumesOn=ask("Resumption date YYYY-MM-DD",record.resumes_on);if(data.resumesOn===null)return;
  }else if(type==="fee"){
   record=latestData.fees.find(x=>x.id===id);if(!record)return;
