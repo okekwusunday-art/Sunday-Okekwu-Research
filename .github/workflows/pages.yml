@@ -37,7 +37,7 @@ jobs:
           school_js = Path("assets/js/schoolpay.js").read_text(encoding="utf-8")
           school_api = Path("functions/api/schoolpay.js").read_text(encoding="utf-8")
           sw = Path("service-worker.js").read_text(encoding="utf-8")
-          required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits")
+          required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations", "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules")
           assert all(name in health for name in required), "Health check omits SchoolPay tables"
           assert "/schoolpay.html" in sw and "/schoolpay-parent.html" in sw and "/offline.html" in sw, "SchoolPay offline shell is incomplete"
           assert "sp-financial-report" in school_page and "data-report-class" in school_js, "SchoolPay class report is missing"
@@ -45,6 +45,8 @@ jobs:
           assert "sp-gke-remittance-form" in school_page and "submit-gke-remittance" in school_js, "SchoolPay GKE remittance form is missing"
           assert "gke_affiliate_commissions" in school_api and "commissionMinor" in school_api, "SchoolPay affiliate commission integration is missing"
           assert "verify-gke-remittance" in school_api and "founder_mfa_verified=1" in school_api, "Founder-only receipt verification is missing"
+          assert "save-gke-instalment-schedule" in school_api and "first_month_week" in school_api, "Owner-selected instalment schedule API is missing"
+          assert "sp-gke-instalment-form" in school_page and "sp-gke-instalment-form" in school_js, "SchoolPay instalment-week controls are missing"
           print("PASS SchoolPay owner, class reports, cash receipt and offline-shell checks")
           PY
       - name: Check Cloudflare Pages configuration
@@ -56,10 +58,12 @@ jobs:
           assert config.get("pages_build_output_dir") == ".", "Pages output must be repository root"
           assert "nodejs_compat" in config.get("compatibility_flags", []), "WebAuthn runtime compatibility flag is missing"
           databases = config.get("d1_databases", [])
-          assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in databases), "GKE_DB binding is missing or incorrect"
-          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql", "0015_account_phone_verification.sql", "0016_schoolpay_core.sql", "0017_schoolpay_settlement_controls.sql", "0018_schoolpay_parent_access_limits.sql", "0019_schoolpay_term_ledger_reporting.sql", "0020_schoolpay_cash_receipt_details.sql", "0021_founder_passkey_google_mfa.sql", "0022_schoolpay_gke_service_charge_ledger.sql", "0023_schoolpay_affiliate_commission_receipts.sql", "0024_founder_additional_device_passkeys.sql"):
+          preview_databases = config.get("previews", {}).get("d1_databases", [])
+          assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in databases), "Production GKE_DB binding is missing or incorrect"
+          assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "gke-schoolpay-preview" for item in preview_databases), "Isolated preview GKE_DB binding is missing"
+          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql", "0015_account_phone_verification.sql", "0016_schoolpay_core.sql", "0017_schoolpay_settlement_controls.sql", "0018_schoolpay_parent_access_limits.sql", "0019_schoolpay_term_ledger_reporting.sql", "0020_schoolpay_cash_receipt_details.sql", "0021_founder_passkey_google_mfa.sql", "0022_schoolpay_gke_service_charge_ledger.sql", "0023_schoolpay_affiliate_commission_receipts.sql", "0024_founder_additional_device_passkeys.sql", "0025_schoolpay_instalment_collection_weeks.sql"):
               assert Path("migrations", name).is_file(), f"Missing migration: {name}"
-          print("PASS Cloudflare Pages output, D1 binding and all twenty-four migrations")
+          print("PASS Cloudflare Pages output, isolated production/preview D1 bindings and all twenty-five migrations")
           PY
 
       - name: Verify live production backend
