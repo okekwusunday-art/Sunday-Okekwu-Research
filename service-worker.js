@@ -1,4 +1,4 @@
-const CACHE_NAME = "gke-shell-v3";
+const CACHE_NAME = "gke-shell-v4";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -8,6 +8,7 @@ const APP_SHELL = [
   "/assets/css/style.css",
   "/assets/js/site.js",
   "/assets/js/schoolpay.js",
+  "/assets/js/referral.js",
   "/assets/js/schoolpay-parent.js",
   "/assets/images/gke-app-icon.svg"
 ];
