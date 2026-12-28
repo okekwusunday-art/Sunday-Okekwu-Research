@@ -164,7 +164,7 @@ function parseStudentCsv(source){
   guardianPhone:obj.guardianphone||"",guardianEmail:obj.guardianemail||"",guardianRelationship:obj.guardianrelationship||"parent"
  };});
 }
-const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\\n';
+const csvTemplate='firstName,lastName,otherNames,admissionReference,className,campusName,academicSession,termName,guardianName,guardianPhone,guardianEmail,guardianRelationship\n';
 const templateLink=$("#sp-csv-template");
 if(templateLink){const blob=new Blob([csvTemplate],{type:"text/csv;charset=utf-8"});templateLink.href=URL.createObjectURL(blob);templateLink.download="gke-schoolpay-student-import-template.csv";}
 const bulkForm=$("#sp-bulk-form");
