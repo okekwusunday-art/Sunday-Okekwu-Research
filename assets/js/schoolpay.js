@@ -52,7 +52,7 @@ function renderFinancialReports(){
  const totalStudents=students.length,activeStudents=students.filter(x=>x.student_status==="active").length,totals={};
  students.forEach(st=>studentMoney(st.id,rows).forEach(v=>{const t=totals[v.currency]||(totals[v.currency]={assessed:0,paid:0,balance:0});t.assessed+=v.assessed;t.paid+=Math.max(0,v.paid-v.refunded);t.balance+=v.balance;}));
  const totalMoney=Object.entries(totals).map(([c,v])=>'<span>'+esc(moneyMinor(v.assessed,c))+' assessed · '+esc(moneyMinor(v.paid,c))+' collected · '+esc(moneyMinor(v.balance,c))+' outstanding</span>').join('<br>')||'<span>No fee ledger entries yet.</span>';
- let html='<div class="sp-grid"><div class="sp-stat"><small>REGISTERED STUDENTS</small><b>'+totalStudents+'</b><span>'+activeStudents+' active</span></div><div class="sp-stat"><small>FINANCIAL POSITION</small><b style="font-size:14px;line-height:1.7">'+totalMoney+'</b></div></div><h3>Class-by-class collection report</h3><table class="sp-list"><thead><tr><th>Class</th><th>Students</th><th>Expected fees</th><th>Collected</th><th>Outstanding</th><th>Fully paid</th><th>Partial</th><th>Unpaid</th><th>Details</th></tr></thead><tbody>';
+ let html='<div class="sp-grid"><div class="sp-stat"><small>REGISTERED STUDENTS</small><b>'+totalStudents+'</b><span>'+activeStudents+' active</span></div><div class="sp-stat"><small>FINANCIAL POSITION</small><b style="font-size:14px;line-height:1.7">'+totalMoney+'</b></div></div><h3>Class-by-class collection report</h3><p class="sp-note">Each class is reconciled from student assessments and recorded payments for the selected academic session and term. The outstanding column is the amount still owed to the school.</p><button type="button" class="sp-btn" id="sp-export-class-report">Download class summary for Excel</button><table class="sp-list"><thead><tr><th>Class</th><th>Students</th><th>Expected fees</th><th>Collected</th><th>Outstanding</th><th>Fully paid</th><th>Partial</th><th>Unpaid</th><th>Details</th></tr></thead><tbody>';
  summaries.forEach(c=>{
   const vals=Object.entries(c.currencies);
   if(!vals.length){html+='<tr><td>'+esc(c.name)+'</td><td>'+c.count+'</td><td>—</td><td>—</td><td>—</td><td>0</td><td>0</td><td>0</td><td><button type="button" class="sp-dispute-action" data-report-class="'+esc(c.id)+'">View students</button></td></tr>';return;}
@@ -70,6 +70,15 @@ function renderFinancialReports(){
   html+='</tbody></table><button type="button" class="sp-dispute-action" data-report-class="">Close class details</button>';
  }
  host.innerHTML=html;
+ const exportButton=$("#sp-export-class-report");
+ if(exportButton)exportButton.addEventListener("click",()=>{
+  const csvRows=[["Class","Campus","Students","Currency","Expected fees","Collected","Outstanding","Fully paid students","Partially paid students","Unpaid students"]];
+  summaries.forEach(c=>Object.entries(c.currencies).forEach(([currency,v])=>csvRows.push([c.name,c.campus||"",c.count,currency,v.assessed,v.paid,v.balance,v.fully,v.partial,v.unpaid])));
+  if(csvRows.length===1){status("There are no class financial figures to export for this filter.","error");return;}
+  const csv=csvRows.map(row=>row.map(value=>'"'+String(value??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"})),link=document.createElement("a");
+  link.href=url;link.download="schoolpay-class-financial-summary.csv";document.body.appendChild(link);link.click();link.remove();URL.revokeObjectURL(url);
+ });
 }
 function renderServiceChargeDashboard(){
  const host=$("#sp-service-charge-dashboard");if(!host||!latestData)return;
