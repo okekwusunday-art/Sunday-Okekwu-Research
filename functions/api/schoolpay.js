@@ -181,7 +181,8 @@ export async function onRequest(ctx){
   if(!assessmentId||!["discount","scholarship","waiver","credit","correction"].includes(kind)||!Number.isSafeInteger(amount)||amount<1||reason.length<10||!["debit","credit"].includes(direction)||(["discount","scholarship","waiver","credit"].includes(kind)&&direction!=="credit"))return json({error:"Enter a valid adjustment type, positive amount, reason and permitted adjustment direction."},400);
   const assessment=await env.GKE_DB.prepare("SELECT id,student_id,term_id,amount_minor,currency,assessment_status FROM gke_student_fee_assessments WHERE id=? AND school_id=?").bind(assessmentId,schoolId).first();
   if(!assessment||assessment.assessment_status==="void")return json({error:"An active fee assessment in this school is required."},404);
-  if(amount>Number(assessment.amount_minor))return json({error:"The adjustment cannot exceed the original assessed amount."},400);
+  const prior=await env.GKE_DB.prepare("SELECT COALESCE(SUM(amount_minor),0) AS adjusted_minor FROM gke_school_fee_adjustments WHERE assessment_id=?").bind(assessmentId).first();
+  if(amount+Number(prior?.adjusted_minor||0)>Number(assessment.amount_minor))return json({error:"Total adjustments against this assessment cannot exceed its original assessed amount."},400);
   const adjustmentId=id(),sourceReference="fee-adjustment:"+adjustmentId;
   try{await env.GKE_DB.batch([
    env.GKE_DB.prepare("INSERT INTO gke_school_fee_adjustments(id,school_id,student_id,assessment_id,adjustment_type,amount_minor,currency,reason,approved_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(adjustmentId,schoolId,assessment.student_id,assessmentId,kind,amount,assessment.currency,reason,a.id),
