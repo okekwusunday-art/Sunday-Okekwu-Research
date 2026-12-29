@@ -35,7 +35,7 @@ verifyButton.addEventListener("click",async()=>{
  verifyButton.disabled=true;$("phoneStatus").textContent="Checking code…";
  try{
   const result=await send("phone-verify-otp",{challengeId:phoneChallengeId,otp:$("phoneOtp").value.trim()});
-  verifiedPhone=result.phoneE164;submitButton.disabled=false;submitButton.textContent="Submit verified application";$("phoneStatus").textContent=result.message;
+  verifiedPhone=result.phoneE164;submitButton.disabled=false;submitButton.textContent="Activate my affiliate account";$("phoneStatus").textContent=result.message;
  }catch(err){$("phoneStatus").textContent=err.message;}
  finally{verifyButton.disabled=false;}
 });
