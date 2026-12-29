@@ -38,6 +38,7 @@ export async function onRequest(ctx){
   const schools=await env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.verification_status,s.operating_status,m.school_role FROM gke_school_users m JOIN gke_schools s ON s.id=m.school_id WHERE m.account_id=? AND m.membership_status='active' ORDER BY s.created_at DESC").bind(a.id).all();
   const selected=clean(u.searchParams.get("schoolId"),80);if(!selected)return json({schools:schools.results||[]});
   const selectedMembership=await membership(env,selected,a.id);if(!selectedMembership)return json({error:"School access denied."},403);
+  const staff=["owner"].includes(selectedMembership.school_role)?await env.GKE_DB.prepare("SELECT u.id,u.account_id,u.school_role,u.membership_status,u.created_at,a.display_name,a.email FROM gke_school_users u JOIN accounts a ON a.id=u.account_id WHERE u.school_id=? ORDER BY CASE u.school_role WHEN 'owner' THEN 0 WHEN 'administrator' THEN 1 WHEN 'bursar' THEN 2 WHEN 'registrar' THEN 3 ELSE 4 END,a.display_name").bind(selected).all():{results:[]};
   const [terms,classes,students,fees,guardians,bankAccounts,disputes,ledgerSummary,offlinePayments]=await Promise.all([
    env.GKE_DB.prepare("SELECT id,academic_session,term_name,starts_on,ends_on,resumes_on,term_status FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(selected).all(),
    env.GKE_DB.prepare("SELECT id,class_name,campus_name FROM gke_school_classes WHERE school_id=? ORDER BY class_name").bind(selected).all(),
@@ -52,11 +53,42 @@ export async function onRequest(ctx){
   const serviceChargeLedger=["owner","administrator"].includes(selectedMembership.school_role)?await env.GKE_DB.prepare("SELECT o.id,o.student_id,o.term_id,o.currency,o.assessed_base_minor,o.rate_basis_points,o.obligation_minor,o.updated_at,st.first_name,st.last_name,st.class_id,cl.class_name,t.academic_session,t.term_name FROM gke_school_service_charge_obligations o JOIN gke_students st ON st.id=o.student_id LEFT JOIN gke_school_classes cl ON cl.id=st.class_id JOIN gke_school_terms t ON t.id=o.term_id WHERE o.school_id=? ORDER BY t.academic_session DESC,t.term_name,cl.class_name,st.last_name,st.first_name").bind(selected).all():{results:[]};
   const serviceChargeSchedules=["owner","administrator"].includes(selectedMembership.school_role)?await env.GKE_DB.prepare("SELECT id,term_id,first_month_week,second_month_week,third_month_week,updated_at FROM gke_school_service_charge_schedules WHERE school_id=? ORDER BY updated_at DESC").bind(selected).all():{results:[]};
   const serviceChargeReceipts=["owner","administrator"].includes(selectedMembership.school_role)?await env.GKE_DB.prepare("SELECT id,term_id,currency,amount_minor,payer_reference,payment_channel,evidence_note,receipt_status,created_at,reviewed_at,gke_bank_reference FROM gke_school_service_charge_receipts WHERE school_id=? ORDER BY created_at DESC LIMIT 100").bind(selected).all():{results:[]};
-  return json({schools:schools.results||[],selectedSchoolId:selected,schoolRole:selectedMembership.school_role,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[],disputes:disputes.results||[],ledgerSummary:ledgerSummary.results||[],offlinePayments:offlinePayments.results||[],serviceChargeLedger:serviceChargeLedger.results||[],serviceChargeReceipts:serviceChargeReceipts.results||[],serviceChargeSchedules:serviceChargeSchedules.results||[],gkePaymentAccount:["owner","administrator"].includes(selectedMembership.school_role)&&env.GKE_SERVICE_CHARGE_BANK_NAME&&env.GKE_SERVICE_CHARGE_ACCOUNT_NAME&&env.GKE_SERVICE_CHARGE_ACCOUNT_NUMBER?{bankName:String(env.GKE_SERVICE_CHARGE_BANK_NAME),accountName:String(env.GKE_SERVICE_CHARGE_ACCOUNT_NAME),accountNumber:String(env.GKE_SERVICE_CHARGE_ACCOUNT_NUMBER),currency:String(env.GKE_SERVICE_CHARGE_CURRENCY||"NGN")}:null});
+  return json({schools:schools.results||[],selectedSchoolId:selected,schoolRole:selectedMembership.school_role,terms:terms.results||[],classes:classes.results||[],students:students.results||[],fees:fees.results||[],guardians:guardians.results||[],bankAccounts:bankAccounts.results||[],disputes:disputes.results||[],ledgerSummary:ledgerSummary.results||[],offlinePayments:offlinePayments.results||[],serviceChargeLedger:serviceChargeLedger.results||[],serviceChargeReceipts:serviceChargeReceipts.results||[],serviceChargeSchedules:serviceChargeSchedules.results||[],staff:staff.results||[],gkePaymentAccount:["owner","administrator"].includes(selectedMembership.school_role)&&env.GKE_SERVICE_CHARGE_BANK_NAME&&env.GKE_SERVICE_CHARGE_ACCOUNT_NAME&&env.GKE_SERVICE_CHARGE_ACCOUNT_NUMBER?{bankName:String(env.GKE_SERVICE_CHARGE_BANK_NAME),accountName:String(env.GKE_SERVICE_CHARGE_ACCOUNT_NAME),accountNumber:String(env.GKE_SERVICE_CHARGE_ACCOUNT_NUMBER),currency:String(env.GKE_SERVICE_CHARGE_CURRENCY||"NGN")}:null});
  }
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  let b;try{b=await request.json()}catch{return json({error:"Invalid JSON."},400)}
  const action=clean(b.action,60);
+ const founderOnly=async()=>{const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();const token=cookie(request),hash=token?await digest(token):"";const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(hash).first();return !!((roles.results||[]).some(x=>x.role==="owner")&&session);};
+ if(action==="founder-schoolpay-review-queue"){
+  if(!await founderOnly())return json({error:"Founder account with verified MFA is required."},403);
+  const [schools,accounts]=await Promise.all([
+   env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.address,s.contact_email,s.contact_phone,s.verification_status,s.operating_status,s.created_at,a.display_name AS owner_name,a.email AS owner_email FROM gke_schools s JOIN accounts a ON a.id=s.owner_account_id WHERE s.verification_status IN ('pending','in_review') ORDER BY s.created_at ASC LIMIT 200").all(),
+   env.GKE_DB.prepare("SELECT b.id,b.school_id,b.provider_name,b.masked_account_number,b.account_name,b.bank_name,b.currency,b.verification_status,b.created_at,s.display_name AS school_name,s.school_code FROM gke_school_bank_accounts b JOIN gke_schools s ON s.id=b.school_id WHERE b.verification_status='pending' ORDER BY b.created_at ASC LIMIT 200").all()
+  ]);
+  return json({schools:schools.results||[],collectionAccounts:accounts.results||[]});
+ }
+ if(action==="founder-review-school"){
+  if(!await founderOnly())return json({error:"Founder account with verified MFA is required."},403);
+  const target=clean(b.schoolId,80),decision=clean(b.decision,20),note=clean(b.note,500);
+  if(!target||!["verified","rejected","in_review"].includes(decision))return json({error:"Choose a school and a valid verification decision."},400);
+  const school=await env.GKE_DB.prepare("SELECT id,verification_status FROM gke_schools WHERE id=?").bind(target).first();
+  if(!school)return json({error:"School record not found."},404);
+  if(school.verification_status==="suspended")return json({error:"A suspended school cannot be verified through this review action."},409);
+  await env.GKE_DB.prepare("UPDATE gke_schools SET verification_status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(decision,target).run();
+  await audit(env,target,a.id,"school_verification_reviewed","school",target,{decision,note,paymentActivation:"not_enabled"});
+  return json({ok:true,message:decision==="verified"?"School identity review recorded. This does not activate Paystack or enable online collection.":decision==="rejected"?"School verification rejected. Online collection remains disabled.":"School verification marked in review."});
+ }
+ if(action==="founder-review-collection-account"){
+  if(!await founderOnly())return json({error:"Founder account with verified MFA is required."},403);
+  const accountId=clean(b.collectionAccountId,80),decision=clean(b.decision,20),note=clean(b.note,500);
+  if(!accountId||!["verified","rejected"].includes(decision)||note.length<10)return json({error:"Select a decision and record at least 10 characters explaining the independent account-ownership check."},400);
+  const account=await env.GKE_DB.prepare("SELECT id,school_id,verification_status,masked_account_number,account_name,bank_name,currency FROM gke_school_bank_accounts WHERE id=?").bind(accountId).first();
+  if(!account)return json({error:"School collection-account record not found."},404);
+  if(account.verification_status!=="pending")return json({error:"This collection account has already been reviewed."},409);
+  await env.GKE_DB.prepare("UPDATE gke_school_bank_accounts SET verification_status=?,is_active=0,verified_at=CASE WHEN ?='verified' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE NULL END WHERE id=? AND verification_status='pending'").bind(decision,decision,accountId).run();
+  await audit(env,account.school_id,a.id,"school_collection_account_reviewed","collection_account",accountId,{decision,note,bankName:account.bank_name,accountName:account.account_name,maskedAccountNumber:account.masked_account_number,providerActivation:"disabled"});
+  return json({ok:true,message:decision==="verified"?"Account ownership review recorded. Provider settlement activation remains disabled pending Paystack approval.":"Collection account rejected. No payment route was activated."});
+ }
  if(action==="verify-gke-remittance"||action==="reject-gke-remittance"){
   const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
   const token=cookie(request),sessionHash=token?await digest(token):"";
@@ -89,6 +121,61 @@ export async function onRequest(ctx){
  }
  const schoolId=clean(b.schoolId,80);if(!schoolId)return json({error:"School ID is required."},400);
  const member=await membership(env,schoolId,a.id,["owner","administrator","registrar","bursar"]);if(!member)return json({error:"You do not have permission to manage this school."},403);
+ if(action==="add-school-user"||action==="update-school-user-role"||action==="remove-school-user"){
+  if(member.school_role!=="owner")return json({error:"Only the school owner can manage staff access."},403);
+  if(action==="add-school-user"){
+   const email=clean(b.email,254).toLowerCase(),role=clean(b.role,30);
+   if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||!["administrator","bursar","registrar","viewer"].includes(role))return json({error:"Enter an existing GKE account email and a permitted school role."},400);
+   const target=await env.GKE_DB.prepare("SELECT id,email,account_status FROM accounts WHERE email=? COLLATE NOCASE").bind(email).first();
+   if(!target||target.account_status!=="active")return json({error:"The staff member must first have an active GKE account using this email."},404);
+   try{const memberId=id();await env.GKE_DB.prepare("INSERT INTO gke_school_users(id,school_id,account_id,school_role,membership_status) VALUES(?,?,?,?, 'active')").bind(memberId,schoolId,target.id,role).run();await audit(env,schoolId,a.id,"school_staff_added","school_user",memberId,{staffAccountId:target.id,role});return json({ok:true,message:"Existing GKE account added to this school with the selected role."},201);}catch{return json({error:"This account is already a member of the school or could not be added."},409);}
+  }
+  const memberId=clean(b.memberId,80),target=await env.GKE_DB.prepare("SELECT id,account_id,school_role FROM gke_school_users WHERE id=? AND school_id=?").bind(memberId,schoolId).first();
+  if(!target)return json({error:"School staff record not found."},404);
+  if(target.school_role==="owner")return json({error:"The school owner role cannot be changed or removed through staff management."},403);
+  if(action==="update-school-user-role"){
+   const role=clean(b.role,30);if(!["administrator","bursar","registrar","viewer"].includes(role))return json({error:"Choose administrator, bursar, registrar or viewer."},400);
+   await env.GKE_DB.prepare("UPDATE gke_school_users SET school_role=? WHERE id=? AND school_id=?").bind(role,memberId,schoolId).run();
+   await audit(env,schoolId,a.id,"school_staff_role_updated","school_user",memberId,{oldRole:target.school_role,newRole:role});
+   return json({ok:true,message:"School staff role updated."});
+  }
+  await env.GKE_DB.prepare("UPDATE gke_school_users SET membership_status='removed' WHERE id=? AND school_id=?").bind(memberId,schoolId).run();
+  await audit(env,schoolId,a.id,"school_staff_removed","school_user",memberId,{oldRole:target.school_role});
+  return json({ok:true,message:"Staff access removed from this school. The person's GKE account remains unchanged."});
+ }
+ if(action==="rotate-student-code"){
+  if(!["owner","administrator","registrar"].includes(member.school_role))return json({error:"Only the owner, administrator or registrar can replace a student access code."},403);
+  const studentId=clean(b.studentId,80),student=await env.GKE_DB.prepare("SELECT id,student_status FROM gke_students WHERE id=? AND school_id=?").bind(studentId,schoolId).first();
+  if(!student||student.student_status!=="active")return json({error:"An active student in this school is required."},404);
+  let rawCode="",hash="";for(let attempt=0;attempt<8;attempt++){rawCode=randomCode(12);hash=await digest(rawCode);if(!await env.GKE_DB.prepare("SELECT id FROM gke_student_access_codes WHERE code_hash=?").bind(hash).first())break;rawCode="";}
+  if(!rawCode)return json({error:"A new secure code could not be generated. Retry."},503);
+  const codeId=id();
+  try{await env.GKE_DB.batch([
+   env.GKE_DB.prepare("UPDATE gke_student_access_codes SET code_status='rotated',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE student_id=? AND school_id=? AND code_status='active'").bind(studentId,schoolId),
+   env.GKE_DB.prepare("INSERT INTO gke_student_access_codes(id,school_id,student_id,code_hash,code_hint,created_by) VALUES(?,?,?,?,?,?)").bind(codeId,schoolId,studentId,hash,rawCode.slice(-4),a.id)
+  ]);await audit(env,schoolId,a.id,"student_access_code_rotated","student",studentId,{codeHint:rawCode.slice(-4)});return json({ok:true,studentPaymentCode:rawCode,codeNotice:"The previous code is no longer valid. Copy this replacement now and share it privately with the verified parent/guardian."});
+  }catch{return json({error:"The access code could not be replaced. No new code was issued."},409);}
+ }
+ if(action==="revoke-student-code"){
+  if(!["owner","administrator"].includes(member.school_role))return json({error:"Only the owner or administrator can revoke a student access code."},403);
+  const studentId=clean(b.studentId,80);const result=await env.GKE_DB.prepare("UPDATE gke_student_access_codes SET code_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE student_id=? AND school_id=? AND code_status='active'").bind(studentId,schoolId).run();
+  if(!Number(result.meta?.changes||0))return json({error:"No active access code was found for this student."},404);
+  await audit(env,schoolId,a.id,"student_access_code_revoked","student",studentId,{});
+  return json({ok:true,message:"The active student access code has been revoked. A replacement must be generated before parent access resumes."});
+ }
+ if(action==="apply-fee-adjustment"){
+  if(!["owner","administrator","bursar"].includes(member.school_role))return json({error:"Only the owner, administrator or bursar can approve a fee adjustment."},403);
+  const assessmentId=clean(b.assessmentId,80),kind=clean(b.adjustmentType,30),amount=Number(b.amountMinor),direction=clean(b.direction||"credit",10),reason=clean(b.reason,500);
+  if(!assessmentId||!["discount","scholarship","waiver","credit","correction"].includes(kind)||!Number.isSafeInteger(amount)||amount<1||reason.length<10||!["debit","credit"].includes(direction)||(["discount","scholarship","waiver","credit"].includes(kind)&&direction!=="credit"))return json({error:"Enter a valid adjustment type, positive amount, reason and permitted adjustment direction."},400);
+  const assessment=await env.GKE_DB.prepare("SELECT id,student_id,term_id,amount_minor,currency,assessment_status FROM gke_student_fee_assessments WHERE id=? AND school_id=?").bind(assessmentId,schoolId).first();
+  if(!assessment||assessment.assessment_status==="void")return json({error:"An active fee assessment in this school is required."},404);
+  if(amount>Number(assessment.amount_minor))return json({error:"The adjustment cannot exceed the original assessed amount."},400);
+  const adjustmentId=id(),sourceReference="fee-adjustment:"+adjustmentId;
+  try{await env.GKE_DB.batch([
+   env.GKE_DB.prepare("INSERT INTO gke_school_fee_adjustments(id,school_id,student_id,assessment_id,adjustment_type,amount_minor,currency,reason,approved_by) VALUES(?,?,?,?,?,?,?,?,?)").bind(adjustmentId,schoolId,assessment.student_id,assessmentId,kind,amount,assessment.currency,reason,a.id),
+   env.GKE_DB.prepare("INSERT INTO gke_student_ledger_entries(id,school_id,student_id,term_id,source_type,source_reference,description,debit_minor,credit_minor,currency,recorded_by) VALUES(?,?,?,?,'adjustment',?,?,?,?,?,?)").bind(id(),schoolId,assessment.student_id,assessment.term_id,sourceReference,kind+": "+reason,direction==="debit"?amount:0,direction==="credit"?amount:0,assessment.currency,a.id)
+  ]);await audit(env,schoolId,a.id,"student_fee_adjustment_applied","fee_adjustment",adjustmentId,{studentId:assessment.student_id,assessmentId,adjustmentType:kind,amountMinor:amount,currency:assessment.currency,direction,reason});return json({ok:true,message:"Fee adjustment recorded in the student ledger with its reason and approving staff member.",adjustmentId},201);}catch{return json({error:"The fee adjustment could not be recorded. No partial adjustment was saved."},409);}
+ }
  if(action==="save-gke-instalment-schedule"){
   if(!["owner","administrator"].includes(member.school_role))return json({error:"Only the school owner or administrator can set GKE instalment collection weeks."},403);
   const termId=clean(b.termId,80),first=Number(b.firstMonthWeek),second=Number(b.secondMonthWeek),third=Number(b.thirdMonthWeek);
