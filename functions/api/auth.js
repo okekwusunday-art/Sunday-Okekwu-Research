@@ -154,23 +154,9 @@ if(action==="google-credential"){
  if(String(account.auth_subject||"").startsWith("google:")&&account.auth_subject!=="google:"+identity.sub)return json({error:"This founder account is already linked to a different Google identity."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  if(account.auth_subject!=="google:"+identity.sub)await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
  const adminRole=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
- if(adminRole){
-  const flowId=readCookie(request,founderFlowCookie);
-  if(flowId){
-   const flow=await env.GKE_DB.prepare("SELECT id,account_id,purpose,passkey_verified FROM founder_auth_flows WHERE id=? AND account_id=? AND purpose='authenticate' AND passkey_verified=1 AND consumed_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(flowId,account.id).first();
-   if(!flow)return json({error:"The passkey check is missing or expired. Start again with your Android passkey."},403,{"set-cookie":[clearFlowCookie,"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]});
-   const consumed=await env.GKE_DB.prepare("UPDATE founder_auth_flows SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND consumed_at IS NULL AND passkey_verified=1").bind(flowId).run();
-   if(Number(consumed.meta?.changes||0)!==1)return json({error:"This passkey sign-in has already been used. Start again."},403);
-   const token=await createSession(ctx,account.id,true);
-   return json({ok:true,message:"Founder passkey and Google identity verified."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",clearFlowCookie,cookie(token)]});
-  }
-  const passkeys=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM founder_passkeys WHERE account_id=?").bind(account.id).first();
-  if(Number(passkeys?.n||0)>0)return json({error:"Complete the Android passkey check before continuing with Google."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
-  const setup=await makeRegistration(ctx,{...account,email:identity.email});
-  return json({ok:true,passkeyRegistrationRequired:true,options:setup.options,message:"Google identity confirmed. Register this Android phone's passkey to finish first-time security setup."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",flowCookie(setup.flowId)]});
- }
- const token=await createSession(ctx,account.id,false);
- return json({ok:true,message:"Google identity verified."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",cookie(token)]});
+ if(!adminRole)return json({error:"This Google account is not authorised for Founder Control Centre access."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ const token=await createSession(ctx,account.id,true);
+ return json({ok:true,message:"Authorised Google identity verified. Founder session created."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",cookie(token)]});
 }
 if(action==="phone-send-otp"){
  const phone=String(b.phoneE164||"").trim();
