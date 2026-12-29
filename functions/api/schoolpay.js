@@ -138,7 +138,7 @@ export async function onRequest(ctx){
   if(member.school_role!=="owner")return json({error:"Only the school owner can manage staff access."},403);
   if(action==="add-school-user"){
    const email=clean(b.email,254).toLowerCase(),role=clean(b.role,30);
-   if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||!["administrator","bursar","registrar","viewer"].includes(role))return json({error:"Enter an existing GKE account email and a permitted school role."},400);
+   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!["administrator","bursar","registrar","viewer"].includes(role))return json({error:"Enter an existing GKE account email and a permitted school role."},400);
    const target=await env.GKE_DB.prepare("SELECT id,email,account_status FROM accounts WHERE email=? COLLATE NOCASE").bind(email).first();
    if(!target||target.account_status!=="active")return json({error:"The staff member must first have an active GKE account using this email."},404);
    try{const memberId=id();await env.GKE_DB.prepare("INSERT INTO gke_school_users(id,school_id,account_id,school_role,membership_status) VALUES(?,?,?,?, 'active')").bind(memberId,schoolId,target.id,role).run();await audit(env,schoolId,a.id,"school_staff_added","school_user",memberId,{staffAccountId:target.id,role});return json({ok:true,message:"Existing GKE account added to this school with the selected role."},201);}catch{return json({error:"This account is already a member of the school or could not be added."},409);}
