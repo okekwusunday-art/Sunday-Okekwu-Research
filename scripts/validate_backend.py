@@ -156,6 +156,27 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
+    # SchoolPay provider-independent workflows must be present and retain their security boundaries.
+    schoolpay_api = (ROOT / "functions/api/schoolpay.js").read_text(encoding="utf-8")
+    schoolpay_ui = (ROOT / "assets/js/schoolpay.js").read_text(encoding="utf-8")
+    schoolpay_page = (ROOT / "schoolpay.html").read_text(encoding="utf-8")
+    schoolpay_requirements = {
+        "MFA-protected founder SchoolPay review queue": 'founder-schoolpay-review-queue' in schoolpay_api and "founder_mfa_verified=1" in schoolpay_api,
+        "school identity review does not activate payments": 'paymentActivation:"not_enabled"' in schoolpay_api,
+        "school bank review leaves provider account inactive": 'SET verification_status=?,is_active=0' in schoolpay_api,
+        "owner-only school staff management": 'member.school_role!=="owner"' in schoolpay_api and 'add-school-user' in schoolpay_api,
+        "school owner role protected": 'target.school_role==="owner"' in schoolpay_api,
+        "student access-code rotation": 'rotate-student-code' in schoolpay_api and 'code_status=\'rotated\'' in schoolpay_api and 'randomCode(12)' in schoolpay_api,
+        "student access-code revocation": 'revoke-student-code' in schoolpay_api and 'code_status=\'revoked\'' in schoolpay_api,
+        "audited fee adjustments with cumulative cap": 'apply-fee-adjustment' in schoolpay_api and 'Total adjustments against this assessment' in schoolpay_api and 'feeAdjustments:feeAdjustments.results' in schoolpay_api,
+        "staff and adjustment controls exposed in UI": 'sp-add-staff' in schoolpay_ui and 'sp-adjust-fee' in schoolpay_ui,
+        "founder verification controls exposed in UI": 'sp-founder-review-panel' in schoolpay_page and 'sp-founder-account' in schoolpay_ui,
+        "SchoolPay online collection remains inactive pending provider approval": 'Paystack online school-fee collection and Direct Debit are not active.' in schoolpay_page,
+    }
+    failed_schoolpay = [name for name, passed in schoolpay_requirements.items() if not passed]
+    if failed_schoolpay:
+        raise SystemExit("SchoolPay internal-control checks failed: " + ", ".join(failed_schoolpay))
+
     # SchoolPay must not contain a payment deadline or automated late-payment enforcement field.
     schoolpay_tables = [name for name in tables if name.startswith("gke_school") or name.startswith("gke_student")]
     for table in schoolpay_tables:
