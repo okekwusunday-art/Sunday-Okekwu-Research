@@ -46,6 +46,7 @@ $("registerForm").addEventListener("submit",async e=>{
  try{
   const data=Object.fromEntries(new FormData(e.currentTarget));data.phoneChallengeId=phoneChallengeId;
   const result=await send("register",data);
+  if(result.role==="affiliate"){location.href="affiliate-dashboard.html?welcome=1";return;}
   $("registerStatus").textContent=(result.message||"Your application has been received.")+(result.referralCode?"\n\nYour permanent affiliate code: "+result.referralCode+"\nSchool referral link: "+result.schoolReferralLink:"");
   e.currentTarget.reset();resetPhoneVerification();
  }catch(err){$("registerStatus").textContent=err.message;button.disabled=false;}
