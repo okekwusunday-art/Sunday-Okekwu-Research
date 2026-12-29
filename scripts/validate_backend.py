@@ -129,7 +129,7 @@ def main():
         "admin endpoint assurance": "founder_mfa_verified=1" in founder_admin_source,
         "sales endpoint assurance": "founder_mfa_verified=1" in sales_admin_source,
         "browser WebAuthn ceremony": "navigator.credentials.get" in founder_ui_source and "navigator.credentials.create" in founder_ui_source,
-        "additional device passkey management": "founder-passkey-add-options" in auth_source and "registerLaptopPasskeyButton" in founder_ui_source,
+        "additional device passkey registration API": "founder-passkey-add-options" in auth_source and "registration_mode='additional'" in auth_source,
         "cross-device passkey transport": '"hybrid"' in auth_source,
     }
     failed_security = [name for name, passed in security_requirements.items() if not passed]
