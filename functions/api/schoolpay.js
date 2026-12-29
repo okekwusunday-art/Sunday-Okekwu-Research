@@ -26,6 +26,17 @@ export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
  const u=new URL(request.url);if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
  const a=await account(ctx);if(!a)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
+ if(request.method==="GET"&&u.searchParams.get("action")==="founder-schoolpay-review-queue"){
+  const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
+  const token=cookie(request),sessionHash=token?await digest(token):"";
+  const session=await env.GKE_DB.prepare("SELECT 1 AS ok FROM auth_sessions WHERE token_hash=? AND founder_mfa_verified=1 AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(sessionHash).first();
+  if(!(roles.results||[]).some(x=>x.role==="owner")||!session)return json({error:"Founder account with verified MFA is required."},403);
+  const [schools,accounts]=await Promise.all([
+   env.GKE_DB.prepare("SELECT s.id,s.school_code,s.display_name,s.legal_name,s.country_code,s.state_region,s.address,s.contact_email,s.contact_phone,s.verification_status,s.operating_status,s.created_at,a.display_name AS owner_name,a.email AS owner_email FROM gke_schools s JOIN accounts a ON a.id=s.owner_account_id WHERE s.verification_status IN ('pending','in_review') ORDER BY s.created_at ASC LIMIT 200").all(),
+   env.GKE_DB.prepare("SELECT b.id,b.school_id,b.provider_name,b.masked_account_number,b.account_name,b.bank_name,b.currency,b.verification_status,b.created_at,s.display_name AS school_name,s.school_code FROM gke_school_bank_accounts b JOIN gke_schools s ON s.id=b.school_id WHERE b.verification_status='pending' ORDER BY b.created_at ASC LIMIT 200").all()
+  ]);
+  return json({schools:schools.results||[],collectionAccounts:accounts.results||[]});
+ }
  if(request.method==="GET"&&u.searchParams.get("action")==="gke-remittance-review"){
   const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
   const token=cookie(request),sessionHash=token?await digest(token):"";
