@@ -239,14 +239,19 @@ if(action==="register"){
  if(!challenge)return json({error:"Verify your telephone number again before submitting this application."},403);
  const exists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE email=?").bind(email).first();if(exists)return json({error:"An account with this email already exists."},409);
  const phoneExists=await env.GKE_DB.prepare("SELECT id FROM accounts WHERE phone_e164=?").bind(phone).first();if(phoneExists)return json({error:"This telephone number is already registered."},409);
- const accountId=id(),salt=random(16),hash=await passwordHash(password,salt);
+ const accountId=id(),salt=random(16),hash=await passwordHash(password,salt),affiliateCode=role==="affiliate"?"GKE"+crypto.randomUUID().replace(/-/g,"").slice(0,10).toUpperCase():null,accountStatus=role==="affiliate"?"active":"pending";
  try{await env.GKE_DB.batch([
-  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,about_yourself,phone_e164,phone_verified_at) VALUES(?,?,?,?, 'pending',?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"local:"+accountId,email,name,about,phone),
+  env.GKE_DB.prepare("INSERT INTO accounts(id,auth_subject,email,display_name,account_status,about_yourself,phone_e164,phone_verified_at) VALUES(?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(accountId,"local:"+accountId,email,name,accountStatus,about,phone),
   env.GKE_DB.prepare("INSERT INTO password_credentials(account_id,password_salt,password_hash,iterations) VALUES(?,?,?,310000)").bind(accountId,salt,hash),
   env.GKE_DB.prepare("INSERT INTO account_roles(account_id,role) VALUES(?,?)").bind(accountId,role),
-  env.GKE_DB.prepare("UPDATE phone_verification_challenges SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND verified_at IS NOT NULL AND consumed_at IS NULL").bind(challengeId)
- ]);}catch{return json({error:"Registration could not be completed. The email or telephone number may already be registered."},409);}
- return json({ok:true,status:"pending",message:"Your application has been received and your telephone number is verified. GKE administration must approve the account before using school-owner, publishing or affiliate facilities."},201);
+  env.GKE_DB.prepare("UPDATE phone_verification_challenges SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND verified_at IS NOT NULL AND consumed_at IS NULL").bind(challengeId),
+  env.GKE_DB.prepare("INSERT INTO affiliate_codes(id,account_id,referral_code) SELECT ?,?,? WHERE ?='affiliate'").bind(id(),accountId,affiliateCode||"",role)
+ ]);}catch{return json({error:"Registration could not be completed. The email or telephone number may already be registered, or the referral code could not be issued. Please try again."},409);}
+ if(role==="affiliate"){
+  const schoolLink=new URL("/schoolpay?ref="+affiliateCode,request.url).toString();
+  return json({ok:true,status:"active",role:"affiliate",referralCode:affiliateCode,schoolReferralLink:schoolLink,message:"Congratulations! Your GKE Affiliate account is approved and active. Your permanent referral code is "+affiliateCode+". Sign in to your Affiliate Dashboard to copy your personal links and track school referrals. You earn 5% of the GKE 2% SchoolPay service-charge amount only after GKE receives and verifies the eligible service-charge payment. Clicks, school registration alone, tuition and school fees do not earn commission. At launch, every verified affiliate is eligible; future performance categories may be introduced as GKE grows, without cancelling commission already earned. Electronic bank payouts will start only after secure beneficiary verification and Paystack payout processing are approved and tested."},201);
+ }
+ return json({ok:true,status:"pending",message:"Your application has been received and your telephone number is verified. GKE administration must approve this account before publishing or institution facilities are enabled."},201);
 }
 if(action==="login"){
  const email=String(b.email||"").trim().toLowerCase(),password=String(b.password||"");const row=await env.GKE_DB.prepare("SELECT a.id,a.account_status,c.password_salt,c.password_hash,c.iterations FROM accounts a JOIN password_credentials c ON c.account_id=a.id WHERE a.email=?").bind(email).first();
