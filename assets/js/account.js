@@ -35,7 +35,7 @@ verifyButton.addEventListener("click",async()=>{
  verifyButton.disabled=true;$("phoneStatus").textContent="Checking code…";
  try{
   const result=await send("phone-verify-otp",{challengeId:phoneChallengeId,otp:$("phoneOtp").value.trim()});
-  verifiedPhone=result.phoneE164;submitButton.disabled=false;submitButton.textContent="Submit verified application";$("phoneStatus").textContent=result.message;
+  verifiedPhone=result.phoneE164;submitButton.disabled=false;submitButton.textContent="Activate my affiliate account";$("phoneStatus").textContent=result.message;
  }catch(err){$("phoneStatus").textContent=err.message;}
  finally{verifyButton.disabled=false;}
 });
@@ -46,7 +46,8 @@ $("registerForm").addEventListener("submit",async e=>{
  try{
   const data=Object.fromEntries(new FormData(e.currentTarget));data.phoneChallengeId=phoneChallengeId;
   const result=await send("register",data);
-  $("registerStatus").textContent=result.message||"Your application has been received.";
+  if(result.role==="affiliate"){location.href="affiliate-dashboard.html?welcome=1";return;}
+  $("registerStatus").textContent=(result.message||"Your application has been received.")+(result.referralCode?"\n\nYour permanent affiliate code: "+result.referralCode+"\nSchool referral link: "+result.schoolReferralLink:"");
   e.currentTarget.reset();resetPhoneVerification();
  }catch(err){$("registerStatus").textContent=err.message;button.disabled=false;}
 });
