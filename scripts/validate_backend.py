@@ -119,6 +119,7 @@ def main():
     middleware_source = (ROOT / "functions/api/_middleware.js").read_text(encoding="utf-8")
     founder_admin_source = (ROOT / "functions/api/admin.js").read_text(encoding="utf-8")
     sales_admin_source = (ROOT / "functions/api/admin-sales.js").read_text(encoding="utf-8")
+    payments_admin_source = (ROOT / "functions/api/admin-payments.js").read_text(encoding="utf-8")
     founder_ui_source = (ROOT / "assets/js/admin.js").read_text(encoding="utf-8")
     security_requirements = {
         "Google identity token verification": "googleIdentity(credential" in auth_source,
@@ -127,8 +128,9 @@ def main():
         "Google-authenticated Founder session issuance": "createSession(ctx,account.id,true)" in auth_source,
         "password-only Founder login blocked": "Founder access requires authorised Google sign-in" in auth_source,
         "Founder API middleware assurance": "founder_mfa_verified" in middleware_source,
-        "admin endpoint assurance": "founder_mfa_verified=1" in founder_admin_source,
-        "sales endpoint assurance": "founder_mfa_verified=1" in sales_admin_source,
+        "admin endpoint assurance": "getFounder(ctx)" in founder_admin_source,
+        "sales endpoint assurance": "getFounder(ctx)" in sales_admin_source,
+        "consolidated payments endpoint assurance": "getFounder(ctx)" in payments_admin_source,
         "browser Google Identity Services": "google.accounts.id.initialize" in founder_ui_source and "google.accounts.id.renderButton" in founder_ui_source,
         "Founder UI has no mandatory WebAuthn ceremony": "navigator.credentials.get" not in founder_ui_source and "navigator.credentials.create" not in founder_ui_source,
     }
