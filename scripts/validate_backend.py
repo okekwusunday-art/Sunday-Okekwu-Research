@@ -54,7 +54,7 @@ REQUIRED_TABLES = {
     "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
     "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
-    "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts", "gke_schoolpay_affiliate_subaccounts",
+    "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts", "gke_schoolpay_affiliate_subaccounts", "gke_schoolpay_affiliate_split_records",
 }
 
 def main():
