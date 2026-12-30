@@ -19,8 +19,11 @@ async function remaining(env,row){
  return {due:Number(due?.amount||0),verified:Number(verified?.amount||0),paid:Number(paid?.amount||0),pending:Number(pending?.count||0)};
 }
 async function pause(env,row,message){
- await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND plan_status IN ('awaiting_provider','scheduled')").bind(row.plan_id).run();
- await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message=? WHERE instalment_id=? AND attempt_status='prepared'").bind(message.slice(0,240),row.id).run();
+ await env.GKE_DB.batch([
+  env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND plan_status IN ('awaiting_provider','scheduled')").bind(row.plan_id),
+  env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message=? WHERE instalment_id=? AND attempt_status='prepared'").bind(message.slice(0,240),row.id),
+  env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_automatic_collection_paused','gke_school_service_charge_instalment',?,?)").bind(id(),row.school_id,row.id,JSON.stringify({planId:row.plan_id,reason:message.slice(0,240)}))
+ ]);
 }
 async function reconcileSuccess(env,row,attemptId,data){
  const transactionId=String(data.id||"");
@@ -49,7 +52,7 @@ async function reconcileSuccess(env,row,attemptId,data){
 }
 async function runCollection(env){
  if(!env.GKE_DB||String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()!=="true"||String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()!=="true"||!env.PAYSTACK_SECRET_KEY||!env.GKE_SCHOOLPAY_ENCRYPTION_KEY)return {skipped:true,reason:"Paystack Direct Debit and automated collection must be approved and configured before any debit."};
- const today=lagosDate(),q=await env.GKE_DB.prepare("SELECT i.id,i.amount_minor,i.due_on,i.provider_reference,i.plan_id,i.school_id,i.term_id,p.affiliate_account_id,p.affiliate_rate_basis_points,p.plan_status,m.authorization_code_encrypted,m.customer_email,m.mandate_status FROM gke_school_service_charge_instalments i JOIN gke_school_service_charge_plans p ON p.id=i.plan_id JOIN gke_school_debit_mandates m ON m.id=p.mandate_id JOIN gke_schools s ON s.id=i.school_id WHERE i.instalment_status IN ('scheduled','due') AND i.due_on<=? AND p.plan_status IN ('awaiting_provider','scheduled') AND m.mandate_status='active' AND s.verification_status='verified' AND s.operating_status='active' ORDER BY i.due_on,i.instalment_number LIMIT 50").bind(today).all();
+ const today=lagosDate(),q=await env.GKE_DB.prepare("SELECT i.id,i.amount_minor,i.due_on,i.provider_reference,i.plan_id,i.school_id,i.term_id,p.affiliate_account_id,p.affiliate_rate_basis_points,p.plan_status,m.authorization_code_encrypted,m.customer_email,m.mandate_status FROM gke_school_service_charge_instalments i JOIN gke_school_service_charge_plans p ON p.id=i.plan_id JOIN gke_school_debit_mandates m ON m.id=p.mandate_id JOIN gke_schools s ON s.id=i.school_id WHERE i.instalment_status IN ('scheduled','due') AND i.due_on<=? AND p.plan_status IN ('awaiting_provider','scheduled') AND m.mandate_status='active' AND s.verification_status='verified' AND s.operating_status='active' AND NOT EXISTS(SELECT 1 FROM gke_school_service_charge_instalments pending_i WHERE pending_i.plan_id=p.id AND pending_i.instalment_status='processing') ORDER BY i.due_on,i.instalment_number LIMIT 50").bind(today).all();
  const results=[];
  for(const row of q.results||[]){
   const bal=await remaining(env,row);
