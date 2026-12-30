@@ -20,6 +20,25 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           node --input-type=module -e "import('@simplewebauthn/server').then(() => console.log('PASS WebAuthn server dependency'))"
+      - name: Test SchoolPay instalment apportionment
+        run: |
+          node --input-type=module - <<'JS'
+          import { splitMinorUnits } from "./functions/api/_schoolpay-math.mjs";
+          for (let total = 3; total <= 100000; total += 1) {
+            const parts = splitMinorUnits(total);
+            if (parts.length !== 3 || parts.some(value => !Number.isSafeInteger(value) || value < 1)) {
+              throw new Error("Invalid positive instalment allocation for " + total + ": " + parts.join("/"));
+            }
+            if (parts.reduce((sum, value) => sum + value, 0) !== total) {
+              throw new Error("Instalment total mismatch for " + total);
+            }
+            const targets = [0.5, 0.3, 0.2];
+            if (parts.some((value, index) => Math.abs(value - total * targets[index]) > 1)) {
+              throw new Error("Instalment allocation is outside minor-unit rounding tolerance for " + total);
+            }
+          }
+          console.log("PASS exact positive 50/30/20 minor-unit allocation for totals 3 through 100000");
+          JS
       - name: Validate D1 migrations
         run: python3 scripts/validate_backend.py
       - name: Check JavaScript syntax
