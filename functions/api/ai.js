@@ -50,7 +50,7 @@ export async function onRequestPost(context) {
 
   const origin = request.headers.get("Origin");
   const requestUrl = new URL(request.url);
-  if (origin && origin !== requestUrl.origin) {
+  if (!isSameOriginRequest(request)) {
     return json({ error: "This request origin is not permitted." }, 403);
   }
 
