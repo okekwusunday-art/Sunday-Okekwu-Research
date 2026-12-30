@@ -81,6 +81,8 @@ const denied = [
   ["registrar", "update-dispute"],
   ["registrar", "record-offline-payment"],
   ["registrar", "assess-fees"],
+  ["registrar", "create-fee"],
+  ["bursar", "create-fee"],
   ["bursar", "create-class"],
   ["bursar", "create-term"],
   ["bursar", "add-student"],
@@ -117,4 +119,4 @@ for (const role of ["viewer", null]) {
   assert.equal(payload.activityEvents.length, 0, "bursar must not receive owner activity register data");
 }
 
-console.log("PASS SchoolPay RBAC regression tests: privileged actions, viewer denial, tenant boundary, owner-only registers");
+console.log("PASS SchoolPay RBAC regression tests: privileged actions, fee-configuration restrictions, viewer denial, tenant boundary, owner-only registers");
