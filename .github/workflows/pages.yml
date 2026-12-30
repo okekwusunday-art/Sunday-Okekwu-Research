@@ -54,6 +54,8 @@ jobs:
           assert "create-gke-settlement-plan" in school_api and "approved_obligation_minor" in school_api and "requested_amount_minor" not in school_api, "Exact-amount settlement plan guard is missing"
           assert "sp-gke-automated-plan-form" in school_page and "create-gke-settlement-plan" in school_js, "Automated settlement plan controls are missing"
           assert "gke_school_debit_mandates" in health and "gke_school_service_charge_instalments" in health, "Health diagnostics omit settlement tables"
+          assert "initiate-school-bank-mandate" in school_api and "customer/authorization/initialize" in school_api, "SchoolPay Paystack mandate initiation is missing"
+          assert "schoolpay-mandate-callback" in school_page and "paystack-schoolpay-webhook" in school_page, "SchoolPay mandate callback/webhook routes are missing"
           assert "sp-gke-automated-plan-form" in school_page and "sp-gke-automated-plan-form" in school_js, "SchoolPay exact-date instalment controls are missing"
           assert "cls.due+=Number(r.obligation_minor||0)" in school_js, "SchoolPay must aggregate the stored student-level 2% obligations"
           assert "SUM(CASE WHEN source_type='assessment' THEN debit_minor ELSE 0 END) AS assessed_minor" in parent_api, "Parent statement assessed-fee total must exclude refunds and adjustments"
