@@ -43,7 +43,7 @@ async function reconcileSuccess(env,row,attemptId,data){
  return true;
 }
 async function runCollection(env){
- if(String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()!=="true"||String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()!=="true"||String(env.GKE_SCHOOLPAY_SPLIT_APPROVED||"").toLowerCase()!=="true"||!env.PAYSTACK_SECRET_KEY||!env.GKE_SCHOOLPAY_ENCRYPTION_KEY)return {skipped:true,reason:"Paystack Direct Debit, automated collection and split compatibility must all be approved and configured before any debit."};
+ if(String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()!=="true"||String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()!=="true"||!env.PAYSTACK_SECRET_KEY||!env.GKE_SCHOOLPAY_ENCRYPTION_KEY)return {skipped:true,reason:"Paystack Direct Debit and automated collection must be approved and configured before any debit."};
  const today=lagosDate(),q=await env.GKE_DB.prepare("SELECT i.id,i.amount_minor,i.due_on,i.provider_reference,i.plan_id,i.school_id,i.term_id,p.affiliate_account_id,p.affiliate_rate_basis_points,p.plan_status,m.authorization_code_encrypted,m.customer_email,m.mandate_status FROM gke_school_service_charge_instalments i JOIN gke_school_service_charge_plans p ON p.id=i.plan_id JOIN gke_school_debit_mandates m ON m.id=p.mandate_id WHERE i.instalment_status IN ('scheduled','due') AND i.due_on<=? AND p.plan_status IN ('awaiting_provider','scheduled') AND m.mandate_status='active' ORDER BY i.due_on,i.instalment_number LIMIT 50").bind(today).all();
  const results=[];
  for(const row of q.results||[]){
@@ -52,6 +52,7 @@ async function runCollection(env){
   if(!Number.isSafeInteger(Number(row.amount_minor))||Number(row.amount_minor)<1||Number(row.amount_minor)>Math.max(0,bal.due-bal.verified-bal.paid)){await pause(env,row,"Scheduled instalment exceeds the current verified outstanding GKE 2% obligation.");results.push({instalmentId:row.id,status:"paused_amount_guard"});continue;}
   let affiliateSubaccount=null;
   if(row.affiliate_account_id){
+   if(String(env.GKE_SCHOOLPAY_SPLIT_APPROVED||"").toLowerCase()!=="true"){await pause(env,row,"Paystack has not approved Direct Debit transaction splitting for GKE. No debit was attempted.");results.push({instalmentId:row.id,status:"paused_split_not_approved"});continue;}
    if(Number(row.affiliate_rate_basis_points)!==500){await pause(env,row,"Affiliate rate does not match the approved 5% policy.");results.push({instalmentId:row.id,status:"paused_affiliate_policy"});continue;}
    const sub=await env.GKE_DB.prepare("SELECT paystack_subaccount_code FROM gke_schoolpay_affiliate_subaccounts WHERE affiliate_account_id=? AND verification_status='active'").bind(row.affiliate_account_id).first();
    if(!sub?.paystack_subaccount_code){await pause(env,row,"A registered affiliate has no verified active Paystack subaccount. No debit was attempted.");results.push({instalmentId:row.id,status:"paused_affiliate_subaccount"});continue;}
