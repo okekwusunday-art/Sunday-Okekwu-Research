@@ -37,6 +37,7 @@ export async function getFounder(ctx) {
       WHERE s.token_hash = ?
         AND s.expires_at > strftime('%Y-%m-%dT%H:%M:%fZ','now')
         AND s.founder_mfa_verified = 1
+        AND s.auth_provider = 'google'
         AND a.account_status = 'active'
         AND lower(a.email) = ?
         AND a.auth_subject LIKE 'google:%'
