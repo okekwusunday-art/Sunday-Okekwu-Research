@@ -13,11 +13,13 @@ const [webhook, callback, collector, api, migration] = await Promise.all([
 
 // The integer-only SQL expression must equal the BigInt reference implementation.
 for (let assessed = 0; assessed <= 100000; assessed += 1) {
-  const n = BigInt(assessed);\n  const sqlEquivalent = Number(n / 50n + (n % 50n >= 25n ? 1n : 0n));
+  const n = BigInt(assessed);
+  const sqlEquivalent = Number(n / 50n + (n % 50n >= 25n ? 1n : 0n));
   assert.equal(sqlEquivalent, calculateServiceChargeMinor(assessed), "SQL 2% rounding mismatch at " + assessed);
 }
 for (const assessed of [Number.MAX_SAFE_INTEGER, 1000000000000, 999999999999]) {
-  const n = BigInt(assessed);\n  const sqlEquivalent = Number(n / 50n + (n % 50n >= 25n ? 1n : 0n));
+  const n = BigInt(assessed);
+  const sqlEquivalent = Number(n / 50n + (n % 50n >= 25n ? 1n : 0n));
   assert.equal(sqlEquivalent, calculateServiceChargeMinor(assessed));
 }
 
