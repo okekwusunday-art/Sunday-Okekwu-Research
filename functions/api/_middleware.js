@@ -30,13 +30,13 @@ export async function onRequest(ctx){
  }
 
  try{
-  const account=await env.GKE_DB.prepare("SELECT a.id,s.founder_mfa_verified FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'").bind(await digest(token)).first();
+  const account=await env.GKE_DB.prepare("SELECT a.id,s.founder_mfa_verified,s.auth_provider FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'").bind(await digest(token)).first();
   if(!account){
    response=await ctx.next();
    return secureApiResponse(response);
   }
   const role=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
-  if(role&&Number(account.founder_mfa_verified)!==1)response=json({error:"Founder administration requires an authorised Google identity session."},403);
+  if(role&&(Number(account.founder_mfa_verified)!==1||account.auth_provider!=="google"))response=json({error:"Founder administration requires an authorised Google identity session."},403);
   else response=await ctx.next();
  }catch{
   response=json({error:"The Founder security check is temporarily unavailable. No administrative action was allowed."},503);
