@@ -34,6 +34,17 @@ for name in ("import.js", "import-xml.js", "publications.js", "articles/import.j
     source = (API / name).read_text(encoding="utf-8")
     assert "isSameOriginRequest(request)" in source, f"{name} lacks strict origin validation"
 
+# The public AI endpoint imports and applies the shared origin guard.
+ai = (API / "ai.js").read_text(encoding="utf-8")
+assert 'import { isSameOriginRequest } from "./_security.js";' in ai, "AI endpoint is missing the origin-guard import"
+assert "if (!isSameOriginRequest(request))" in ai, "AI endpoint does not enforce same-origin requests"
+
+# Public payment confirmation must not disclose buyer email or internal payout splits.
+paystack = (API / "paystack.js").read_text(encoding="utf-8")
+assert "email:order.buyer_email" not in paystack, "Public payment verification exposes buyer email"
+assert "publisherAmountMinor:order.publisher_amount_minor" not in paystack, "Public payment verification exposes publisher payout"
+assert "platformFeeMinor:order.platform_fee_minor" not in paystack, "Public payment verification exposes internal platform fee"
+
 # Browser mutation endpoints use a strict same-origin check; provider webhooks remain server-to-server.
 for name in ("auth.js", "admin.js", "support-ai.js", "schoolpay.js", "schoolpay-parent.js", "support.js", "paystack.js", "ai.js"):
     source = (API / name).read_text(encoding="utf-8")
