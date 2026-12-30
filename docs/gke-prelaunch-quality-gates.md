@@ -53,6 +53,13 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Implement and test an authorised plan-amendment/reconciliation path for partial manual remittances after a settlement plan has been approved. Current safe behaviour is to pause collection when the approved instalments no longer fit the outstanding term balance.
 - [ ] Define and test an operator-controlled recovery process for failed or uncertain debit attempts. No automatic retry is permitted.
 
+## Founder and school authentication assurance
+- [x] Founder Google identity alone creates only a pre-authentication session; it does not grant Founder Control Centre access.
+- [x] First-device passkey registration and subsequent passkey verification are bound to the same Google-authenticated Founder account and a five-minute, single-use challenge.
+- [x] Founder administration is unlocked only after a successful WebAuthn assertion; old Founder sessions are invalidated by migration 0029.
+- [ ] Apply migration 0029 to isolated preview and verify old sessions are rejected while new Google-plus-passkey sessions work.
+- [ ] Browser-test first passkey enrolment, later passkey sign-in, expired/replayed challenges, suspended account rejection and second-device registration.
+
 ## Security, reliability and usability
 - [ ] Authentication, session expiry, CSRF protections and role permissions are tested.
 - [ ] Cross-school access attempts are rejected.
