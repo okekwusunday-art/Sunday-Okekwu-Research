@@ -5,7 +5,9 @@ const text=(v,max=200000)=>String(v??"").slice(0,max);
 const arr=v=>JSON.stringify(Array.isArray(v)?v:[]);
 export async function onRequestPost(ctx){
  const {request,env}=ctx;
- const founder=await getFounder(ctx);\n if(!founder)return reply({error:"Verified Founder Google sign-in is required."},401);\n if(!isSameOriginRequest(request))return reply({error:"Request origin rejected."},403);
+ const founder=await getFounder(ctx);
+ if(!founder)return reply({error:"Verified Founder Google sign-in is required."},401);
+ if(!isSameOriginRequest(request))return reply({error:"Request origin rejected."},403);
  if(!env.GKE_DB)return reply({error:"Database binding GKE_DB is not connected."},503);
  let body;try{body=await request.json()}catch{return reply({error:"Request must contain valid JSON."},400)}
  const records=body.records;
