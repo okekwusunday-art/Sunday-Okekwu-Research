@@ -74,6 +74,20 @@
 <div class="sp-stat"><small>GKE service-charge rate</small><b>2%</b><span>School-owner obligation · not a parent fee</span></div>
 <div class="sp-stat"><small>GKE obligation allocation</small><b>50% / 30% / 20%</b><span>Calculated allocation only · not payment dates or active debits</span></div>
 </div>
+<div class="sp-card sp-section" id="sp-gke-automated-settlement">
+ <h3>Automated GKE service-charge settlement plan</h3>
+ <p class="sp-note"><strong>OPERATING METHOD · GKE CALCULATION + OWNER APPROVAL + PAYSTACK COLLECTION (PROVIDER ACTIVATION PENDING).</strong> GKE calculates the 2% obligation. The school owner approves the exact 50% / 30% / 20% amounts and collection dates. Paystack must not be instructed to collect more than the approved outstanding obligation.</p>
+ <div id="sp-gke-mandate-status" class="sp-status">Checking school bank authorisation…</div>
+ <form id="sp-gke-automated-plan-form" class="sp-form">
+  <label>Academic term<select id="sp-gke-plan-term" name="termId" required><option value="">Choose term</option></select></label>
+  <label>First instalment · 50% date<input type="date" name="firstDueOn" required></label>
+  <label>Second instalment · 30% date<input type="date" name="secondDueOn" required></label>
+  <label>Third instalment · 20% date<input type="date" name="thirdDueOn" required></label>
+  <button class="sp-btn" type="submit">Approve exact settlement plan</button>
+ </form>
+ <div id="sp-gke-automated-plan-summary" class="sp-section"><p class="sp-muted">Choose a term to review the calculated obligation and settlement plan.</p></div>
+ <p class="sp-note">This approval creates the exact instalment records in GKE. It does not initiate a bank debit. Paystack Direct Debit and conditional split settlement must first be enabled and verified for the GKE merchant account. The school owner must authorise the mandate through Paystack; GKE stores the authorisation securely after provider confirmation.</p>
+</div>
 <div class="sp-card sp-section" id="sp-gke-instalment-schedule">
  <h3>Owner-selected instalment collection weeks</h3>
  <p class="sp-note"><strong>OPERATING METHOD · MANUAL ENTRY + AUTOMATED CALCULATION.</strong> The owner selects one collection week in each of the first three months. SchoolPay allocates the assessed GKE obligation as 50% / 30% / 20% and stores the selected weeks for the chosen academic term.</p>
