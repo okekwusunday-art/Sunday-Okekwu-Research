@@ -253,3 +253,10 @@ input:focus,select:focus,textarea:focus{border-color:var(--teal)!important;outli
 .brand-footer strong{font-family:var(--sans);font-size:13px;letter-spacing:.04em}
 .brand-footer small{color:#e4c36f;letter-spacing:.07em}
 .site-footer{border-top:3px solid #c89a32}
+
+/* Complete approved GKE corporate identity presentation */
+.approved-gke-identity{background:#10264b;color:#fff;padding:54px max(4vw,18px);border-top:3px solid #c89a32;border-bottom:3px solid #c89a32}
+.approved-gke-identity-inner{max-width:1280px;margin:0 auto;text-align:center}
+.approved-gke-identity h2{font-family:var(--serif);color:#fff;margin:0 0 8px}
+.approved-gke-identity-inner>p:not(.eyebrow){color:#e4c36f;margin:0 0 24px}
+.approved-gke-identity iframe{display:block;width:100%;aspect-ratio:3/2;height:auto;border:0;background:#10264b}
