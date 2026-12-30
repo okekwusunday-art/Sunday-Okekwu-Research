@@ -120,4 +120,41 @@ jobs:
               if status != 200 or not isinstance(payload.get(key), list):
                   raise SystemExit("Production endpoint returned an invalid response: " + endpoint)
               print("PASS " + endpoint + " (" + str(len(payload[key])) + " public records)")
+          
+          # Verify that an external, unauthenticated browser cannot mutate founder data.
+          def post_unauthenticated(endpoint, payload):
+              request = urllib.request.Request(
+                  base + endpoint,
+                  data=json.dumps(payload).encode("utf-8"),
+                  method="POST",
+                  headers={
+                      "User-Agent": USER_AGENT,
+                      "Accept": "application/json",
+                      "Content-Type": "application/json",
+                      "Origin": base,
+                      "Sec-Fetch-Site": "same-origin",
+                  },
+              )
+              try:
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      status = response.status
+              except urllib.error.HTTPError as exc:
+                  status = exc.code
+              if status != 401:
+                  raise SystemExit("Unauthenticated mutation was not rejected with HTTP 401: " + endpoint + " returned " + str(status))
+              print("PASS unauthenticated access denied: " + endpoint)
+
+          protected_mutations = (
+              ("/api/admin", {"action": "ticket_update", "ticketId": "security-test", "status": "closed"}),
+              ("/api/import", {}),
+              ("/api/import-xml", {"posts": []}),
+              ("/api/articles/import", {"records": []}),
+              ("/api/articles/publish", {"ids": ["security-test"], "status": "published"}),
+              ("/api/publications", {"type": "article", "title": "security-test", "author": "security-test"}),
+              ("/api/schoolpay", {"action": "security-test"}),
+              ("/api/schoolpay-parent", {}),
+          )
+          for endpoint, payload in protected_mutations:
+              post_unauthenticated(endpoint, payload)
+
           PY
