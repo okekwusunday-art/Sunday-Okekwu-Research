@@ -93,6 +93,8 @@ export async function onRequestGet({ env }) {
     const moduleResult = await env.GKE_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + OPTIONAL_MODULE_TABLES.map(() => "?").join(",") + ")").bind(...OPTIONAL_MODULE_TABLES).all();
     const modulePresent = new Set((moduleResult.results || []).map(row => row.name));
     const missingSchoolPay = OPTIONAL_MODULE_TABLES.filter(name => !modulePresent.has(name));
+    const paystackProvider = await env.GKE_DB.prepare("SELECT provider_status,secrets_configured FROM gke_payment_providers WHERE lower(provider_name)='paystack' LIMIT 1").first();
+    const nigeriaCheckout = await env.GKE_DB.prepare("SELECT checkout_enabled FROM gke_country_profiles WHERE country_code='NG'").first();
     const ready = probe && probe.ok === 1 && missing.length === 0 && founderMfaColumnPresent;
 
     let emailProviderStatus = "missing";
@@ -120,7 +122,12 @@ export async function onRequestGet({ env }) {
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
         transactionalEmailProvider: emailProviderStatus,
         transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing",
-        phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing"
+        phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing",
+        paystackSecretKey: env.PAYSTACK_SECRET_KEY ? "configured" : "missing",
+        paystackWebhookSigningSecret: env.PAYSTACK_WEBHOOK_SECRET ? "configured" : "missing",
+        paystackProviderStatus: paystackProvider ? paystackProvider.provider_status : "not_registered",
+        paystackProviderSecretsFlag: paystackProvider && Number(paystackProvider.secrets_configured) === 1 ? "configured" : "not_configured",
+        nigeriaOnlineCheckout: nigeriaCheckout && Number(nigeriaCheckout.checkout_enabled) === 1 ? "enabled" : "disabled"
       },
       deployment: {
         branch: env.CF_PAGES_BRANCH || "unknown",
