@@ -100,6 +100,17 @@
 <p class="sp-note"><strong>Payment information shown to the school owner:</strong> The authenticated school-owner dashboard displays the centrally configured GKE receiving account and the calculated 2% service-charge obligation. The portal does not independently verify bank-account ownership or confirm that a transfer has settled. Schools must use only the account displayed in that authenticated panel and retain their bank confirmation. Supplementary-transfer submission and founder verification are connected; a submitted reference remains pending until GKE verifies cleared funds. Paystack online school-fee collection is not active in this release. The parent portal is read-only and must not be presented as an online payment checkout.</p>
 </article>
 <article class="sp-card sp-wide"><div class="sp-top"><div><h2>School records</h2><p>Choose a school to view its terms, classes, students and fee items.</p></div><select id="sp-school-select"><option value="">Select your school</option></select></div><div id="sp-dashboard" class="sp-section"><p class="sp-muted">Your school records will appear after you create or select a school.</p></div></article>
+
+<article class="sp-card sp-wide" id="sp-school-activity-panel">
+ <h2>12. School activity register</h2>
+ <p class="sp-note"><strong>OPERATING METHOD · SERVER-RECORDED AUDIT HISTORY.</strong> Shows recorded school actions by authorised users. This is an administrative audit trail, not a substitute for source documents or independent proof of payment.</p>
+ <div id="sp-school-activity" class="sp-section"><p class="sp-muted">School activity will appear after selecting a school.</p></div>
+</article>
+<article class="sp-card sp-wide" id="sp-school-staff-panel">
+ <h2>13. Staff and access register</h2>
+ <p class="sp-note"><strong>OPERATING METHOD · ROLE-BASED ACCESS REVIEW.</strong> Shows current school memberships and their assigned roles. Staff invitations and role changes are not enabled in this release.</p>
+ <div id="sp-school-staff" class="sp-section"><p class="sp-muted">Authorised school memberships will appear after selecting a school.</p></div>
+</article>
 </section>
 <p class="sp-note">Online school-fee collection is not available in this pilot release. A school must complete GKE verification and a separately approved provider integration before online payment functionality can be introduced. GKE does not hold school funds.</p>
 </main>
