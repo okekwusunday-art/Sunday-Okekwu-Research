@@ -1,9 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 230" role="img" aria-labelledby="t d">
-<title id="t">GKE Knowledge and Innovation Limited</title><desc id="d">Corporate identity of GKE Knowledge and Innovation Limited, operating Global Knowledge Exchange.</desc>
-<rect x="8" y="10" width="206" height="206" rx="26" fill="#101D35" stroke="#C7A45A" stroke-width="6"/>
-<path d="M54 65h114M54 160h114" stroke="#C7A45A" stroke-width="4" stroke-linecap="round"/>
-<path d="M67 86l43 22 43-22v50l-43 22-43-22z" fill="none" stroke="#F7F4EC" stroke-width="5" stroke-linejoin="round"/>
-<circle cx="110" cy="111" r="6" fill="#C7A45A"/>
-<text x="252" y="94" fill="#101D35" font-family="Georgia,serif" font-size="56" font-weight="700" letter-spacing=".4">GKE KNOWLEDGE AND</text>
-<text x="252" y="158" fill="#101D35" font-family="Georgia,serif" font-size="56" font-weight="700" letter-spacing=".4">INNOVATION LIMITED</text>
-<text x="255" y="198" fill="#C7A45A" font-family="Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="5">GLOBAL KNOWLEDGE EXCHANGE</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 380" role="img" aria-labelledby="title desc">
+<title id="title">GKE Knowledge and Innovation Limited — Global Knowledge Exchange</title>
+<desc id="desc">Navy and gold corporate logo with a globe, open book and five pillars: Research, Innovation, Collaboration, Education and Global Impact.</desc>
+<defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#E8D29A"/><stop offset=".48" stop-color="#C7A45A"/><stop offset="1" stop-color="#9C7837"/></linearGradient><linearGradient id="navy" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#172B4D"/><stop offset="1" stop-color="#0B1629"/></linearGradient></defs>
+<rect x="8" y="8" width="1384" height="364" rx="30" fill="url(#navy)" stroke="url(#gold)" stroke-width="5"/>
+<g transform="translate(48 43)"><circle cx="142" cy="142" r="119" fill="none" stroke="url(#gold)" stroke-width="8"/><ellipse cx="142" cy="142" rx="54" ry="119" fill="none" stroke="#D9BD7B" stroke-width="4"/><path d="M27 142h230M48 88h188M48 196h188" fill="none" stroke="#D9BD7B" stroke-width="4" opacity=".9"/><path d="M69 151c26-17 49-17 73 0 24-17 47-17 73 0v63c-26-17-49-17-73 0-24-17-47-17-73 0z" fill="#101D35" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/><path d="M142 151v63" stroke="#E8D29A" stroke-width="4"/><path d="M89 166c15-6 29-5 42 2m22-2c15-6 29-5 42 2" fill="none" stroke="#F5E8C7" stroke-width="3" stroke-linecap="round"/><path d="M142 23v-13m0 264v-13M23 142H10m264 0h-13" stroke="#E8D29A" stroke-width="5" stroke-linecap="round"/></g>
+<g fill="#F4E7C5"><text x="355" y="128" font-family="Georgia,serif" font-size="62" font-weight="700" letter-spacing="1.4">GKE KNOWLEDGE AND</text><text x="355" y="199" font-family="Georgia,serif" font-size="62" font-weight="700" letter-spacing="1.4">INNOVATION LIMITED</text></g>
+<text x="359" y="246" fill="url(#gold)" font-family="Arial,sans-serif" font-size="27" font-weight="700" letter-spacing="7">GLOBAL KNOWLEDGE EXCHANGE</text><path d="M355 270h970" stroke="#C7A45A" stroke-width="2" opacity=".8"/>
+<g fill="#E8D29A" font-family="Arial,sans-serif" font-size="21" font-weight="700" letter-spacing="1.4" text-anchor="middle"><text x="450" y="318">RESEARCH</text><circle cx="535" cy="310" r="3" fill="#C7A45A"/><text x="645" y="318">INNOVATION</text><circle cx="760" cy="310" r="3" fill="#C7A45A"/><text x="875" y="318">COLLABORATION</text><circle cx="1010" cy="310" r="3" fill="#C7A45A"/><text x="1100" y="318">EDUCATION</text><circle cx="1195" cy="310" r="3" fill="#C7A45A"/><text x="1280" y="318" font-size="18">GLOBAL IMPACT</text></g></svg>
