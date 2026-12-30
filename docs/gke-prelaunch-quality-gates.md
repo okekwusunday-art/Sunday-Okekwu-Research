@@ -38,6 +38,21 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Affiliate subaccounts and split groups remain disabled until a verified affiliate exists and Paystack confirms compatibility.
 - [ ] No live debit or affiliate payout is enabled during preview testing.
 
+## Payment-path corrections made in the draft branch
+- [x] Paystack webhook events now have processing, processed and failed states; failed or abandoned claims can be retried without permanently suppressing provider redelivery.
+- [x] Mandate callbacks are bound to the exact Paystack reference and matching customer email before an authorization can be stored or activated.
+- [x] Successful debit events require the exact approved minor-unit amount, NGN currency, matching provider reference and transaction ID.
+- [x] Late or mismatched provider outcomes are held for manual reconciliation instead of being falsely recorded as paid or automatically retried.
+- [x] Confirmed, failed, rejected, paused, mismatched and uncertain payment paths write school audit events.
+- [x] Automated collection is restricted to verified, active schools and does not start a second instalment while another instalment in the same plan is processing.
+- [x] SQL-side 2% obligation calculations use integer quotient/remainder arithmetic to avoid multiplication overflow and floating-point rounding.
+- [x] Settlement-plan creation, remittance submission and GKE receipt review now commit their key state changes and audit records together.
+- [ ] Execute the new webhook, mandate, collector and payment-safety checks successfully in GitHub Actions.
+- [ ] Apply migration 0028 to the isolated preview database and verify event retry/recovery against real D1.
+- [ ] Complete authenticated owner journeys and Paystack test-mode Direct Debit end-to-end tests.
+- [ ] Implement and test an authorised plan-amendment/reconciliation path for partial manual remittances after a settlement plan has been approved. Current safe behaviour is to pause collection when the approved instalments no longer fit the outstanding term balance.
+- [ ] Define and test an operator-controlled recovery process for failed or uncertain debit attempts. No automatic retry is permitted.
+
 ## Security, reliability and usability
 - [ ] Authentication, session expiry, CSRF protections and role permissions are tested.
 - [ ] Cross-school access attempts are rejected.
