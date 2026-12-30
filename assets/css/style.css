@@ -260,3 +260,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--teal)!important;outli
 .approved-gke-identity h2{font-family:var(--serif);color:#fff;margin:0 0 8px}
 .approved-gke-identity-inner>p:not(.eyebrow){color:#e4c36f;margin:0 0 24px}
 .approved-gke-identity iframe{display:block;width:100%;aspect-ratio:3/2;height:auto;border:0;background:#10264b}
+
+/* Approved horizontal GKE corporate logo */
+.brand-logo-frame{display:inline-flex;align-items:center;background:#f7f4ec;padding:4px 7px;border-radius:2px;flex:0 1 auto;min-width:0}
+.brand-logo{display:block;width:clamp(180px,22vw,270px);max-width:100%;height:auto}
+.brand-logo-frame img{object-fit:contain}
+@media(max-width:760px){.brand-logo{width:clamp(160px,48vw,225px)}}
