@@ -109,7 +109,7 @@ def main():
         "gke_school_service_charge_receipts": {"school_id", "term_id", "class_id", "amount_minor", "payer_reference", "receipt_status", "reviewed_by"},
         "gke_affiliate_commissions": {"affiliate_account_id", "school_id", "receipt_id", "commission_rate_basis_points", "commission_base_minor", "commission_minor", "commission_status"},
         "gke_school_service_charge_schedules": {"school_id", "term_id", "first_month_week", "second_month_week", "third_month_week", "created_by", "updated_at"},
-        "gke_school_debit_mandates": {"school_id", "provider_mandate_reference", "authorization_code_encrypted", "mandate_status"},
+        "gke_school_debit_mandates": {"school_id", "provider_mandate_reference", "authorization_code_encrypted", "customer_email", "mandate_status"},
         "gke_school_service_charge_plans": {"school_id", "term_id", "approved_obligation_minor", "previously_verified_minor", "plan_total_minor", "affiliate_rate_basis_points", "plan_status"},
         "gke_school_service_charge_instalments": {"plan_id", "instalment_number", "percentage_basis_points", "amount_minor", "due_on", "instalment_status", "provider_reference"},
         "gke_school_debit_attempts": {"plan_id", "instalment_id", "idempotency_key", "requested_amount_minor", "attempt_status"},
