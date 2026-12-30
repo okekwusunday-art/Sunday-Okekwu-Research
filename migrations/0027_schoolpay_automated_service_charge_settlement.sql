@@ -5,7 +5,8 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS gke_school_debit_mandates (
  id TEXT PRIMARY KEY, school_id TEXT NOT NULL REFERENCES gke_schools(id) ON DELETE CASCADE,
  provider TEXT NOT NULL DEFAULT 'paystack' CHECK(provider='paystack'),
- provider_mandate_reference TEXT NOT NULL UNIQUE, authorization_code_encrypted TEXT NOT NULL,
+ provider_mandate_reference TEXT NOT NULL UNIQUE, authorization_code_encrypted TEXT,
+ customer_email TEXT NOT NULL, provider_customer_id TEXT, bank_name TEXT, account_last_four TEXT,
  mandate_status TEXT NOT NULL DEFAULT 'pending' CHECK(mandate_status IN ('pending','active','inactive','revoked','failed')),
  currency TEXT NOT NULL DEFAULT 'NGN' CHECK(currency='NGN'), authorised_at TEXT, last_verified_at TEXT,
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
