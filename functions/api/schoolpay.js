@@ -1,7 +1,7 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 import { getFounder, isSameOriginRequest } from "./_security.js";
-import { splitMinorUnits } from "./_schoolpay-math.mjs";
+import { splitMinorUnits, calculateServiceChargeMinor } from "./_schoolpay-math.mjs";
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
@@ -21,7 +21,7 @@ async function audit(env,schoolId,actor,event,entity,idValue,meta={}){await env.
 async function refreshServiceChargeObligation(env,schoolId,studentId,termId,currency,actor){
  if(!termId)return;
  const total=await env.GKE_DB.prepare("SELECT COALESCE(SUM(amount_minor),0) AS assessed_minor FROM gke_student_fee_assessments WHERE school_id=? AND student_id=? AND term_id=? AND currency=? AND assessment_status IN ('active','adjusted')").bind(schoolId,studentId,termId,currency).first();
- const assessed=Number(total?.assessed_minor||0),charge=Math.round(assessed*0.02);
+ const assessed=Number(total?.assessed_minor||0),charge=calculateServiceChargeMinor(assessed);
  await env.GKE_DB.prepare("INSERT INTO gke_school_service_charge_obligations(id,school_id,student_id,term_id,currency,assessed_base_minor,rate_basis_points,obligation_minor,last_updated_by) VALUES(?,?,?,?,?,?,200,?,?) ON CONFLICT(school_id,student_id,term_id,currency) DO UPDATE SET assessed_base_minor=excluded.assessed_base_minor,rate_basis_points=200,obligation_minor=excluded.obligation_minor,last_updated_by=excluded.last_updated_by,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(id(),schoolId,studentId,termId,currency,assessed,charge,actor).run();
  await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE school_id=? AND term_id=? AND currency=? AND plan_status IN ('awaiting_provider','scheduled')").bind(schoolId,termId,currency).run();
 }
