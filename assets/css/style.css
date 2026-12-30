@@ -155,3 +155,8 @@ input:focus,select:focus,textarea:focus{border-color:var(--teal)!important;outli
 #artisanAdministration .notice{background:#edf2f3}
 #commissionSettings{background:#f8fafb}
 @media(max-width:760px){.site-header{border-bottom-width:2px}.hero,.page-hero,.local-hero{background:linear-gradient(145deg,#14243a 0%,#203a56 100%)}}
+
+/* Official legal-name identity: GKE Knowledge and Innovation Limited */
+.site-header .brand,.brand-footer{position:relative;display:block;width:270px;height:62px;flex:0 0 270px;background-image:url('/assets/images/gke-knowledge-innovation-logo.svg');background-repeat:no-repeat;background-position:left center;background-size:contain;gap:0}
+.site-header .brand>span,.brand-footer>span{visibility:hidden}
+@media(max-width:760px){.site-header .brand{width:238px;height:55px;flex-basis:238px}.brand-footer{width:270px;flex-basis:270px}}
