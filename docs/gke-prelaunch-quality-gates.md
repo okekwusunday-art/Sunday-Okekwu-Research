@@ -57,7 +57,8 @@ This release checklist is a control document, not a declaration that the platfor
 - [x] Founder Google identity alone creates only a pre-authentication session; it does not grant Founder Control Centre access.
 - [x] First-device passkey registration and subsequent passkey verification are bound to the same Google-authenticated Founder account and a five-minute, single-use challenge.
 - [x] Founder administration is unlocked only after a successful WebAuthn assertion; old Founder sessions are invalidated by migration 0029.
-- [ ] Apply migration 0029 to isolated preview and verify old sessions are rejected while new Google-plus-passkey sessions work.
+- [x] Session records distinguish Google pre-authentication from password sessions; Founder access requires the Google session provider recorded by migration 0030.
+- [ ] Apply migrations 0029 and 0030 to isolated preview and verify old sessions are rejected while new Google-plus-passkey sessions work.
 - [ ] Browser-test first passkey enrolment, later passkey sign-in, expired/replayed challenges, suspended account rejection and second-device registration.
 
 ## Security, reliability and usability
