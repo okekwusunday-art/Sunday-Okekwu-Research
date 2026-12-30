@@ -55,3 +55,17 @@ CREATE TABLE IF NOT EXISTS gke_school_debit_attempts (
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')), completed_at TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_gke_school_debit_attempts_instalment ON gke_school_debit_attempts(instalment_id,created_at DESC);
+
+-- Affiliate payout subaccounts are provisioned only after affiliate identity and bank details are verified.
+CREATE TABLE IF NOT EXISTS gke_schoolpay_affiliate_subaccounts (
+ id TEXT PRIMARY KEY,
+ affiliate_account_id TEXT NOT NULL UNIQUE REFERENCES accounts(id) ON DELETE CASCADE,
+ paystack_subaccount_code TEXT NOT NULL UNIQUE,
+ verification_status TEXT NOT NULL DEFAULT 'pending' CHECK(verification_status IN ('pending','active','suspended','rejected')),
+ verified_by TEXT REFERENCES accounts(id),
+ verified_at TEXT,
+ created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_gke_schoolpay_affiliate_subaccounts_status
+ ON gke_schoolpay_affiliate_subaccounts(verification_status,affiliate_account_id);
