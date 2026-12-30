@@ -20,7 +20,8 @@ for required in (
 # verified Google session guard.
 for name in ("articles.js", "import.js", "import-xml.js", "publications.js", "articles/import.js", "articles/publish.js"):
     source = (API / name).read_text(encoding="utf-8")
-    assert 'from "./_security.js"' in source, f"{name} does not use shared security"
+    expected_import = 'from "../_security.js"' if name.startswith("articles/") else 'from "./_security.js"'
+    assert expected_import in source, f"{name} does not use shared security"
     assert "getFounder" in source, f"{name} does not verify a founder session"
     assert "GKE_OWNER_TOKEN" not in source and "x-owner-token" not in source, (
         f"{name} still accepts the legacy owner token"
