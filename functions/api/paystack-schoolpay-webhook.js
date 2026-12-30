@@ -57,6 +57,14 @@ async function handleChargeEvent(env,event,data,eventKey){
    if(attempt.instalment_status==="paid"){
     const existing=await env.GKE_DB.prepare("SELECT provider_transaction_id FROM gke_school_service_charge_instalments WHERE id=?").bind(attempt.instalment_id).first();
     if(String(existing?.provider_transaction_id||"")!==transactionId)throw new Error("Instalment is already paid with a different provider transaction.");
+   }else if(attempt.instalment_status!=="processing"){
+    await env.GKE_DB.batch([
+     env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message='Paystack success arrived after the GKE instalment left processing. Manual reconciliation required; do not retry.' WHERE id=?").bind(attempt.id),
+     env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(attempt.plan_id),
+     env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_late_success_manual_reconciliation','gke_school_debit_attempt',?,?)").bind(crypto.randomUUID(),attempt.school_id,attempt.id,JSON.stringify({reference,amountMinor:amount,currency:"NGN",providerTransactionId:transactionId,instalmentStatus:attempt.instalment_status}))
+    ]);
+    await finishEvent(env,eventKey);
+    return json({received:true,instalmentStatus:"manual_reconciliation_required"});
    }else{
     const result=await env.GKE_DB.batch([
      env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='successful',provider_transaction_id=?,response_message='Signed Paystack charge.success event matched the exact GKE instalment.',completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND attempt_status IN ('prepared','submitted')").bind(transactionId,attempt.id),
