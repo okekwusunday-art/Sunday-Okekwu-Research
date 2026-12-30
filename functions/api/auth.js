@@ -89,7 +89,14 @@ if(request.method==="GET"&&action==="google-callback"){
    }
   }
   if(["suspended","closed"].includes(account.account_status))throw Error("This account is not permitted to sign in. Contact GKE support.");
-  const callbackAdmin=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();if(callbackAdmin)return new Response("Founder sign-in requires an Android passkey followed by Google. Return to the Founder Control Centre.",{status:403,headers:{"content-type":"text/plain; charset=utf-8","set-cookie":clearOauthCookie}});
+  const callbackAdmin=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
+  if(callbackAdmin){
+   if(identity.email!==founderEmail||String(account.email||"").trim().toLowerCase()!==founderEmail||account.auth_subject!=="google:"+identity.sub)throw Error("This Google identity is not authorised for the Founder Control Centre.");
+   const founderToken=await createSession(ctx,account.id,true);
+   const founderHeaders=new Headers({Location:"/admin.html","cache-control":"no-store"});
+   founderHeaders.append("Set-Cookie",clearOauthCookie);founderHeaders.append("Set-Cookie",cookie(founderToken));
+   return new Response(null,{status:302,headers:founderHeaders});
+  }
   const token=await createSession(ctx,account.id,false);
   const headers=new Headers({Location:"/admin.html","cache-control":"no-store"});headers.append("Set-Cookie",clearOauthCookie);headers.append("Set-Cookie",cookie(token));
   return new Response(null,{status:302,headers});
@@ -151,6 +158,7 @@ if(action==="google-credential"){
  if(!account||["suspended","closed"].includes(account.account_status))return json({error:"This account is not permitted to sign in."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  const role=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
  if(!role)return json({error:"This Google account is not authorised for Founder Control Centre access."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ if(identity.email!==founderEmail||String(account.email||"").trim().toLowerCase()!==founderEmail)return json({error:"Only the registered Founder Google identity can enter the Founder Control Centre."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  if(String(account.auth_subject||"").startsWith("google:")&&account.auth_subject!=="google:"+identity.sub)return json({error:"This founder account is already linked to a different Google identity."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  if(account.auth_subject!=="google:"+identity.sub)await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
  const adminRole=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
