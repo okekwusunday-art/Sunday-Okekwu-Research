@@ -105,7 +105,7 @@ if(request.method==="GET"&&action==="google-callback"){
  }catch(error){return new Response("Google sign-in could not be completed: "+String(error.message||"Please try again."),{status:400,headers:{"content-type":"text/plain; charset=utf-8",...clearHeaders}});}
 }
 
-if(request.method==="GET"&&action==="google-config"){const clientId=String(env.GOOGLE_CLIENT_ID||"").trim();if(!clientId)return json({error:"The Google Client ID is missing from Cloudflare Production."},503);const nonce=random(32);return json({clientId,nonce},200,{"set-cookie":"gke_google_nonce="+nonce+"; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=300"});}
+if(request.method==="GET"&&action==="google-config"){const clientId=String(env.GOOGLE_CLIENT_ID||"").trim();if(!clientId)return json({error:"Google sign-in is not configured for this deployment. Add GOOGLE_CLIENT_ID to this Cloudflare Pages environment."},503);const nonce=random(32);return json({clientId,nonce},200,{"set-cookie":"gke_google_nonce="+nonce+"; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=300"});}
 if(request.method==="GET"&&action==="founder-status"){let count;try{count=await ownerCount();}catch{return json({error:"Founder status is temporarily unavailable."},503);}return json({setupAvailable:count===0,founderEmail:count===0?founderEmail:undefined});}
 if(request.method==="GET"&&action==="me"){const a=await session(ctx);const isFounder=!!(a&&a.roles.some(r=>["owner","administrator"].includes(r)));const verified=!isFounder||Number(a.founder_mfa_verified)===1;return json({authenticated:!!a&&verified,account:a?{id:a.id,email:a.email,name:a.display_name,status:a.account_status,roles:a.roles}:null,passkeyRequired:isFounder&&!verified});}
 if(request.method==="GET"&&action==="founder-passkey-status"){const current=await session(ctx);if(!current||current.auth_provider!=="google"||!current.roles.some(r=>["owner","administrator"].includes(r))||String(current.email||"").trim().toLowerCase()!==founderEmail)return json({error:"Complete authorised Google sign-in before checking Founder passkey status."},403);const account=await founderAccount(env,founderEmail);if(!account||account.id!==current.id)return json({error:"The active Founder account could not be confirmed."},403);const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM founder_passkeys WHERE account_id=?").bind(account.id).first();return json({registered:Number(row?.n||0)>0,setupAvailable:Number(row?.n||0)===0,count:Number(row?.n||0)});}
@@ -237,7 +237,7 @@ if(action==="phone-verify-otp"){
 
 
 if(action==="google-start"){
- if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)return json({error:"Google sign-in credentials are not configured in Cloudflare Production."},503);
+ if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)return json({error:"Google OAuth is not configured for this deployment. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET to this Cloudflare Pages environment."},503);
  const owners=await ownerCount();
  const state=random(32),nonce=random(32),verifier=random(48),challenge=b64(await crypto.subtle.digest("SHA-256",enc.encode(verifier)));
  const flow={state,nonce,verifier,createdAt:Date.now()};
