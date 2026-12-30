@@ -53,12 +53,12 @@ export async function onRequest(ctx){
  }
  const [terms,assessments,ledger,ledgerTotals]=await Promise.all([
   env.GKE_DB.prepare("SELECT academic_session,term_name,starts_on,ends_on,resumes_on FROM gke_school_terms WHERE school_id=? ORDER BY starts_on DESC").bind(access.school_id).all(),
-  env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status='active' ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
-  env.GKE_DB.prepare("SELECT source_type,description,debit_minor,credit_minor,currency,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 251 OFFSET ?").bind(access.school_id,access.student_id,ledgerOffset).all(),
-  env.GKE_DB.prepare("SELECT currency,SUM(debit_minor) AS assessed_minor,SUM(credit_minor) AS credited_minor,SUM(debit_minor-credit_minor) AS balance_minor FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? GROUP BY currency").bind(access.school_id,access.student_id).all()
+  env.GKE_DB.prepare("SELECT a.id,a.term_id,a.description,a.amount_minor,a.currency,a.created_at,t.academic_session,t.term_name FROM gke_student_fee_assessments a LEFT JOIN gke_school_terms t ON t.id=a.term_id WHERE a.school_id=? AND a.student_id=? AND a.assessment_status IN ('active','adjusted') ORDER BY a.created_at DESC").bind(access.school_id,access.student_id).all(),
+  env.GKE_DB.prepare("SELECT source_type,source_reference,description,debit_minor,credit_minor,currency,payment_date,payment_received_from,payment_method,created_at FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? ORDER BY created_at DESC LIMIT 251 OFFSET ?").bind(access.school_id,access.student_id,ledgerOffset).all(),
+  env.GKE_DB.prepare("SELECT currency,SUM(CASE WHEN source_type='assessment' THEN debit_minor ELSE 0 END) AS assessed_minor,SUM(credit_minor) AS credited_minor,SUM(debit_minor-credit_minor) AS balance_minor FROM gke_student_ledger_entries WHERE school_id=? AND student_id=? GROUP BY currency").bind(access.school_id,access.student_id).all()
  ]);
  const totals={};
- for(const row of ledgerTotals.results||[]){totals[row.currency]={assessedMinor:Number(row.assessed_minor||0),paidAndCreditedMinor:Number(row.credited_minor||0),balanceMinor:Number(row.balance_minor||0)};}
+ for(const row of ledgerTotals.results||[]){const net=Number(row.balance_minor||0);totals[row.currency]={assessedMinor:Number(row.assessed_minor||0),paidAndCreditedMinor:Number(row.credited_minor||0),balanceMinor:Math.max(0,net),creditBalanceMinor:Math.max(0,-net)};}
  const eventId=id();
  await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'parent_statement_accessed','student',?,?)").bind(eventId,access.school_id,account.id,access.student_id,JSON.stringify({accessMethod:"verified_guardian_account"})).run();
  const ledgerRows=ledger.results||[],ledgerHasMore=ledgerRows.length>250;
