@@ -45,6 +45,9 @@ assert.ok(collector.includes("s.operating_status='active'"));
 assert.ok(collector.includes("provider_response_uncertain_plan_paused"));
 assert.ok(collector.includes("schoolpay_debit_uncertain"));
 assert.ok(collector.includes("schoolpay_debit_confirmed"));
+assert.ok(collector.includes("pending_i.instalment_status='processing'"), "Do not overlap a second debit while one instalment is pending");
+assert.ok(collector.includes("schoolpay_automatic_collection_paused"));
+assert.ok(collector.includes("schoolpay_debit_claim_blocked"));
 assert.ok(!collector.includes("queue:true"));
 
 // School owner obligation calculation must avoid multiplication overflow and use Lagos dates.
