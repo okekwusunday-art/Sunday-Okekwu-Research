@@ -2,17 +2,44 @@ const json=(data,status=403)=>new Response(JSON.stringify(data),{status,headers:
 const enc=new TextEncoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async value=>b64(await crypto.subtle.digest("SHA-256",enc.encode(value)));
+
+function secureApiResponse(response){
+ const secured=new Response(response.body,response);
+ secured.headers.set("Cache-Control","no-store");
+ secured.headers.set("X-Content-Type-Options","nosniff");
+ secured.headers.set("X-Frame-Options","DENY");
+ secured.headers.set("Referrer-Policy","no-referrer");
+ secured.headers.set("Permissions-Policy","camera=(), microphone=(), geolocation=()");
+ secured.headers.set("Content-Security-Policy","default-src 'none'; frame-ancestors 'none'; base-uri 'none'");
+ return secured;
+}
+
 export async function onRequest(ctx){
  const {request,env}=ctx;
  const path=new URL(request.url).pathname;
- if(path==="/api/auth"||path==="/api/health"||!env.GKE_DB)return ctx.next();
+ let response;
+ if(path==="/api/auth"||path==="/api/health"||!env.GKE_DB){
+  response=await ctx.next();
+  return secureApiResponse(response);
+ }
+
  const token=(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12);
- if(!token)return ctx.next();
+ if(!token){
+  response=await ctx.next();
+  return secureApiResponse(response);
+ }
+
  try{
   const account=await env.GKE_DB.prepare("SELECT a.id,s.founder_mfa_verified FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'").bind(await digest(token)).first();
-  if(!account)return ctx.next();
+  if(!account){
+   response=await ctx.next();
+   return secureApiResponse(response);
+  }
   const role=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
-  if(role&&Number(account.founder_mfa_verified)!==1)return json({error:"Founder administration requires an authorised Google identity session."},403);
-  return ctx.next();
- }catch{return json({error:"The Founder security check is temporarily unavailable. No administrative action was allowed."},503);}
+  if(role&&Number(account.founder_mfa_verified)!==1)response=json({error:"Founder administration requires an authorised Google identity session."},403);
+  else response=await ctx.next();
+ }catch{
+  response=json({error:"The Founder security check is temporarily unavailable. No administrative action was allowed."},503);
+ }
+ return secureApiResponse(response);
 }
