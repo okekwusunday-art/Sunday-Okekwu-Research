@@ -37,6 +37,8 @@ jobs:
           school_js = Path("assets/js/schoolpay.js").read_text(encoding="utf-8")
           school_api = Path("functions/api/schoolpay.js").read_text(encoding="utf-8")
           security_api = Path("functions/api/_security.js").read_text(encoding="utf-8")
+          parent_api = Path("functions/api/schoolpay-parent.js").read_text(encoding="utf-8")
+          parent_js = Path("assets/js/schoolpay-parent.js").read_text(encoding="utf-8")
           sw = Path("service-worker.js").read_text(encoding="utf-8")
           required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations", "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules")
           assert all(name in health for name in required), "Health check omits SchoolPay tables"
@@ -50,6 +52,11 @@ jobs:
           assert school_api.count("const fees=termId?await") >= 2, "SchoolPay must not assess unassigned-term fees during enrolment"
           assert "save-gke-instalment-schedule" in school_api and "first_month_week" in school_api, "Owner-selected instalment schedule API is missing"
           assert "sp-gke-instalment-form" in school_page and "sp-gke-instalment-form" in school_js, "SchoolPay instalment-week controls are missing"
+          assert "cls.due+=Number(r.obligation_minor||0)" in school_js, "SchoolPay must aggregate the stored student-level 2% obligations"
+          assert "SUM(CASE WHEN source_type='assessment' THEN debit_minor ELSE 0 END) AS assessed_minor" in parent_api, "Parent statement assessed-fee total must exclude refunds and adjustments"
+          assert "assessment_status IN ('active','adjusted')" in parent_api, "Parent statement must include adjusted assessments"
+          assert "payment_received_from,payment_method" in parent_api and "Receipt / reference" in parent_js, "Parent statement payment attribution is incomplete"
+          assert "data.amount=Math.round(naira*100)" in school_js and 'name="amountNaira"' in school_page, "School fee entry must convert naira to kobo consistently"
           print("PASS SchoolPay owner, class reports, cash receipt and offline-shell checks")
           PY
       - name: Enforce founder security regression checks
