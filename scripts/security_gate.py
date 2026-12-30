@@ -34,6 +34,11 @@ for name in ("import.js", "import-xml.js", "publications.js", "articles/import.j
     source = (API / name).read_text(encoding="utf-8")
     assert "isSameOriginRequest(request)" in source, f"{name} lacks strict origin validation"
 
+# Browser mutation endpoints use a strict same-origin check; provider webhooks remain server-to-server.
+for name in ("auth.js", "admin.js", "support-ai.js", "schoolpay.js", "schoolpay-parent.js", "support.js", "paystack.js", "ai.js"):
+    source = (API / name).read_text(encoding="utf-8")
+    assert "isSameOriginRequest" in source, f"{name} lacks same-origin request protection"
+
 # Migration interfaces must not ask users to maintain a second administrator credential.
 for path in (Path("migration.html"), Path("assets/js/migration.js"), Path("assets/js/wordpress-xml-import.js")):
     source = path.read_text(encoding="utf-8")
