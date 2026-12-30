@@ -4,7 +4,7 @@ const HEADERS = {
   "x-content-type-options": "nosniff"
 };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
-const isOwner = ({ request, env }) => Boolean(env.GKE_OWNER_TOKEN) && request.headers.get("x-owner-token") === env.GKE_OWNER_TOKEN;
+import { getFounder, isSameOriginRequest } from "./_security.js";
 const clean = (value, max = 30000) => String(value ?? "").trim().slice(0, max);
 const validUrl = value => {
   const input = clean(value, 2000);
@@ -32,7 +32,8 @@ export async function onRequestGet(ctx) {
   const { request, env } = ctx;
   if (!env.GKE_DB) return reply({ error: "Database binding GKE_DB is not connected." }, 503);
   const url = new URL(request.url);
-  const owner = isOwner(ctx);
+  const founder = await getFounder(ctx);
+  const owner = !!founder;
   const id = url.searchParams.get("id");
   try {
     if (id) {
@@ -51,8 +52,11 @@ export async function onRequestGet(ctx) {
   }
 }
 
-export async function onRequestPost({ request, env }) {
-  if (!isOwner({ request, env })) return reply({ error: "Owner authentication failed. Add the private GKE_OWNER_TOKEN secret in Cloudflare and enter it in the dashboard." }, 401);
+export async function onRequestPost(ctx) {
+  const { request, env } = ctx;
+  const founder = await getFounder(ctx);
+  if (!founder) return reply({ error: "Verified Founder Google sign-in is required." }, 401);
+  if (!isSameOriginRequest(request)) return reply({ error: "This request origin is not permitted." }, 403);
   if (!env.GKE_DB) return reply({ error: "Database binding GKE_DB is not connected." }, 503);
   let body;
   try { body = await request.json(); } catch { return reply({ error: "Request must contain valid JSON." }, 400); }
