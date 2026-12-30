@@ -1,22 +1,12 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
-const enc=new TextEncoder(),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
-const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
-async function founder(ctx){
- const token=cookie(ctx.request);if(!token)return null;
- const hash=await digest(token);
- const account=await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active' AND s.founder_mfa_verified=1").bind(hash).first();
- if(!account)return null;
- const role=await ctx.env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
- return role?account:null;
-}
+import { getFounder } from "./_security.js";
 export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Database unavailable."},503);
  const u=new URL(request.url);
  if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
  if(request.method!=="GET")return json({error:"Method not allowed."},405);
- const actor=await founder(ctx);if(!actor)return json({error:"Founder sign-in with verified passkey and Google identity is required."},401);
+ const actor=await getFounder(ctx);if(!actor)return json({error:"Founder sign-in with verified passkey and Google identity is required."},401);
  const schoolId=String(u.searchParams.get("schoolId")||"").trim().slice(0,80);
  const classId=String(u.searchParams.get("classId")||"").trim().slice(0,80);
  const termId=String(u.searchParams.get("termId")||"").trim().slice(0,80);
