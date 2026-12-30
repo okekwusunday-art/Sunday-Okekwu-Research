@@ -294,7 +294,7 @@ export async function onRequest(ctx){
  if(action==="edit-school-record"){
   const type=clean(b.recordType,30),recordId=clean(b.recordId,80);
   if(!recordId)return json({error:"Record ID is required."},400);
-  const roles={student:["owner","administrator","registrar"],guardian:["owner","administrator","registrar"],class:["owner","administrator","registrar"],term:["owner","administrator","registrar"],fee:["owner","administrator","registrar","bursar"]};
+  const roles={student:["owner","administrator","registrar"],guardian:["owner","administrator","registrar"],class:["owner","administrator","registrar"],term:["owner","administrator","registrar"],fee:["owner","administrator"]};
   if(!roles[type])return json({error:"This record type cannot be edited here."},400);
   if(!roles[type].includes(member.school_role))return json({error:"Your school role does not permit editing this record."},403);
   try{
