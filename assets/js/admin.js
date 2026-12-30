@@ -42,7 +42,7 @@ async function completeFounderPasskey(){if(!window.PublicKeyCredential||!navigat
 $("founderPasskeyButton").addEventListener("click",async()=>{const button=$("founderPasskeyButton"),message=$("passkeyMessage");button.disabled=true;message.textContent="Waiting for secure device verification…";try{await completeFounderPasskey();message.textContent="Passkey verified. Opening Founder Control Centre…";location.reload();}catch(error){message.textContent=error.message;button.disabled=false;}});
 async function initializeGoogle(){
  const config=await api("/api/auth?action=google-config");
- if(!config.clientId||!config.nonce)throw Error("Google sign-in configuration is incomplete. Check the Cloudflare Production Google Client ID.");
+ if(!config.clientId||!config.nonce)throw Error("Google sign-in configuration is incomplete. Check that GOOGLE_CLIENT_ID is configured for this Cloudflare Pages environment.");
  await new Promise((resolve,reject)=>{if(window.google&&google.accounts&&google.accounts.id){resolve();return;}const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;script.onload=resolve;script.onerror=()=>reject(Error("Google sign-in could not load. Check your internet connection."));document.head.appendChild(script);});
  const loginTarget=$("googleLoginButton"),bootstrapTarget=$("googleBootstrapButton");
  google.accounts.id.initialize({client_id:config.clientId,nonce:config.nonce,callback:async response=>{
