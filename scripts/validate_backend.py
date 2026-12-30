@@ -34,6 +34,7 @@ MIGRATIONS = [
     ROOT / "migrations/0027_schoolpay_automated_service_charge_settlement.sql",
     ROOT / "migrations/0028_schoolpay_webhook_retry_safety.sql",
     ROOT / "migrations/0029_founder_auth_assurance_reset.sql",
+    ROOT / "migrations/0030_founder_google_session_binding.sql",
 ]
 
 REQUIRED_TABLES = {
