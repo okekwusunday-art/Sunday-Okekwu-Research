@@ -1,5 +1,6 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+import { isSameOriginRequest } from "./_security.js";
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
@@ -24,7 +25,7 @@ async function refreshServiceChargeObligation(env,schoolId,studentId,termId,curr
 }
 export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
- const u=new URL(request.url);if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
+ const u=new URL(request.url);if(request.method!=="GET"&&!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
  const a=await account(ctx);if(!a)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
  if(request.method==="GET"&&u.searchParams.get("action")==="gke-remittance-review"){
   const roles=await env.GKE_DB.prepare("SELECT role FROM account_roles WHERE account_id=?").bind(a.id).all();
