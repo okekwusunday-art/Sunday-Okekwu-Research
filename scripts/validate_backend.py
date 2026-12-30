@@ -54,7 +54,7 @@ REQUIRED_TABLES = {
     "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
     "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
-    "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts",
+    "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts", "gke_schoolpay_affiliate_subaccounts",
 }
 
 def main():
@@ -113,6 +113,7 @@ def main():
         "gke_school_service_charge_plans": {"school_id", "term_id", "approved_obligation_minor", "previously_verified_minor", "plan_total_minor", "affiliate_rate_basis_points", "plan_status"},
         "gke_school_service_charge_instalments": {"plan_id", "instalment_number", "percentage_basis_points", "amount_minor", "due_on", "instalment_status", "provider_reference"},
         "gke_school_debit_attempts": {"plan_id", "instalment_id", "idempotency_key", "requested_amount_minor", "attempt_status"},
+        "gke_schoolpay_affiliate_subaccounts": {"affiliate_account_id", "paystack_subaccount_code", "verification_status"},
         "gke_school_debit_mandates": {"school_id", "provider_mandate_reference", "authorization_code_encrypted", "mandate_status"},
         "gke_school_service_charge_plans": {"school_id", "term_id", "approved_obligation_minor", "previously_verified_minor", "plan_total_minor", "affiliate_rate_basis_points", "plan_status"},
         "gke_school_service_charge_instalments": {"plan_id", "instalment_number", "percentage_basis_points", "amount_minor", "due_on", "instalment_status", "provider_reference"},
