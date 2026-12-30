@@ -33,6 +33,7 @@ MIGRATIONS = [
     ROOT / "migrations/0026_schoolpay_class_supplementary_remittances.sql",
     ROOT / "migrations/0027_schoolpay_automated_service_charge_settlement.sql",
     ROOT / "migrations/0028_schoolpay_webhook_retry_safety.sql",
+    ROOT / "migrations/0029_founder_auth_assurance_reset.sql",
 ]
 
 REQUIRED_TABLES = {
