@@ -58,7 +58,8 @@
  <div id="sp-gke-beneficiary-details" class="sp-section" aria-live="polite"><strong>GKE-designated receiving account</strong><p class="sp-muted">The approved receiving account is supplied securely by GKE to authorised school owners and administrators. If the account details are not visible here, do not transfer; contact GKE support for confirmation.</p></div>
  <form id="sp-gke-remittance-form" class="sp-form">
   <label>Academic term<select id="sp-gke-remittance-term" name="termId" required><option value="">Choose term</option></select></label>
-  <label>Amount transferred (NGN)<input name="amountNaira" type="number" min="0.01" step="0.01" required></label>
+  <label>Supplementary amount transferred to GKE (NGN)<input name="amountNaira" type="number" min="0.01" step="0.01" required placeholder="Enter the additional amount paid"></label>
+  <label>Allocate this supplementary payment to<select id="sp-gke-remittance-class" name="classId"><option value="">School-wide / not allocated to a class</option></select></label>
   <label>Bank / payment reference<input name="payerReference" maxlength="120" required></label>
   <label>Payment channel<select name="paymentChannel"><option value="bank_transfer">Bank transfer</option><option value="pos">POS</option><option value="other">Other approved channel</option></select></label>
   <label>Additional note (optional)<input name="evidenceNote" maxlength="500" placeholder="Optional transaction detail"></label>
