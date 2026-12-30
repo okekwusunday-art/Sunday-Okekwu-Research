@@ -2,8 +2,7 @@
   const fileInput = document.getElementById("wordpressXmlFiles");
   const importButton = document.getElementById("importWordPressXml");
   const status = document.getElementById("wordpressXmlStatus");
-  const tokenInput = document.getElementById("ownerToken");
-  if (!fileInput || !importButton || !status || !tokenInput) return;
+  if (!fileInput || !importButton || !status) return;
 
   const textOf = (node, name) => {
     const found = Array.from(node.children).find(child => child.localName === name);
@@ -54,7 +53,7 @@
   async function sendBatch(posts, sourceFile) {
     const response = await fetch("/api/import-xml", {
       method:"POST",
-      headers:{"content-type":"application/json","x-owner-token":tokenInput.value},
+      headers:{"content-type":"application/json"},
       body:JSON.stringify({posts,sourceFile})
     });
     const data = await response.json().catch(() => ({}));
@@ -64,7 +63,6 @@
 
   importButton.addEventListener("click", async () => {
     const files = Array.from(fileInput.files || []);
-    if (!tokenInput.value.trim()) { status.textContent = "Enter your private owner token in the field above. It is used only for this request."; return; }
     if (!files.length) { status.textContent = "Select the nine XML export files (000 through 008) first."; return; }
     if (files.some(file => !file.name.toLowerCase().endsWith(".xml"))) { status.textContent = "Only WordPress .xml export files are accepted."; return; }
     if (!window.confirm("Import published articles from " + files.length + " selected WordPress XML files? Existing records will be skipped. Your WordPress website and existing GKE publications will not be deleted.")) return;
