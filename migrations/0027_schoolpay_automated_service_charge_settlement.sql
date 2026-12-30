@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS gke_school_service_charge_plans (
  affiliate_account_id TEXT REFERENCES accounts(id),
  affiliate_rate_basis_points INTEGER NOT NULL DEFAULT 0 CHECK(affiliate_rate_basis_points IN (0,500)),
  mandate_id TEXT REFERENCES gke_school_debit_mandates(id),
- plan_status TEXT NOT NULL DEFAULT 'awaiting_mandate' CHECK(plan_status IN ('awaiting_mandate','scheduled','paused','completed','cancelled')),
+ plan_status TEXT NOT NULL DEFAULT 'awaiting_mandate' CHECK(plan_status IN ('awaiting_mandate','awaiting_provider','scheduled','paused','completed','cancelled')),
  approved_by TEXT NOT NULL REFERENCES accounts(id),
  approved_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
