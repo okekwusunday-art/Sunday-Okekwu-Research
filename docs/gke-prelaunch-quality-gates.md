@@ -24,6 +24,13 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] The 2% GKE service charge and 50/30/20 schedule reconcile to the underlying fee ledger.
 - [ ] Affiliate commission is 5% of GKE service-charge funds actually received, not merely assessed or scheduled.
 
+## Term-by-term service-charge calculation
+- [x] Each term's 2% obligation is calculated independently from that term's active/adjusted fee assessments.
+- [x] Settlement plans are unique by school, term and currency; Term 2 may therefore have a different obligation from Term 1.
+- [x] Each term's 50% / 30% / 20% instalments are calculated from that term's own outstanding balance, after verified remittances for that same term.
+- [ ] Authenticated preview test: create two terms with different assessed totals, approve each plan, and reconcile both term ledgers independently.
+- [ ] Verify manual remittances and automated debits reduce only the matching term's outstanding balance.
+
 ## Payment safety
 - [ ] Direct Debit provider approval and production credentials are verified with Paystack.
 - [ ] Webhook signature, reference, amount, currency and duplicate-event checks pass.
