@@ -29,6 +29,7 @@ jobs:
             node --input-type=module --check < "$file"
           done
           node --input-type=module --check < service-worker.js
+          node --input-type=module --check < workers/schoolpay-collector.js
           python3 -m json.tool manifest.json >/dev/null
           python3 - <<'PY'
           from pathlib import Path
@@ -58,7 +59,9 @@ jobs:
           assert "gke_school_debit_mandates" in health and "gke_school_service_charge_instalments" in health, "Health diagnostics omit settlement tables"
           assert "initiate-school-bank-mandate" in school_api and "customer/authorization/initialize" in school_api, "SchoolPay Paystack mandate initiation is missing"
           assert "customer/authorization/verify/" in mandate_callback and "mandate_status" in mandate_callback, "SchoolPay mandate callback verification is missing"
-          assert "direct_debit.authorization.active" in paystack_schoolpay_webhook and "x-paystack-signature" in paystack_schoolpay_webhook, "Signed Paystack Direct Debit webhook handling is missing"
+          assert "direct_debit.authorization.active" in paystack_schoolpay_webhook and "paystack-signature" in paystack_schoolpay_webhook, "Signed Paystack Direct Debit webhook handling is missing"
+          assert "charge.success" in paystack_schoolpay_webhook and "charge.failed" in paystack_schoolpay_webhook, "SchoolPay debit result webhooks are missing"
+          assert "GKE_SCHOOLPAY_SPLIT_APPROVED" in Path("workers/schoolpay-collector.js").read_text(encoding="utf-8"), "SchoolPay collector must remain gated on Paystack split approval"
           assert "sp-gke-automated-plan-form" in school_page and "sp-gke-automated-plan-form" in school_js, "SchoolPay exact-date instalment controls are missing"
           assert "cls.due+=Number(r.obligation_minor||0)" in school_js, "SchoolPay must aggregate the stored student-level 2% obligations"
           assert "SUM(CASE WHEN source_type='assessment' THEN debit_minor ELSE 0 END) AS assessed_minor" in parent_api, "Parent statement assessed-fee total must exclude refunds and adjustments"
@@ -79,6 +82,10 @@ jobs:
           from pathlib import Path
           import tomllib
           config = tomllib.loads(Path("wrangler.toml").read_text(encoding="utf-8"))
+          collector = tomllib.loads(Path("wrangler.schoolpay-collector.toml").read_text(encoding="utf-8"))
+          assert collector.get("name") == "gke-schoolpay-collector", "SchoolPay collector worker name is missing"
+          assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in collector.get("d1_databases", [])), "SchoolPay collector D1 binding is missing"
+          assert collector.get("triggers", {}).get("crons") == ["0 8 * * *"], "SchoolPay collector must run at 09:00 Lagos time"
           assert config.get("pages_build_output_dir") == ".", "Pages output must be repository root"
           assert "nodejs_compat" in config.get("compatibility_flags", []), "WebAuthn runtime compatibility flag is missing"
           databases = config.get("d1_databases", [])
