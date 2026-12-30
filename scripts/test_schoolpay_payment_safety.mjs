@@ -30,7 +30,7 @@ assert.match(migration, /last_error TEXT/);
 assert.ok(webhook.includes("processing_status='processed'"));
 assert.ok(webhook.includes("processing_status='failed'"));
 assert.ok(webhook.includes("received_at<strftime('%Y-%m-%dT%H:%M:%fZ','now','-5 minutes')"));
-assert.ok(webhook.includes("AND a.provider_reference=? AND i.provider_reference=?"));
+assert.ok(webhook.includes("WHERE a.provider_reference=? AND i.provider_reference=?"), "Webhook must match both the debit-attempt and instalment provider references");
 assert.ok(webhook.includes("amount===Number(attempt.requested_amount_minor)"));
 assert.ok(webhook.includes("manual_reconciliation_required"));
 assert.ok(webhook.includes("schoolpay_debit_confirmed"));
