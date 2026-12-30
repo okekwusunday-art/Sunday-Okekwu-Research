@@ -232,3 +232,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--teal)!important;outli
 }
 .brand strong{color:#fff!important}
 .brand small{color:#ead7a2!important}
+
+/* GKE Knowledge and Innovation Limited — approved emblem */
+.site-header .brand-mark{width:52px;height:44px;flex:0 0 52px;border:0;background:#14243a url("data:image/jpeg;base64,REPLACE_BASE64") center/contain no-repeat;color:transparent;font-size:0;line-height:0;overflow:hidden}
+.brand-mark{border-radius:2px}
