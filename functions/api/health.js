@@ -124,7 +124,9 @@ export async function onRequestGet({ env }) {
         transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing",
         phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing",
         paystackSecretKey: env.PAYSTACK_SECRET_KEY ? "configured" : "missing",
-        paystackWebhookSigningSecret: env.PAYSTACK_WEBHOOK_SECRET ? "configured" : "missing",
+        paystackWebhookSigningSecret: env.PAYSTACK_SECRET_KEY ? "configured" : "missing",
+        paystackDirectDebit: String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
+        paystackSchoolpayAutoDebit: String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
         paystackProviderStatus: paystackProvider ? paystackProvider.provider_status : "not_registered",
         paystackProviderSecretsFlag: paystackProvider && Number(paystackProvider.secrets_configured) === 1 ? "configured" : "not_configured",
         nigeriaOnlineCheckout: nigeriaCheckout && Number(nigeriaCheckout.checkout_enabled) === 1 ? "enabled" : "disabled"
