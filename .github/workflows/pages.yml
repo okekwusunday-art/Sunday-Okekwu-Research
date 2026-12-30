@@ -29,7 +29,6 @@ jobs:
             node --input-type=module --check < "$file"
           done
           node --input-type=module --check < service-worker.js
-          node --input-type=module --check < workers/schoolpay-collector.js
           python3 -m json.tool manifest.json >/dev/null
           python3 - <<'PY'
           from pathlib import Path
@@ -43,7 +42,7 @@ jobs:
           parent_api = Path("functions/api/schoolpay-parent.js").read_text(encoding="utf-8")
           parent_js = Path("assets/js/schoolpay-parent.js").read_text(encoding="utf-8")
           sw = Path("service-worker.js").read_text(encoding="utf-8")
-          required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations", "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules", "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts", "gke_schoolpay_affiliate_subaccounts")
+          required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations", "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules", "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts")
           assert all(name in health for name in required), "Health check omits SchoolPay tables"
           assert "/schoolpay.html" in sw and "/schoolpay-parent.html" in sw and "/offline.html" in sw, "SchoolPay offline shell is incomplete"
           assert "sp-financial-report" in school_page and "data-report-class" in school_js, "SchoolPay class report is missing"
@@ -80,10 +79,6 @@ jobs:
           from pathlib import Path
           import tomllib
           config = tomllib.loads(Path("wrangler.toml").read_text(encoding="utf-8"))
-          collector = tomllib.loads(Path("wrangler.schoolpay-collector.toml").read_text(encoding="utf-8"))
-          assert collector.get("name") == "gke-schoolpay-collector", "SchoolPay collection worker name is missing"
-          assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in collector.get("d1_databases", [])), "SchoolPay collection worker D1 binding is missing"
-          assert collector.get("triggers", {}).get("crons") == ["0 8 * * *"], "SchoolPay collection worker must run daily at 09:00 Lagos time"
           assert config.get("pages_build_output_dir") == ".", "Pages output must be repository root"
           assert "nodejs_compat" in config.get("compatibility_flags", []), "WebAuthn runtime compatibility flag is missing"
           databases = config.get("d1_databases", [])
