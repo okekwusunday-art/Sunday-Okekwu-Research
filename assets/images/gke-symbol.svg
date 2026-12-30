@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="GKE geometric emblem">
+  <path d="M64 5 112 32.5v55L64 115 16 87.5v-55L64 5Z" fill="none" stroke="#c7a45a" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M84 38.5 64 27 36 43v42l28 16 28-16V61H63v16h11v-3l-10 6-12-7V52l12-7 12 7 8-13Z" fill="#f7f4ec"/>
+  <path d="M27 31c15-13 36-18 56-12M100 97c-15 13-36 18-56 12" fill="none" stroke="#c7a45a" stroke-width="4" stroke-linecap="round"/>
+  <path d="M83 15 95 18 87 28M45 113 33 110 41 100" fill="none" stroke="#c7a45a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

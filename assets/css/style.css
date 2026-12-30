@@ -155,3 +155,80 @@ input:focus,select:focus,textarea:focus{border-color:var(--teal)!important;outli
 #artisanAdministration .notice{background:#edf2f3}
 #commissionSettings{background:#f8fafb}
 @media(max-width:760px){.site-header{border-bottom-width:2px}.hero,.page-hero,.local-hero{background:linear-gradient(145deg,#14243a 0%,#203a56 100%)}}
+
+
+/* GKE Knowledge and Innovation Limited — unified corporate identity */
+:root{
+  --navy:#101d35;
+  --navy2:#192b49;
+  --gold:#c7a45a;
+  --gold-light:#ead7a2;
+  --ivory:#f7f4ec;
+  --paper:#fffefa;
+  --ink:#202a39;
+  --muted:#687386;
+  --line:#e7e2d7;
+  --teal:#245c5a;
+  --teal-light:#e8f1ef;
+}
+.site-header{
+  background:linear-gradient(105deg,#0d192e 0%,#172946 72%,#1d3452 100%);
+  border-bottom:1px solid rgba(199,164,90,.55);
+}
+.brand{gap:13px;min-width:0}
+.brand-mark{
+  width:48px;height:48px;flex:0 0 48px;
+  border:0!important;border-radius:0;
+  background:url('/assets/images/gke-symbol.svg') center/contain no-repeat;
+  color:transparent!important;font-size:0!important;
+}
+.brand strong{
+  color:#fff;font-family:var(--sans);font-size:13px;
+  font-weight:800;letter-spacing:.075em;
+}
+.brand small{
+  color:var(--gold-light)!important;font-size:0!important;
+  line-height:1.35;letter-spacing:.105em;
+}
+.brand small::before{
+  content:"GKE KNOWLEDGE AND INNOVATION LIMITED";
+  display:block;font-size:9px;font-weight:700;
+}
+.nav{gap:clamp(12px,1.55vw,25px)}
+.nav a:hover,.footer-links a:hover{color:var(--gold-light)}
+.hero,.page-hero,.local-hero,.cta-section{
+  background:linear-gradient(118deg,#0d192e 0%,#172946 66%,#203b58 100%);
+}
+.button-gold{
+  background:linear-gradient(135deg,#dfc27b,#c7a45a);
+  color:#142238;border-color:#c7a45a;
+}
+.button-gold:hover{background:#ead7a2;border-color:#ead7a2;color:#101d35}
+.site-footer{
+  background:#0d192e;border-top:3px solid #c7a45a;
+}
+.site-footer::after{
+  content:"GKE KNOWLEDGE AND INNOVATION LIMITED  ·  GLOBAL KNOWLEDGE EXCHANGE  ·  KNOWLEDGE TODAY. A BETTER TOMORROW.";
+  display:block;max-width:1180px;margin:18px auto 0;padding:16px 24px 0;
+  border-top:1px solid rgba(199,164,90,.25);
+  color:#ead7a2;font-size:9px;font-weight:700;
+  letter-spacing:.12em;text-align:center;
+}
+.page-hero .eyebrow,.hero .eyebrow{color:#ead7a2}
+.contact-card,.research-card,.book-card,.migration-panel,.affiliate-panel{
+  border-radius:8px;
+}
+@media(max-width:800px){
+  .brand-mark{width:42px;height:42px;flex-basis:42px}
+  .brand strong{font-size:11px}
+  .brand small::before{font-size:8px;letter-spacing:.065em}
+  .site-footer::after{font-size:8px;line-height:1.8}
+}
+
+/* Keep the same corporate masthead on public, school and account workspaces. */
+.site-header{
+  background:linear-gradient(105deg,#0d192e 0%,#172946 72%,#1d3452 100%)!important;
+  color:#fff!important;border-bottom:1px solid rgba(199,164,90,.55)!important;
+}
+.brand strong{color:#fff!important}
+.brand small{color:#ead7a2!important}
