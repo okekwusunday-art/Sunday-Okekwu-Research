@@ -1,7 +1,7 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 import { getFounder, isSameOriginRequest } from "./_security.js";
-import { splitMinorUnits, calculateServiceChargeMinor } from "./_schoolpay-math.mjs";
+import { splitMinorUnits } from "./_schoolpay-math.mjs";
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
@@ -388,7 +388,7 @@ export async function onRequest(ctx){
   affectedChargeCurrencies.add(effectiveTerm+"|"+fee.currency);count++;}
   for(const key of affectedChargeCurrencies){const [chargeTerm,chargeCurrency]=key.split("|");batch.push(...serviceChargeRefreshStatements(env.GKE_DB,schoolId,studentId,chargeTerm,chargeCurrency,a.id));}
   if(batch.length)batch.push(env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'student_fees_assessed','student',?,?)").bind(id(),schoolId,a.id,studentId,JSON.stringify({termId,feeCount:count,serviceChargeRate:0.02,serviceChargeAppliesTo:"all_assessed_school_charges",feeItemIds:(fees.results||[]).map(x=>x.id)})));
-  if(batch.length)await env.GKE_DB.batch(batch);
+  if(batch.length){try{await env.GKE_DB.batch(batch);}catch{return json({error:"Fee assessment and its GKE service-charge update were not committed. No partial update was accepted; review the record and retry."},409);}}
   return json({ok:true,assessedFeeCount:count,serviceChargeRecalculated:true,message:"School charges assessed. The separate GKE 2% obligation was recalculated from all active assessed charges for this student and term; no GKE amount was added to the student ledger."});
  }
  return json({error:"Unknown SchoolPay action."},404);
