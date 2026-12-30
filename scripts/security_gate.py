@@ -94,6 +94,21 @@ for header in ("X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "
 assert "HttpOnly" in auth and "Secure" in auth and "SameSite=Lax" in auth
 assert "Max-Age=86400" in auth and "+1 day" in auth, "New session lifetime is not 24 hours"
 
+
+# Founder Google authentication is only a pre-authentication step. WebAuthn must
+# complete against the same account before a privileged session is marked verified.
+assert 'const founderToken=await createSession(ctx,account.id,false);' in auth, "Google OAuth callback must not bypass Founder passkey verification"
+assert 'const token=await createSession(ctx,account.id,false);' in auth, "Google identity alone must not create a verified Founder session"
+assert 'founder-passkey-enrol-options' in auth and 'founder-passkey-register-verify' in auth, "Initial Founder passkey enrolment is incomplete"
+assert 'founder-passkey-options' in auth and 'founder-passkey-verify' in auth, "Founder passkey authentication is incomplete"
+assert 'UPDATE auth_sessions SET founder_mfa_verified=1' in auth, "Founder session is not promoted only after passkey verification"
+assert 'founder_mfa_verified=0' in (Path("migrations/0029_founder_auth_assurance_reset.sql").read_text(encoding="utf-8")), "Pre-existing Founder sessions are not invalidated"
+founder_page = Path("admin.html").read_text(encoding="utf-8")
+founder_browser = Path("assets/js/admin.js").read_text(encoding="utf-8")
+assert 'id="passkeyPanel"' in founder_page and 'id="founderPasskeyButton"' in founder_page, "Founder passkey UI is missing"
+assert 'navigator.credentials.get' in founder_browser and 'navigator.credentials.create' in founder_browser, "Founder browser does not perform WebAuthn authentication and registration"
+
+print("PASS Google plus WebAuthn Founder authentication and pre-existing session invalidation")
 print("PASS founder Google identity, role, session and legacy-token security gates")
 print("PASS same-origin mutation controls and API response security headers")
 print("PASS 24-hour HttpOnly Secure founder session policy")
