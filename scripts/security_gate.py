@@ -18,7 +18,7 @@ for required in (
 
 # Every legacy token-based administrative route must now use the shared
 # verified Google session guard.
-for name in ("articles.js", "import.js", "import-xml.js", "publications.js"):
+for name in ("articles.js", "import.js", "import-xml.js", "publications.js", "articles/import.js", "articles/publish.js"):
     source = (API / name).read_text(encoding="utf-8")
     assert 'from "./_security.js"' in source, f"{name} does not use shared security"
     assert "getFounder" in source, f"{name} does not verify a founder session"
@@ -29,7 +29,7 @@ for name in ("articles.js", "import.js", "import-xml.js", "publications.js"):
 # Mutating endpoints must reject missing, cross-origin and cross-site requests.
 assert 'if (!origin || origin !== expected) return false;' in security
 assert 'fetchSite !== "same-origin"' in security
-for name in ("import.js", "import-xml.js", "publications.js"):
+for name in ("import.js", "import-xml.js", "publications.js", "articles/import.js", "articles/publish.js"):
     source = (API / name).read_text(encoding="utf-8")
     assert "isSameOriginRequest(request)" in source, f"{name} lacks strict origin validation"
 
