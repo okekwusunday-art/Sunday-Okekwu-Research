@@ -69,6 +69,9 @@ export async function onRequest(ctx){
  if(request.method==="POST"&&action==="initialize"){
   if(!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
   const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)return json({error:"Paystack is not configured yet. Add PAYSTACK_SECRET_KEY in Cloudflare Pages secrets."},503);
+  const provider=await env.GKE_DB.prepare("SELECT provider_status,secrets_configured FROM gke_payment_providers WHERE lower(provider_name)='paystack' LIMIT 1").first();
+  const country=await env.GKE_DB.prepare("SELECT checkout_enabled FROM gke_country_profiles WHERE country_code='NG'").first();
+  if(!provider||provider.provider_status!=="approved"||Number(provider.secrets_configured)!==1||!country||Number(country.checkout_enabled)!==1)return json({error:"Paystack checkout is safely disabled until the provider is approved, its production secrets are configured and Nigeria checkout is enabled by the Founder."},503);
   let b;try{b=await request.json()}catch{return json({error:"Send valid JSON."},400);}
   const publicationId=clean(b.publicationId,100),email=clean(b.email,254).toLowerCase(),affiliateCode=clean(b.affiliateCode,64);
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"Enter a valid email address for your receipt."},400);
