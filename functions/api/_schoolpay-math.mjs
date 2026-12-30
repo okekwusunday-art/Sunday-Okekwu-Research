@@ -22,3 +22,12 @@ export function splitMinorUnits(total) {
 
   return parts.map(Number);
 }
+
+// Calculate the separate 2% school-owner service-charge obligation in minor units.
+// Integer arithmetic implements nearest-minor-unit rounding without floating-point drift.
+export function calculateServiceChargeMinor(assessedMinor) {
+  if (!Number.isSafeInteger(assessedMinor) || assessedMinor < 0) {
+    throw new TypeError("Assessed total must be a non-negative safe integer.");
+  }
+  return Number((BigInt(assessedMinor) * 200n + 5000n) / 10000n);
+}
