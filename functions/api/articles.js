@@ -1,6 +1,6 @@
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
-const owner=({request,env})=>Boolean(env.GKE_OWNER_TOKEN)&&request.headers.get("x-owner-token")===env.GKE_OWNER_TOKEN;
+import { getFounder } from "./_security.js";
 function unpack(r){let categories=[],tags=[],metadata={};try{categories=JSON.parse(r.categories_json||"[]")}catch{}try{tags=JSON.parse(r.tags_json||"[]")}catch{}try{metadata=JSON.parse(r.metadata_json||"{}")}catch{}return{id:r.id,title:r.title,content:r.content_html,excerpt:r.excerpt,originalDate:r.original_date,modifiedDate:r.modified_date,author:r.original_author,type:r.content_type,status:r.publication_status,source:r.source_name,sourcePlatform:r.source_platform,slug:r.slug,url:r.original_url,guid:r.guid,categories,tags,metadata,importedAt:r.imported_at,publishedAt:r.published_at};}
 function fromWordPress(post){
  const rendered=value=>typeof value==="string"?value:(value&&typeof value.rendered==="string"?value.rendered:"");
@@ -21,7 +21,7 @@ async function publicWordPressArchive(page=1, perPage=20){
 export async function onRequestGet(ctx){
  const {env}=ctx;if(!env.GKE_DB)return reply({error:"Database is not configured."},503);
  const requestUrl=new URL(ctx.request.url);
- const isOwner=owner(ctx);const status=isOwner?(requestUrl.searchParams.get("status")||"all"):"published";
+ const founder=await getFounder(ctx);const isOwner=!!founder;const status=isOwner?(requestUrl.searchParams.get("status")||"all"):"published";
  const archivePage=Math.max(1,Math.min(1000,Number.parseInt(requestUrl.searchParams.get("page")||"1",10)||1));
  const archivePerPage=Math.max(1,Math.min(100,Number.parseInt(requestUrl.searchParams.get("per_page")||"20",10)||20));
  let query="SELECT * FROM imported_articles";let binds=[];
