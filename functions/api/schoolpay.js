@@ -107,7 +107,7 @@ export async function onRequest(ctx){
   const affiliate=await env.GKE_DB.prepare("SELECT affiliate_account_id FROM gke_schools WHERE id=?").bind(schoolId).first();
   const planId=id(),first=Math.round(remaining*.5),second=Math.round(remaining*.3),third=remaining-first-second;
   if(first+second+third!==remaining||first<1||second<1||third<1)return json({error:"The outstanding amount cannot be divided into three positive instalments in minor currency units."},400);
-  const planStatus=mandate?"scheduled":"awaiting_mandate";
+  const planStatus=mandate?"awaiting_provider":"awaiting_mandate";
   const statements=[env.GKE_DB.prepare("INSERT INTO gke_school_service_charge_plans(id,school_id,term_id,currency,approved_obligation_minor,previously_verified_minor,plan_total_minor,affiliate_account_id,affiliate_rate_basis_points,mandate_id,plan_status,approved_by) VALUES(?,?,?,'NGN',?,?,?,?,?,?,?,?)").bind(planId,schoolId,termId,approvedObligation,previouslyVerified,remaining,affiliate?.affiliate_account_id||null,affiliate?.affiliate_account_id?500:0,mandate?.id||null,planStatus,a.id)];
   const parts=[{number:1,bps:5000,amount:first,date:dates[0]},{number:2,bps:3000,amount:second,date:dates[1]},{number:3,bps:2000,amount:third,date:dates[2]}];
   for(const part of parts)statements.push(env.GKE_DB.prepare("INSERT INTO gke_school_service_charge_instalments(id,plan_id,school_id,term_id,instalment_number,percentage_basis_points,amount_minor,due_on,provider_reference) VALUES(?,?,?,?,?,?,?,?,?)").bind(id(),planId,schoolId,termId,part.number,part.bps,part.amount,part.date,"GKE-SC-"+planId.slice(0,8)+"-"+part.number));
