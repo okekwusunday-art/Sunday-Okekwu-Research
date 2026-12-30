@@ -1,4 +1,5 @@
 import { generateRegistrationOptions, verifyRegistrationResponse, generateAuthenticationOptions, verifyAuthenticationResponse } from "@simplewebauthn/server";
+import { isSameOriginRequest } from "./_security.js";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200,extra={})=>{const headers=new Headers(H);for(const [k,v] of Object.entries(extra)){if(k.toLowerCase()==="set-cookie"&&Array.isArray(v)){for(const item of v)headers.append("set-cookie",item);}else headers.set(k,v);}return new Response(JSON.stringify(d),{status:s,headers});};
 const enc=new TextEncoder();
@@ -45,6 +46,7 @@ async function googleIdentity(token,clientId,nonce){
 
 
 export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Account database is unavailable."},503);const founderEmail=String(env.GKE_FOUNDER_EMAIL||"okekwusunday@gmail.com").trim().toLowerCase();const ownerCount=async()=>{const row=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM account_roles WHERE role='owner'").first();return Number(row?.n||0);};const u=new URL(request.url),action=u.searchParams.get("action")||"me";
+if(request.method==="POST"&&!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
 
 if(request.method==="GET"&&action==="google-callback"){
  const raw=readCookie(request,oauthCookieName),parts=raw.split(".");
