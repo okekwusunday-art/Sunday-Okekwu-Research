@@ -1,6 +1,7 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
 import { getFounder, isSameOriginRequest } from "./_security.js";
+import { splitMinorUnits } from "./_schoolpay-math.mjs";
 const enc=new TextEncoder(),id=()=>crypto.randomUUID();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
@@ -124,7 +125,7 @@ export async function onRequest(ctx){
   if(!Number.isSafeInteger(approvedObligation)||!Number.isSafeInteger(previouslyVerified)||remaining<3)return json({error:"There is no outstanding service-charge amount large enough to create three positive instalments."},400);
   const mandate=await env.GKE_DB.prepare("SELECT id FROM gke_school_debit_mandates WHERE school_id=? AND mandate_status='active' ORDER BY updated_at DESC LIMIT 1").bind(schoolId).first();
   const affiliate=await env.GKE_DB.prepare("SELECT affiliate_account_id FROM gke_schools WHERE id=?").bind(schoolId).first();
-  const planId=id(),first=Math.round(remaining*.5),second=Math.round(remaining*.3),third=remaining-first-second;
+  const planId=id(),[first,second,third]=splitMinorUnits(remaining);
   if(first+second+third!==remaining||first<1||second<1||third<1)return json({error:"The outstanding amount cannot be divided into three positive instalments in minor currency units."},400);
   const planStatus=mandate?"awaiting_provider":"awaiting_mandate";
   const statements=[env.GKE_DB.prepare("INSERT INTO gke_school_service_charge_plans(id,school_id,term_id,currency,approved_obligation_minor,previously_verified_minor,plan_total_minor,affiliate_account_id,affiliate_rate_basis_points,mandate_id,plan_status,approved_by) VALUES(?,?,?,'NGN',?,?,?,?,?,?,?,?)").bind(planId,schoolId,termId,approvedObligation,previouslyVerified,remaining,affiliate?.affiliate_account_id||null,affiliate?.affiliate_account_id?500:0,mandate?.id||null,planStatus,a.id)];
