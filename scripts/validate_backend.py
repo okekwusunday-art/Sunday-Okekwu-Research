@@ -80,7 +80,7 @@ def main():
     expected_columns = {
         "accounts": {"id", "email", "display_name", "account_status", "email_verified_at", "recovery_email", "phone_e164", "phone_verified_at"},
         "password_credentials": {"account_id", "password_salt", "password_hash", "iterations"},
-        "auth_sessions": {"token_hash", "account_id", "expires_at", "founder_mfa_verified"},
+        "auth_sessions": {"token_hash", "account_id", "expires_at", "founder_mfa_verified", "auth_provider"},
         "founder_passkeys": {"account_id", "credential_id", "credential_public_key", "sign_count", "transports"},
         "founder_auth_flows": {"account_id", "challenge", "purpose", "origin", "rp_id", "passkey_verified", "expires_at", "consumed_at", "registration_mode"},
         "phone_verification_challenges": {"id", "phone_e164", "request_fingerprint", "otp_hash", "attempts", "expires_at", "verified_at", "consumed_at"},
@@ -141,14 +141,14 @@ def main():
         "Google identity token verification": "googleIdentity(credential" in auth_source,
         "Google nonce cookie validation": "nonce!==cookieNonce" in auth_source,
         "Founder role required for Google access": "role IN ('owner','administrator')" in auth_source,
-        "Google-authenticated Founder session issuance": "createSession(ctx,account.id,true)" in auth_source,
+        "Google pre-authentication session issuance": 'createSession(ctx,account.id,false,"google")' in auth_source,
         "password-only Founder login blocked": "Founder access requires authorised Google sign-in" in auth_source,
-        "Founder API middleware assurance": "founder_mfa_verified" in middleware_source,
+        "Founder API middleware assurance": "founder_mfa_verified" in middleware_source and "auth_provider" in middleware_source,
         "admin endpoint assurance": "getFounder(ctx)" in founder_admin_source,
         "sales endpoint assurance": "getFounder(ctx)" in sales_admin_source,
         "consolidated payments endpoint assurance": "getFounder(ctx)" in payments_admin_source,
         "browser Google Identity Services": "google.accounts.id.initialize" in founder_ui_source and "google.accounts.id.renderButton" in founder_ui_source,
-        "Founder UI has no mandatory WebAuthn ceremony": "navigator.credentials.get" not in founder_ui_source and "navigator.credentials.create" not in founder_ui_source,
+        "Founder UI requires WebAuthn authentication and enrolment": "navigator.credentials.get" in founder_ui_source and "navigator.credentials.create" in founder_ui_source,
     }
     failed_security = [name for name, passed in security_requirements.items() if not passed]
     if failed_security:
