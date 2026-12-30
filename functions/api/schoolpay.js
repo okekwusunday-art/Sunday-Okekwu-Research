@@ -96,6 +96,8 @@ export async function onRequest(ctx){
   const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();
   if(!secret)return json({error:"Paystack secret credentials are not configured. No bank-authorisation request was sent."},503);
   const active=await env.GKE_DB.prepare("SELECT id FROM gke_school_debit_mandates WHERE school_id=? AND mandate_status='active' LIMIT 1").bind(schoolId).first();
+  const unmandatedPlan=await env.GKE_DB.prepare("SELECT id FROM gke_school_service_charge_plans WHERE school_id=? AND plan_status='awaiting_mandate' ORDER BY created_at DESC LIMIT 1").bind(schoolId).first();
+  if(!active&&!unmandatedPlan)return json({error:"Approve the exact 50% / 30% / 20% settlement plan first. The bank mandate is then authorised once for that agreed collection arrangement."},409);
   const pendingMandate=await env.GKE_DB.prepare("SELECT id FROM gke_school_debit_mandates WHERE school_id=? AND mandate_status='pending' LIMIT 1").bind(schoolId).first();
   if(pendingMandate)return json({error:"A bank-authorisation request is already pending for this school. Complete that Paystack request or contact GKE support before starting another."},409);
   if(active)return json({ok:true,alreadyActive:true,message:"This school already has an active bank authorisation."});
