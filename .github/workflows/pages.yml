@@ -25,7 +25,7 @@ jobs:
       - name: Test SchoolPay instalment apportionment
         run: |
           node --input-type=module - <<'JS'
-          import { splitMinorUnits } from "./functions/api/_schoolpay-math.mjs";
+          import { splitMinorUnits, calculateServiceChargeMinor } from "./functions/api/_schoolpay-math.mjs";
           for (let total = 3; total <= 100000; total += 1) {
             const parts = splitMinorUnits(total);
             if (parts.length !== 3 || parts.some(value => !Number.isSafeInteger(value) || value < 1)) {
@@ -45,6 +45,23 @@ jobs:
               throw new Error("Large-total allocation failed for " + total + ": " + parts.join("/"));
             }
           }
+          for (let assessed = 0; assessed <= 100000; assessed += 1) {
+            const expected = Number((BigInt(assessed) * 200n + 5000n) / 10000n);
+            const actual = calculateServiceChargeMinor(assessed);
+            if (actual !== expected) throw new Error("2% service-charge calculation mismatch for " + assessed);
+          }
+          for (const assessed of [1000000000, 1000000000000, Number.MAX_SAFE_INTEGER]) {
+            const expected = Number((BigInt(assessed) * 200n + 5000n) / 10000n);
+            if (calculateServiceChargeMinor(assessed) !== expected) {
+              throw new Error("Large 2% service-charge calculation mismatch for " + assessed);
+            }
+          }
+          for (const invalid of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+            let rejected = false;
+            try { calculateServiceChargeMinor(invalid); } catch { rejected = true; }
+            if (!rejected) throw new Error("Invalid assessed amount was accepted: " + invalid);
+          }
+          console.log("PASS exact 2% service-charge calculation for 0..100000 and large safe-integer totals");
           console.log("PASS exact positive 50/30/20 allocation for 3..100000 and large safe-integer totals");
           JS
       - name: Validate D1 migrations
