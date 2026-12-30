@@ -90,6 +90,18 @@ export async function onRequest(ctx){
  }
  const schoolId=clean(b.schoolId,80);if(!schoolId)return json({error:"School ID is required."},400);
  const member=await membership(env,schoolId,a.id,["owner","administrator","registrar","bursar"]);if(!member)return json({error:"You do not have permission to manage this school."},403);
+ if(action==="initiate-school-bank-mandate"){
+  if(member.school_role!=="owner")return json({error:"Only the registered school owner can authorise the school bank mandate."},403);
+  if(String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()!=="true")return json({error:"Paystack Direct Debit has not yet been enabled for GKE's merchant account. School registration can continue, but bank authorisation is not available until Paystack approves the feature."},503);
+  const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();
+  if(!secret)return json({error:"Paystack secret credentials are not configured. No bank-authorisation request was sent."},503);
+  const active=await env.GKE_DB.prepare("SELECT id FROM gke_school_debit_mandates WHERE school_id=? AND mandate_status='active' LIMIT 1").bind(schoolId).first();
+  if(active)return json({ok:true,alreadyActive:true,message:"This school already has an active bank authorisation."});
+  const callbackUrl=new URL("/api/schoolpay-mandate-callback",request.url).toString();
+  let providerResponse;try{const response=await fetch("https://api.paystack.co/customer/authorization/initialize",{method:"POST",headers:{"Authorization":"Bearer "+secret,"Content-Type":"application/json"},body:JSON.stringify({email:a.email,channel:"direct_debit",callback_url:callbackUrl,use_hosted_url:true})});providerResponse=await response.json();if(!response.ok||!providerResponse.status||!providerResponse.data?.redirect_url||!providerResponse.data?.reference)throw new Error("Paystack did not return a valid authorisation request.");}catch(error){return json({error:"Paystack could not initialise the bank mandate. "+clean(error.message,180)},502);}
+  const mandateId=id(),reference=clean(providerResponse.data.reference,120);
+  try{await env.GKE_DB.prepare("INSERT INTO gke_school_debit_mandates(id,school_id,provider,provider_mandate_reference,authorization_code_encrypted,customer_email,mandate_status,currency) VALUES(?,?,'paystack',?,NULL,?,'pending','NGN')").bind(mandateId,schoolId,reference,a.email).run();await audit(env,schoolId,a.id,"school_direct_debit_mandate_initiated","gke_school_debit_mandate",mandateId,{provider:"paystack",reference});return json({ok:true,redirectUrl:providerResponse.data.redirect_url,reference,message:"Paystack bank authorisation has been initiated. The school owner must complete the hosted approval process. GKE will not enable collection until Paystack confirms the mandate is active."},201);}catch{return json({error:"Paystack created an authorisation request, but GKE could not save its reference. Contact GKE support before starting another request."},500);}
+ }
  if(action==="create-gke-settlement-plan"){
   if(member.school_role!=="owner")return json({error:"Only the registered school owner can approve the GKE service-charge settlement plan."},403);
   const termId=clean(b.termId,80),dates=[clean(b.firstDueOn,10),clean(b.secondDueOn,10),clean(b.thirdDueOn,10)];
