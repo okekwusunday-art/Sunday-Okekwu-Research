@@ -67,10 +67,10 @@ for path in (Path("migration.html"), Path("assets/js/migration.js"), Path("asset
 # Existing founder admin APIs must require a verified session and role.
 for name in ("admin.js", "admin-sales.js", "admin-schoolpay.js", "admin-payments.js", "support-ai.js", "submissions.js"):
     source = (API / name).read_text(encoding="utf-8")
-    if name in ("admin.js", "admin-sales.js", "admin-schoolpay.js", "admin-payments.js"): 
+    if name in ("admin.js", "admin-sales.js", "admin-schoolpay.js", "admin-payments.js", "support-ai.js"): 
         assert "getFounder(ctx)" in source, f"{name} does not use the shared exact Founder identity guard"
     elif name == "submissions.js":
-        assert "Number(a.founder_mfa_verified)!==1" in source, "submissions.js does not reject unverified founder sessions"
+        assert "getFounder(ctx)" in source, "submissions.js does not use the shared exact Founder identity guard"
         assert '["owner","administrator"]' in source, "submissions.js does not enforce an administrator role"
     else:
         assert "founder_mfa_verified=1" in source or "founder_mfa_verified = 1" in source, f"{name} does not require founder-verified session state"
