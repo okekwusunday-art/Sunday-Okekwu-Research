@@ -1,11 +1,11 @@
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
-const auth=({request,env})=>Boolean(env.GKE_OWNER_TOKEN)&&request.headers.get("x-owner-token")===env.GKE_OWNER_TOKEN;
+import { getFounder, isSameOriginRequest } from "../_security.js";
 const text=(v,max=200000)=>String(v??"").slice(0,max);
 const arr=v=>JSON.stringify(Array.isArray(v)?v:[]);
 export async function onRequestPost(ctx){
  const {request,env}=ctx;
- if(!auth(ctx))return reply({error:"Owner authentication failed. Configure the private GKE_OWNER_TOKEN secret and enter it in the migration centre."},401);
+ const founder=await getFounder(ctx);\n if(!founder)return reply({error:"Verified Founder Google sign-in is required."},401);\n if(!isSameOriginRequest(request))return reply({error:"Request origin rejected."},403);
  if(!env.GKE_DB)return reply({error:"Database binding GKE_DB is not connected."},503);
  let body;try{body=await request.json()}catch{return reply({error:"Request must contain valid JSON."},400)}
  const records=body.records;
