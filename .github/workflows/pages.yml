@@ -58,6 +58,8 @@ jobs:
           assert "payment_received_from,payment_method" in parent_api and "Receipt / reference" in parent_js, "Parent statement payment attribution is incomplete"
           assert "data.amount=Math.round(naira*100)" in school_js and 'name="amountNaira"' in school_page, "School fee entry must convert naira to kobo consistently"
           assert '!termId||!Number.isSafeInteger(amount)' in school_api and 'id="sp-offline-term" required' in school_page, "New school payment entries must carry an academic term"
+          assert 'name="contactEmail"' in school_page and 'contactEmail||a.email' in school_api, "School official contact email must be captured when supplied"
+          assert "Additional staff invitations are not yet self-service in this pilot." in school_page, "Pilot staff-onboarding limitation must be disclosed"
           print("PASS SchoolPay owner, class reports, cash receipt and offline-shell checks")
           PY
       - name: Enforce founder security regression checks
