@@ -1,8 +1,9 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+import { isSameOriginRequest } from "./_security.js";
 const id=()=>crypto.randomUUID();
 const clean=(v,n)=>String(v??"").trim().slice(0,n);
-export async function onRequest(ctx){if(ctx.request.method!=="POST")return json({error:"Method not allowed."},405);const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Support service is temporarily unavailable."},503);if(request.headers.get("Origin")&&request.headers.get("Origin")!==new URL(request.url).origin)return json({error:"Request origin rejected."},403);let b;try{b=await request.json()}catch{return json({error:"Enter your support request."},400)}
+export async function onRequest(ctx){if(ctx.request.method!=="POST")return json({error:"Method not allowed."},405);const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Support service is temporarily unavailable."},503);if(!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);let b;try{b=await request.json()}catch{return json({error:"Enter your support request."},400)}
 if(clean(b.website,200))return json({ok:true,message:"Your request has been received."},201);
 const name=clean(b.name,100),email=clean(b.email,180).toLowerCase(),category=clean(b.category,40),subject=clean(b.subject,160),message=clean(b.message,5000);
 if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!["account","publishing","affiliate","technical","complaint","other"].includes(category)||subject.length<4||message.length<15)return json({error:"Please complete all fields. Describe the issue in at least 15 characters."},400);
