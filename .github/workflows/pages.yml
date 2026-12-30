@@ -20,6 +20,8 @@ jobs:
         run: |
           npm install --ignore-scripts --no-audit --no-fund
           node --input-type=module -e "import('@simplewebauthn/server').then(() => console.log('PASS WebAuthn server dependency'))"
+      - name: Test SchoolPay role and tenant boundaries
+        run: node scripts/test_schoolpay_rbac.mjs
       - name: Test SchoolPay instalment apportionment
         run: |
           node --input-type=module - <<'JS'
