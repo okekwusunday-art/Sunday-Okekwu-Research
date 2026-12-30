@@ -55,7 +55,6 @@ REQUIRED_TABLES = {
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
     "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
     "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts",
-    "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts",
 }
 
 def main():
