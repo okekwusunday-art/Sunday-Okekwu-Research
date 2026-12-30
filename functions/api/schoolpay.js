@@ -92,7 +92,7 @@ export async function onRequest(ctx){
  if(action==="create-gke-settlement-plan"){
   if(member.school_role!=="owner")return json({error:"Only the registered school owner can approve the GKE service-charge settlement plan."},403);
   const termId=clean(b.termId,80),dates=[clean(b.firstDueOn,10),clean(b.secondDueOn,10),clean(b.thirdDueOn,10)];
-  const validDate=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&(()=>{const [y,m,d]=value.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;})();
+  const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&(()=>{const [y,m,d]=value.split("-").map(Number),x=new Date(Date.UTC(y,m-1,d));return x.getUTCFullYear()===y&&x.getUTCMonth()===m-1&&x.getUTCDate()===d;})();
   const today=new Date().toISOString().slice(0,10);
   if(!termId||!dates.every(validDate)||!(dates[0]<dates[1]&&dates[1]<dates[2])||dates.some(x=>x<today))return json({error:"Choose three valid collection dates in strictly increasing order. Dates cannot be in the past."},400);
   if(!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"The selected academic term does not belong to this school."},400);
