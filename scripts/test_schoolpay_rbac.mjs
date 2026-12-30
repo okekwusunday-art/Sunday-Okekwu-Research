@@ -95,6 +95,11 @@ for (const [role, action] of denied) {
   assert.equal(response.status, 403, role + " must be denied for " + action);
 }
 
+for (const role of ["registrar","bursar"]) {
+  const { response } = await request({ role, body: { action: "edit-school-record", schoolId: "test-school-1", recordType: "fee", recordId: "fee-1" } });
+  assert.equal(response.status, 403, role + " must not edit school fee configuration");
+}
+
 for (const role of ["viewer", null]) {
   const { response } = await request({ role, body: { action: "create-class", schoolId: "test-school-1" } });
   assert.equal(response.status, 403, "viewer or missing membership must be denied");
