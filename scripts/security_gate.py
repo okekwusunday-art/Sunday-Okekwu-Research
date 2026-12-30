@@ -97,11 +97,13 @@ assert "Max-Age=86400" in auth and "+1 day" in auth, "New session lifetime is no
 
 # Founder Google authentication is only a pre-authentication step. WebAuthn must
 # complete against the same account before a privileged session is marked verified.
-assert 'const founderToken=await createSession(ctx,account.id,false);' in auth, "Google OAuth callback must not bypass Founder passkey verification"
-assert 'const token=await createSession(ctx,account.id,false);' in auth, "Google identity alone must not create a verified Founder session"
+assert 'const founderToken=await createSession(ctx,account.id,false,"google");' in auth, "Google OAuth callback must create only a Google pre-authentication session"
+assert 'createSession(ctx,account.id,false,"google")' in auth, "Google identity must create only a Google pre-authentication session"
 assert 'founder-passkey-enrol-options' in auth and 'founder-passkey-register-verify' in auth, "Initial Founder passkey enrolment is incomplete"
 assert 'founder-passkey-options' in auth and 'founder-passkey-verify' in auth, "Founder passkey authentication is incomplete"
 assert 'UPDATE auth_sessions SET founder_mfa_verified=1' in auth, "Founder session is not promoted only after passkey verification"
+assert "auth_provider TEXT NOT NULL DEFAULT 'password'" in Path("migrations/0030_founder_google_session_binding.sql").read_text(encoding="utf-8"), "Session authentication provider is not recorded"
+assert "AND s.auth_provider = 'google'" in security, "Founder authorisation does not require Google as the first factor"
 assert 'founder_mfa_verified=0' in (Path("migrations/0029_founder_auth_assurance_reset.sql").read_text(encoding="utf-8")), "Pre-existing Founder sessions are not invalidated"
 founder_page = Path("admin.html").read_text(encoding="utf-8")
 founder_browser = Path("assets/js/admin.js").read_text(encoding="utf-8")
