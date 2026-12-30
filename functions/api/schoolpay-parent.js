@@ -1,5 +1,6 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+import { isSameOriginRequest } from "./_security.js";
 const enc=new TextEncoder();
 const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s));return btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
 const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
@@ -13,7 +14,7 @@ async function currentAccount(ctx){
 export async function onRequest(ctx){
  const {request,env}=ctx;if(!env.GKE_DB)return json({error:"SchoolPay database is unavailable."},503);
  const u=new URL(request.url);
- if(request.headers.get("Origin")&&request.headers.get("Origin")!==u.origin)return json({error:"Request origin rejected."},403);
+ if(!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
  if(request.method!=="POST")return json({error:"Method not allowed."},405);
  const account=await currentAccount(ctx);
  if(!account||account.account_status!=="active")return json({error:"Sign in to an active GKE account to access the parent portal."},401);
