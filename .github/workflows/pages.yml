@@ -37,7 +37,13 @@ jobs:
               throw new Error("Instalment allocation is outside minor-unit rounding tolerance for " + total);
             }
           }
-          console.log("PASS exact positive 50/30/20 minor-unit allocation for totals 3 through 100000");
+          for (const total of [1000000000, 1000000000000, Number.MAX_SAFE_INTEGER]) {
+            const parts = splitMinorUnits(total);
+            if (parts.reduce((sum, value) => sum + value, 0) !== total || parts.some(value => value < 1)) {
+              throw new Error("Large-total allocation failed for " + total + ": " + parts.join("/"));
+            }
+          }
+          console.log("PASS exact positive 50/30/20 allocation for 3..100000 and large safe-integer totals");
           JS
       - name: Validate D1 migrations
         run: python3 scripts/validate_backend.py
