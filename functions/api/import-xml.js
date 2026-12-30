@@ -4,15 +4,13 @@ const HEADERS = {
   "x-content-type-options": "nosniff"
 };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), {status, headers:HEADERS});
-const isOwner = ({request,env}) => Boolean(env && env.GKE_OWNER_TOKEN) && request.headers.get("x-owner-token") === env.GKE_OWNER_TOKEN;
-
+import { getFounder, isSameOriginRequest } from "./_security.js";
 export async function onRequestPost(ctx) {
   const {request,env} = ctx;
-  if (!isOwner(ctx)) return reply({error:"Owner authentication failed. The private GKE_OWNER_TOKEN was not accepted."},401);
+  const founder = await getFounder(ctx);
+  if (!founder) return reply({error:"Verified Founder Google sign-in is required."},401);
+  if (!isSameOriginRequest(request)) return reply({error:"This request origin is not permitted."},403);
   if (!env.GKE_DB) return reply({error:"Database binding GKE_DB is not connected."},503);
-  const origin = request.headers.get("Origin");
-  const requestUrl = new URL(request.url);
-  if (origin && origin !== requestUrl.origin) return reply({error:"This request origin is not permitted."},403);
 
   try {
     const raw = await request.text();
