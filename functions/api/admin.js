@@ -1,12 +1,8 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
-import { isSameOriginRequest } from "./_security.js";
-const enc=new TextEncoder(),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-const digest=async s=>b64(await crypto.subtle.digest("SHA-256",enc.encode(s)));
-const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
+import { getFounder, isSameOriginRequest } from "./_security.js";
 const id=()=>crypto.randomUUID();
-async function admin(ctx){const t=cookie(ctx.request);if(!t)return null;const h=await digest(t);const a=await ctx.env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active' AND s.founder_mfa_verified=1").bind(h).first();if(!a)return null;const r=await ctx.env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(a.id).first();return r? a:null;}
-export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Database unavailable."},503);const a=await admin(ctx);if(!a)return json({error:"Administrator sign-in required."},401);const u=new URL(request.url);
+export async function onRequest(ctx){const {request,env}=ctx;if(!env.GKE_DB)return json({error:"Database unavailable."},503);const a=await getFounder(ctx);if(!a)return json({error:"Verified Founder sign-in required."},401);const u=new URL(request.url);
 if(request.method==="GET"){const [accounts,tickets,reviews]=await Promise.all([
  env.GKE_DB.prepare("SELECT a.id,a.email,a.display_name,a.about_yourself,a.account_status,a.created_at,GROUP_CONCAT(r.role, ', ') AS roles FROM accounts a LEFT JOIN account_roles r ON r.account_id=a.id GROUP BY a.id ORDER BY a.created_at DESC LIMIT 200").all(),
  env.GKE_DB.prepare("SELECT id,name,email,category,subject,message,status,admin_note,created_at FROM support_tickets ORDER BY created_at DESC LIMIT 100").all(),
