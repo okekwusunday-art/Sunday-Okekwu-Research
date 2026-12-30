@@ -186,7 +186,7 @@ if(action==="google-credential"){
  const adminRole=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
  if(!adminRole)return json({error:"This Google account is not authorised for Founder Control Centre access."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  const token=await createSession(ctx,account.id,false);
- return json({ok:true,message:"Authorised Google identity verified. Founder session created."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",cookie(token)]});
+ return json({ok:true,message:"Google identity verified. Complete the device passkey check to unlock Founder administration."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",cookie(token)]});
 }
 if(action==="phone-send-otp"){
  const phone=String(b.phoneE164||"").trim();
