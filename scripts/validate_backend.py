@@ -32,6 +32,7 @@ MIGRATIONS = [
     ROOT / "migrations/0025_schoolpay_instalment_collection_weeks.sql",
     ROOT / "migrations/0026_schoolpay_class_supplementary_remittances.sql",
     ROOT / "migrations/0027_schoolpay_automated_service_charge_settlement.sql",
+    ROOT / "migrations/0028_schoolpay_webhook_retry_safety.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -102,6 +103,7 @@ def main():
         "gke_students": {"school_id", "first_name", "last_name", "student_status"},
         "gke_student_access_codes": {"student_id", "code_hash", "code_hint", "code_status"},
         "gke_school_payment_orders": {"school_id", "student_id", "provider_reference", "idempotency_key", "order_status"},
+        "gke_school_payment_events": {"event_key", "processing_status", "processed_at", "last_error"},
         "gke_student_ledger_entries": {"student_id", "source_type", "debit_minor", "credit_minor", "currency"},
         "gke_school_bank_accounts": {"school_id", "provider_recipient_code", "verification_status", "is_active"},
         "gke_schoolpay_parent_access_limits": {"ip_hash", "failed_attempts", "window_started_at", "blocked_until"},
