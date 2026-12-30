@@ -23,22 +23,27 @@ async function pause(env,row,message){
  await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message=? WHERE instalment_id=? AND attempt_status='prepared'").bind(message.slice(0,240),row.id).run();
 }
 async function reconcileSuccess(env,row,attemptId,data){
- if(data.status!=="success"||Number(data.amount)!==Number(row.amount_minor)||data.currency!=="NGN"||String(data.reference||"")!==String(row.provider_reference)){
-  await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='failed',response_message='Paystack verification did not match the approved amount, currency and reference.',completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND attempt_status IN ('prepared','submitted')").bind(attemptId).run();
-  await env.GKE_DB.prepare("UPDATE gke_school_service_charge_instalments SET instalment_status='failed' WHERE id=? AND instalment_status='processing'").bind(row.id).run();
-  await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused' WHERE id=?").bind(row.plan_id).run();
+ const transactionId=String(data.id||"");
+ if(data.status!=="success"||!Number.isSafeInteger(Number(data.amount))||Number(data.amount)!==Number(row.amount_minor)||String(data.currency||"").toUpperCase()!=="NGN"||String(data.reference||"")!==String(row.provider_reference)||!transactionId){
+  await env.GKE_DB.batch([
+   env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message='Paystack reported a successful charge but its amount, currency, reference or transaction ID did not match. Manual reconciliation required; do not retry.' WHERE id=? AND attempt_status IN ('prepared','submitted')").bind(attemptId),
+   env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(row.plan_id),
+   env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_provider_mismatch','gke_school_debit_attempt',?,?)").bind(id(),row.school_id,attemptId,JSON.stringify({reference:String(data.reference||""),amountMinor:Number(data.amount)||null,currency:String(data.currency||""),transactionId}))
+  ]);
   return false;
  }
- await env.GKE_DB.batch([
-  env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='successful',provider_transaction_id=?,response_message='Paystack confirmed the exact scheduled debit.',completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND attempt_status IN ('prepared','submitted')").bind(String(data.id||""),attemptId),
-  env.GKE_DB.prepare("UPDATE gke_school_service_charge_instalments SET instalment_status='paid',provider_transaction_id=?,paid_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND instalment_status='processing'").bind(String(data.id||""),row.id)
+ const result=await env.GKE_DB.batch([
+  env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='successful',provider_transaction_id=?,response_message='Paystack confirmed the exact scheduled debit.',completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND attempt_status IN ('prepared','submitted')").bind(transactionId,attemptId),
+  env.GKE_DB.prepare("UPDATE gke_school_service_charge_instalments SET instalment_status='paid',provider_transaction_id=?,paid_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND instalment_status='processing'").bind(transactionId,row.id),
+  env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_debit_confirmed','gke_school_service_charge_instalment',?,?)").bind(id(),row.school_id,row.id,JSON.stringify({reference:row.provider_reference,amountMinor:row.amount_minor,currency:"NGN",transactionId}))
  ]);
+ if(Number(result[0]?.meta?.changes||0)!==1||Number(result[1]?.meta?.changes||0)!==1)throw new Error("Payment state changed before collector reconciliation completed.");
  const outstanding=await env.GKE_DB.prepare("SELECT COUNT(*) count FROM gke_school_service_charge_instalments WHERE plan_id=? AND instalment_status NOT IN ('paid','cancelled')").bind(row.plan_id).first();
  if(Number(outstanding?.count||0)===0)await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='completed',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(row.plan_id).run();
  if(row.affiliate_account_id&&row.paystack_subaccount_code){
-  const share=Math.round(Number(row.amount_minor)*500/10000);
+  const share=Number((BigInt(row.amount_minor)*500n+5000n)/10000n);
   const splitReported=Boolean(data.split_code||data.split?.id||data.split?.split_code||data.fees_split?.subaccount);
-  await env.GKE_DB.prepare("INSERT OR IGNORE INTO gke_schoolpay_affiliate_split_records(id,school_id,plan_id,instalment_id,affiliate_account_id,paystack_subaccount_code,service_charge_collected_minor,affiliate_share_basis_points,affiliate_share_minor,currency,paystack_transaction_id,split_status) VALUES(?,?,?,?,?,?,?,500,?,'NGN',?,?)").bind(id(),row.school_id,row.plan_id,row.id,row.affiliate_account_id,row.paystack_subaccount_code,row.amount_minor,share,String(data.id||""),splitReported?"provider_confirmed":"reconciliation_required").run();
+  await env.GKE_DB.prepare("INSERT OR IGNORE INTO gke_schoolpay_affiliate_split_records(id,school_id,plan_id,instalment_id,affiliate_account_id,paystack_subaccount_code,service_charge_collected_minor,affiliate_share_basis_points,affiliate_share_minor,currency,paystack_transaction_id,split_status) VALUES(?,?,?,?,?,?,?,500,?,'NGN',?,?)").bind(id(),row.school_id,row.plan_id,row.id,row.affiliate_account_id,row.paystack_subaccount_code,row.amount_minor,share,transactionId,splitReported?"provider_confirmed":"reconciliation_required").run();
  }
  return true;
 }
