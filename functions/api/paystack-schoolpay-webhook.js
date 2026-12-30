@@ -35,7 +35,7 @@ async function failEvent(env,eventKey,error){
 async function handleChargeEvent(env,event,data,eventKey){
  const reference=String(data.reference||"").trim();
  if(!reference)return json({received:true,ignored:true,reason:"Missing transaction reference."});
- const attempt=await env.GKE_DB.prepare("SELECT a.id,a.school_id,a.plan_id,a.instalment_id,a.requested_amount_minor,a.provider_reference,i.amount_minor,i.provider_reference AS instalment_reference,i.instalment_status,p.plan_status FROM gke_school_debit_attempts a JOIN gke_school_service_charge_instalments i ON i.id=a.instalment_id JOIN gke_school_service_charge_plans p ON p.id=a.plan_id WHERE a.provider_reference=? AND i.provider_reference=? ORDER BY a.created_at DESC LIMIT 1").bind(reference,reference).first();
+ const attempt=await env.GKE_DB.prepare("SELECT a.id,a.school_id,a.plan_id,a.instalment_id,a.requested_amount_minor,a.provider_reference,a.attempt_status,i.amount_minor,i.provider_reference AS instalment_reference,i.instalment_status,p.plan_status FROM gke_school_debit_attempts a JOIN gke_school_service_charge_instalments i ON i.id=a.instalment_id JOIN gke_school_service_charge_plans p ON p.id=a.plan_id WHERE a.provider_reference=? AND i.provider_reference=? ORDER BY a.created_at DESC LIMIT 1").bind(reference,reference).first();
  if(!attempt)return json({received:true,ignored:true,reason:"No GKE SchoolPay debit matches this reference."});
  const amount=Number(data.amount),transactionId=String(data.id||"");
  const valid=Number.isSafeInteger(amount)&&amount>0&&amount===Number(attempt.requested_amount_minor)&&amount===Number(attempt.amount_minor)&&String(data.currency||"").toUpperCase()==="NGN"&&transactionId.length>0;
@@ -77,6 +77,11 @@ async function handleChargeEvent(env,event,data,eventKey){
    if(Number(open?.count||0)===0)await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='completed',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(attempt.plan_id).run();
    await finishEvent(env,eventKey);
    return json({received:true,instalmentStatus:"paid"});
+  }
+  if(attempt.attempt_status==="successful"||attempt.instalment_status==="paid"){
+   await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_conflicting_failure_event','gke_school_debit_attempt',?,?)").bind(crypto.randomUUID(),attempt.school_id,attempt.id,JSON.stringify({reference,providerTransactionId:transactionId})).run();
+   await finishEvent(env,eventKey);
+   return json({received:true,instalmentStatus:"already_paid_conflicting_failure_logged"});
   }
   await env.GKE_DB.batch([
    env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='failed',response_message='Paystack reported charge.failed.',completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND attempt_status IN ('prepared','submitted')").bind(attempt.id),
