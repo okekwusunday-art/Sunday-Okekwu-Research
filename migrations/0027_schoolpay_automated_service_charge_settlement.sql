@@ -69,3 +69,22 @@ CREATE TABLE IF NOT EXISTS gke_schoolpay_affiliate_subaccounts (
 );
 CREATE INDEX IF NOT EXISTS idx_gke_schoolpay_affiliate_subaccounts_status
  ON gke_schoolpay_affiliate_subaccounts(verification_status,affiliate_account_id);
+
+-- Reconciliation record for the affiliate share of an automatically collected instalment.
+CREATE TABLE IF NOT EXISTS gke_schoolpay_affiliate_split_records (
+ id TEXT PRIMARY KEY,
+ school_id TEXT NOT NULL REFERENCES gke_schools(id) ON DELETE CASCADE,
+ plan_id TEXT NOT NULL REFERENCES gke_school_service_charge_plans(id) ON DELETE CASCADE,
+ instalment_id TEXT NOT NULL UNIQUE REFERENCES gke_school_service_charge_instalments(id) ON DELETE CASCADE,
+ affiliate_account_id TEXT NOT NULL REFERENCES accounts(id),
+ paystack_subaccount_code TEXT NOT NULL,
+ service_charge_collected_minor INTEGER NOT NULL CHECK(service_charge_collected_minor>0),
+ affiliate_share_basis_points INTEGER NOT NULL DEFAULT 500 CHECK(affiliate_share_basis_points=500),
+ affiliate_share_minor INTEGER NOT NULL CHECK(affiliate_share_minor>=0),
+ currency TEXT NOT NULL DEFAULT 'NGN' CHECK(currency='NGN'),
+ paystack_transaction_id TEXT,
+ split_status TEXT NOT NULL DEFAULT 'awaiting_provider_confirmation' CHECK(split_status IN ('awaiting_provider_confirmation','provider_confirmed','reconciliation_required','reversed')),
+ created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+ updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_gke_schoolpay_affiliate_split_records ON gke_schoolpay_affiliate_split_records(affiliate_account_id,split_status,created_at DESC);
