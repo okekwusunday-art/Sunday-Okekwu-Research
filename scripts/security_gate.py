@@ -46,6 +46,9 @@ assert "publisherAmountMinor:order.publisher_amount_minor" not in paystack, "Pub
 assert "platformFeeMinor:order.platform_fee_minor" not in paystack, "Public payment verification exposes internal platform fee"
 assert 'data.status==="failed"||data.status==="abandoned"' in paystack, "Provider-confirmed failed payments are not reconciled"
 assert 'event.event==="charge.failed"' in paystack, "Failed Paystack webhook events are not processed"
+assert 'provider.provider_status!=="approved"' in paystack and 'Number(provider.secrets_configured)!==1' in paystack and 'checkout_enabled' in paystack, "Paystack checkout is not gated on provider approval and readiness"
+health = (API / "health.js").read_text(encoding="utf-8")
+assert "paystackSecretKey" in health and "paystackWebhookSigningSecret" in health and "nigeriaOnlineCheckout" in health, "Health diagnostic omits non-secret payment readiness"
 
 # Browser mutation endpoints use a strict same-origin check; provider webhooks remain server-to-server.
 for name in ("auth.js", "admin.js", "support-ai.js", "schoolpay.js", "schoolpay-parent.js", "support.js", "paystack.js", "ai.js"):
