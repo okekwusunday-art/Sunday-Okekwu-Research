@@ -166,7 +166,7 @@ bind("#sp-fee-form","create-fee",refresh);
 bind("#sp-bank-form","submit-collection-account",refresh);
 bind("#sp-offline-form","record-offline-payment",async d=>{status(d.message||"School-received payment recorded.","success");setDefaultPaymentDate();await refresh();});
 $("#sp-assess-form").addEventListener("submit",async e=>{e.preventDefault();try{const fd=new FormData(e.currentTarget),feeItemIds=fd.getAll("feeItemIds").filter(Boolean);const d=await api("assess-fees",{studentId:fd.get("studentId"),termId:fd.get("termId"),feeItemIds});status("Applied "+d.assessedFeeCount+" fee item(s). Existing assessments were not duplicated.","success");await refresh();}catch(err){status(err.message,"error");}});
-bind("#sp-student-form","add-student",async d=>{lastCode=d.studentPaymentCode;$("#sp-code-value").textContent=lastCode;$("#sp-new-code").classList.remove("sp-hidden");await refresh();});
+bind("#sp-student-form","add-student",async d=>{lastCode=d.studentPaymentCode;$("#sp-code-value").textContent=lastCode;$("#sp-new-code").classList.remove("sp-hidden");await refresh();status(d.codeNotice||"Student saved. The generated code is shown once; share it privately with the parent or guardian.","success");});
 $("#sp-dashboard").addEventListener("click",async e=>{
  const btn=e.target.closest(".sp-edit-record");if(!btn||!latestData)return;
  const type=btn.dataset.editType,id=btn.dataset.editId;
