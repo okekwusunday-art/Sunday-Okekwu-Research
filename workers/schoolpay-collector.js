@@ -8,7 +8,7 @@ async function decrypt(value,secret,schoolId){
  const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
  return new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(schoolId)},key,cipher));
 }
-function lagosDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}
+function lagosDate(){const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const p=Object.fromEntries(parts.map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day;}
 async function remaining(env,row){
  const [due,verified,paid,pending]=await Promise.all([
   env.GKE_DB.prepare("SELECT COALESCE(SUM(obligation_minor),0) amount FROM gke_school_service_charge_obligations WHERE school_id=? AND term_id=? AND currency='NGN'").bind(row.school_id,row.term_id).first(),
@@ -43,8 +43,8 @@ async function reconcileSuccess(env,row,attemptId,data){
  return true;
 }
 async function runCollection(env){
- if(String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()!=="true"||String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()!=="true"||!env.PAYSTACK_SECRET_KEY||!env.GKE_SCHOOLPAY_ENCRYPTION_KEY)return {skipped:true,reason:"Paystack Direct Debit and automated collection must be approved and configured before any debit."};
- const today=lagosDate(),q=await env.GKE_DB.prepare("SELECT i.id,i.amount_minor,i.due_on,i.provider_reference,i.plan_id,i.school_id,i.term_id,p.affiliate_account_id,p.affiliate_rate_basis_points,p.plan_status,m.authorization_code_encrypted,m.customer_email,m.mandate_status FROM gke_school_service_charge_instalments i JOIN gke_school_service_charge_plans p ON p.id=i.plan_id JOIN gke_school_debit_mandates m ON m.id=p.mandate_id WHERE i.instalment_status IN ('scheduled','due') AND i.due_on<=? AND p.plan_status IN ('awaiting_provider','scheduled') AND m.mandate_status='active' ORDER BY i.due_on,i.instalment_number LIMIT 50").bind(today).all();
+ if(!env.GKE_DB||String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()!=="true"||String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()!=="true"||!env.PAYSTACK_SECRET_KEY||!env.GKE_SCHOOLPAY_ENCRYPTION_KEY)return {skipped:true,reason:"Paystack Direct Debit and automated collection must be approved and configured before any debit."};
+ const today=lagosDate(),q=await env.GKE_DB.prepare("SELECT i.id,i.amount_minor,i.due_on,i.provider_reference,i.plan_id,i.school_id,i.term_id,p.affiliate_account_id,p.affiliate_rate_basis_points,p.plan_status,m.authorization_code_encrypted,m.customer_email,m.mandate_status FROM gke_school_service_charge_instalments i JOIN gke_school_service_charge_plans p ON p.id=i.plan_id JOIN gke_school_debit_mandates m ON m.id=p.mandate_id JOIN gke_schools s ON s.id=i.school_id WHERE i.instalment_status IN ('scheduled','due') AND i.due_on<=? AND p.plan_status IN ('awaiting_provider','scheduled') AND m.mandate_status='active' AND s.verification_status='verified' AND s.operating_status='active' ORDER BY i.due_on,i.instalment_number LIMIT 50").bind(today).all();
  const results=[];
  for(const row of q.results||[]){
   const bal=await remaining(env,row);
@@ -67,22 +67,36 @@ async function runCollection(env){
    env.GKE_DB.prepare("UPDATE gke_school_service_charge_instalments SET instalment_status='processing' WHERE id=? AND instalment_status IN ('scheduled','due') AND EXISTS(SELECT 1 FROM gke_school_service_charge_plans p WHERE p.id=? AND p.plan_status IN ('awaiting_provider','scheduled')) AND NOT EXISTS(SELECT 1 FROM gke_school_service_charge_receipts r WHERE r.school_id=? AND r.term_id=? AND r.currency='NGN' AND r.receipt_status='pending')").bind(row.id,row.plan_id,row.school_id,row.term_id)
   ]);
   if(Number(claim[0]?.meta?.changes||0)!==1||Number(claim[1]?.meta?.changes||0)!==1){await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='failed',response_message='Atomic instalment claim did not pass all guards.' WHERE id=? AND attempt_status='prepared'").bind(attemptId).run();await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND plan_status IN ('awaiting_provider','scheduled')").bind(row.plan_id).run();results.push({instalmentId:row.id,status:"claim_guard_blocked"});continue;}
-  const payload={email:row.customer_email,authorization_code:auth,amount:Number(row.amount_minor),currency:"NGN",reference:row.provider_reference,queue:true};
+  const payload={email:row.customer_email,authorization_code:auth,amount:String(row.amount_minor),currency:"NGN",reference:row.provider_reference};
   if(affiliateSubaccount)payload.split={name:"GKE SchoolPay "+row.id.slice(0,8),type:"percentage",currency:"NGN",bearer_type:"account",subaccounts:[{subaccount:affiliateSubaccount,share:5}]};
   try{
    const response=await fetch("https://api.paystack.co/transaction/charge_authorization",{method:"POST",headers:{Authorization:"Bearer "+String(env.PAYSTACK_SECRET_KEY).trim(),"Content-Type":"application/json"},body:JSON.stringify(payload)});
    const result=await response.json(),data=result.data||{};
-   if(!response.ok||!result.status){await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='failed',response_code=?,response_message=?,completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(String(response.status),String(result.message||"Paystack rejected the debit").slice(0,240),attemptId).run();await env.GKE_DB.prepare("UPDATE gke_school_service_charge_instalments SET instalment_status='failed' WHERE id=?").bind(row.id).run();await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused' WHERE id=?").bind(row.plan_id).run();results.push({instalmentId:row.id,status:"provider_rejected"});continue;}
+   if(!response.ok||!result.status){await env.GKE_DB.batch([
+    env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='failed',response_code=?,response_message=?,completed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND attempt_status='prepared'").bind(String(response.status),String(result.message||"Paystack rejected the debit").slice(0,240),attemptId),
+    env.GKE_DB.prepare("UPDATE gke_school_service_charge_instalments SET instalment_status='failed' WHERE id=? AND instalment_status='processing'").bind(row.id),
+    env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(row.plan_id),
+    env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_debit_rejected','gke_school_service_charge_instalment',?,?)").bind(id(),row.school_id,row.id,JSON.stringify({provider:"paystack",responseCode:String(response.status),message:String(result.message||"Rejected").slice(0,160)}))
+   ]);results.push({instalmentId:row.id,status:"provider_rejected_and_plan_paused"});continue;}
    await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET attempt_status='submitted',provider_transaction_id=?,response_message=? WHERE id=? AND attempt_status='prepared'").bind(String(data.id||""),String(data.status||result.message||"Submitted").slice(0,240),attemptId).run();
    if(data.status==="success"){
     const verify=await fetch("https://api.paystack.co/transaction/verify/"+encodeURIComponent(row.provider_reference),{headers:{Authorization:"Bearer "+String(env.PAYSTACK_SECRET_KEY).trim()}});
     const verified=await verify.json();
-    const ok=verify.ok&&verified.status&&await reconcileSuccess(env,row,attemptId,verified.data||{});
+    if(!verify.ok||!verified.status){
+     await pause(env,row,"Paystack accepted the debit request but verification is unavailable. Manual reconciliation required; no retry will be attempted.");
+     await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_debit_verification_uncertain','gke_school_service_charge_instalment',?,?)").bind(id(),row.school_id,row.id,JSON.stringify({reference:row.provider_reference,transactionId:String(data.id||"")})).run();
+     results.push({instalmentId:row.id,status:"verification_uncertain_plan_paused"});continue;
+    }
+    const ok=await reconcileSuccess(env,row,attemptId,verified.data||{});
     results.push({instalmentId:row.id,status:ok?"paid":"verification_or_reconciliation_required"});
    }else results.push({instalmentId:row.id,status:"submitted_waiting_for_charge_success_webhook"});
   }catch(error){
-   await env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message=? WHERE id=? AND attempt_status='prepared'").bind("Provider response uncertain; no automatic retry. "+String(error.message||"network error").slice(0,180),attemptId).run();
-   results.push({instalmentId:row.id,status:"provider_response_uncertain_manual_reconciliation"});
+   await env.GKE_DB.batch([
+    env.GKE_DB.prepare("UPDATE gke_school_debit_attempts SET response_message=? WHERE id=? AND attempt_status IN ('prepared','submitted')").bind("Provider response uncertain; no automatic retry. "+String(error.message||"network error").slice(0,180),attemptId),
+    env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='paused',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(row.plan_id),
+    env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_debit_uncertain','gke_school_debit_attempt',?,?)").bind(id(),row.school_id,attemptId,JSON.stringify({reference:row.provider_reference,error:String(error.message||"network error").slice(0,160)}))
+   ]);
+   results.push({instalmentId:row.id,status:"provider_response_uncertain_plan_paused_manual_reconciliation"});
   }
  }
  return {processed:(q.results||[]).length,results};
