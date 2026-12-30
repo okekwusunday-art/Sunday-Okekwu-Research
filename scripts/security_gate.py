@@ -39,6 +39,13 @@ for name in ("auth.js", "admin.js", "support-ai.js", "schoolpay.js", "schoolpay-
     source = (API / name).read_text(encoding="utf-8")
     assert "isSameOriginRequest" in source, f"{name} lacks same-origin request protection"
 
+# No API route may accept the retired shared owner-token credential.
+for path in API.rglob("*.js"):
+    source = path.read_text(encoding="utf-8")
+    assert "GKE_OWNER_TOKEN" not in source and "x-owner-token" not in source, (
+        f"{path} still contains the retired owner-token credential"
+    )
+
 # Migration interfaces must not ask users to maintain a second administrator credential.
 for path in (Path("migration.html"), Path("assets/js/migration.js"), Path("assets/js/wordpress-xml-import.js")):
     source = path.read_text(encoding="utf-8")
