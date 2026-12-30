@@ -67,6 +67,11 @@ for name in ("admin.js", "admin-sales.js", "admin-schoolpay.js", "support-ai.js"
 for header in ("Cache-Control", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Content-Security-Policy"):
     assert header in middleware, f"API middleware omits {header}"
 
+# Static pages receive anti-framing, MIME, referrer and transport security headers.
+page_headers = Path("_headers").read_text(encoding="utf-8")
+for header in ("X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Cross-Origin-Opener-Policy", "Strict-Transport-Security"):
+    assert header in page_headers, f"Static page security headers omit {header}"
+
 # Founder sessions are HttpOnly, Secure, SameSite and expire after 24 hours.
 assert "HttpOnly" in auth and "Secure" in auth and "SameSite=Lax" in auth
 assert "Max-Age=86400" in auth and "+1 day" in auth, "New session lifetime is not 24 hours"
