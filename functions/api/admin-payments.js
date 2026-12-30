@@ -1,0 +1,27 @@
+import { getFounder } from "./_security.js";
+const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:H});
+export async function onRequest(ctx){
+ const {request,env}=ctx;
+ if(request.method!=="GET")return json({error:"Method not allowed."},405);
+ if(!env.GKE_DB)return json({error:"Payment database is unavailable."},503);
+ const founder=await getFounder(ctx);
+ if(!founder)return json({error:"The verified Founder account is required."},401);
+ try{
+  const [publicationSummary,publicationOrders,schoolOrders,receipts,settlements,ledger,webhooks,providers,routes]=await Promise.all([
+   env.GKE_DB.prepare("SELECT COUNT(*) AS total, SUM(CASE WHEN order_status='paid' THEN 1 ELSE 0 END) AS successful, SUM(CASE WHEN order_status='failed' THEN 1 ELSE 0 END) AS failed, SUM(CASE WHEN order_status='pending_payment' THEN 1 ELSE 0 END) AS pending, COALESCE(SUM(CASE WHEN order_status='paid' THEN amount_minor ELSE 0 END),0) AS gross_paid_minor, COALESCE(SUM(CASE WHEN order_status='paid' THEN platform_fee_minor ELSE 0 END),0) AS gke_fee_minor, COALESCE(SUM(CASE WHEN order_status='paid' THEN publisher_amount_minor ELSE 0 END),0) AS publisher_payable_minor, COALESCE(SUM(CASE WHEN order_status='paid' THEN affiliate_commission_minor ELSE 0 END),0) AS affiliate_payable_minor FROM publication_orders").first(),
+   env.GKE_DB.prepare("SELECT o.id,o.amount_minor,o.currency,o.platform_fee_minor,o.publisher_amount_minor,o.affiliate_commission_minor,o.order_status,o.payment_reference,o.provider_transaction_id,o.created_at,o.paid_at,p.title FROM publication_orders o LEFT JOIN site_publications p ON p.id=o.publication_id ORDER BY o.created_at DESC LIMIT 100").all(),
+   env.GKE_DB.prepare("SELECT o.id,o.provider,o.provider_reference,o.amount_minor,o.currency,o.purpose,o.order_status,o.provider_transaction_id,o.provider_fee_minor,o.school_net_minor,o.created_at,o.paid_at,s.display_name AS school_name,s.school_code FROM gke_school_payment_orders o JOIN gke_schools s ON s.id=o.school_id ORDER BY o.created_at DESC LIMIT 200").all(),
+   env.GKE_DB.prepare("SELECT r.id,r.school_id,s.display_name AS school_name,s.school_code,r.term_id,r.currency,r.amount_minor,r.payer_reference,r.payment_channel,r.receipt_status,r.created_at,r.reviewed_at,r.gke_bank_reference FROM gke_school_service_charge_receipts r JOIN gke_schools s ON s.id=r.school_id ORDER BY r.created_at DESC LIMIT 200").all(),
+   env.GKE_DB.prepare("SELECT x.id,x.school_id,s.display_name AS school_name,s.school_code,x.provider_name,x.provider_settlement_reference,x.currency,x.gross_amount_minor,x.provider_fee_minor,x.net_amount_minor,x.settlement_status,x.expected_settlement_at,x.settled_at,x.created_at FROM gke_school_settlements x JOIN gke_schools s ON s.id=x.school_id ORDER BY x.created_at DESC LIMIT 200").all(),
+   env.GKE_DB.prepare("SELECT id,order_id,account_id,entry_type,direction,amount_minor,currency,provider_reference,entry_status,created_at FROM gke_ledger_transactions ORDER BY created_at DESC LIMIT 200").all(),
+   env.GKE_DB.prepare("SELECT provider,event_type,payment_reference,processed_at FROM payment_webhook_events ORDER BY processed_at DESC LIMIT 100").all(),
+   env.GKE_DB.prepare("SELECT id,provider_name,provider_type,provider_status,secrets_configured,supported_countries_json,supported_collection_currencies_json,supported_payout_currencies_json,licence_scope_reference,contract_reference,updated_at FROM gke_payment_providers ORDER BY provider_name").all(),
+   env.GKE_DB.prepare("SELECT id,route_name,service_type,origin_country,destination_country,collection_currency,settlement_currency,route_status,legal_approval_reference,provider_approval_reference,updated_at FROM gke_payment_routes ORDER BY route_name").all()
+  ]);
+  const groupSchool=await env.GKE_DB.prepare("SELECT order_status,COUNT(*) AS transactions,COALESCE(SUM(amount_minor),0) AS amount_minor,currency FROM gke_school_payment_orders GROUP BY order_status,currency ORDER BY currency,order_status").all();
+  const receiptSummary=await env.GKE_DB.prepare("SELECT receipt_status,COUNT(*) AS receipts,COALESCE(SUM(amount_minor),0) AS amount_minor,currency FROM gke_school_service_charge_receipts GROUP BY receipt_status,currency ORDER BY currency,receipt_status").all();
+  const settlementSummary=await env.GKE_DB.prepare("SELECT settlement_status,COUNT(*) AS settlements,COALESCE(SUM(gross_amount_minor),0) AS gross_minor,COALESCE(SUM(net_amount_minor),0) AS net_minor,currency FROM gke_school_settlements GROUP BY settlement_status,currency ORDER BY currency,settlement_status").all();
+  return json({founder:founder.display_name,publicationSummary:publicationSummary||{},publicationOrders:publicationOrders.results||[],schoolOrders:schoolOrders.results||[],receipts:receipts.results||[],settlements:settlements.results||[],ledger:ledger.results||[],webhooks:webhooks.results||[],providers:providers.results||[],routes:routes.results||[],schoolOrderSummary:groupSchool.results||[],receiptSummary:receiptSummary.results||[],settlementSummary:settlementSummary.results||[],asOf:new Date().toISOString(),note:"Recorded application transactions and ledger entries are not proof of bank settlement. Confirm settlement independently with the payment provider or bank."});
+ }catch(error){return json({error:"Founder payment records could not be loaded. "+String(error?.message||"Database query failed.")},503);}
+}
