@@ -284,3 +284,33 @@ if(bulkForm)bulkForm.addEventListener("submit",async e=>{
   $("#sp-cancel-import").addEventListener("click",()=>{pendingImportRows=null;host.textContent="Import cancelled. No student records were created.";button.disabled=false;});
  }catch(err){pendingImportRows=null;host.innerHTML='<p class="sp-status error">'+esc(err.message)+'</p>';status(err.message,"error");button.disabled=false;}
 });
+
+/* Live registration validation: visual feedback only; server-side review remains authoritative. */
+(function(){
+ const form=document.querySelector("#sp-school-form"),panel=document.querySelector("#sp-registration-checklist");
+ if(!form||!panel)return;
+ const required=["legalName","displayName","countryCode","stateRegion","phone"];
+ const email=form.elements.contactEmail;
+ function validField(name){
+  const el=form.elements[name];if(!el)return false;
+  if(name==="phone")return /^\+?[0-9 ()-]{7,24}$/.test(el.value.trim());
+  if(name==="countryCode")return /^[A-Za-z]{2}$/.test(el.value.trim());
+  return el.checkValidity()&&el.value.trim().length>0;
+ }
+ function update(){
+  let passed=0;
+  required.forEach(name=>{
+   const ok=validField(name),row=panel.querySelector('[data-check="'+name+'"]');
+   row.classList.toggle("is-valid",ok);row.classList.toggle("is-invalid",!!form.elements[name].value&&!ok);
+   row.querySelector(".sp-check-icon").textContent=ok?"✓":(form.elements[name].value?"!":"○");
+   if(ok)passed++;
+  });
+  const emailOk=!email.value.trim()||email.checkValidity(),emailRow=panel.querySelector('[data-check="contactEmail"]');
+  emailRow.classList.toggle("is-valid",emailOk&&!!email.value.trim());emailRow.classList.toggle("is-invalid",!emailOk);
+  emailRow.querySelector(".sp-check-icon").textContent=email.value.trim()?(emailOk?"✓":"!"):"○";
+  const complete=passed===required.length&&emailOk,summary=document.querySelector("#sp-registration-completion");
+  summary.textContent=complete?"✓ All required registration fields passed validation. GKE verification is still required.":passed+" of "+required.length+" required fields passed. Correct any red-marked field.";
+  summary.className=complete?"sp-registration-complete":"sp-registration-pending";
+ }
+ form.addEventListener("input",update);form.addEventListener("change",update);update();
+})();
