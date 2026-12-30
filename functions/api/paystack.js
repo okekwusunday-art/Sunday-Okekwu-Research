@@ -13,7 +13,14 @@ async function commission(env){try{const x=await env.GKE_DB.prepare("SELECT sett
 async function completeOrder(env,reference,data){
  const order=await env.GKE_DB.prepare("SELECT * FROM publication_orders WHERE payment_reference=?").bind(reference).first();
  if(!order)return {ok:false,status:404,error:"GKE order not found."};
- if(data.status!=="success"||String(data.reference)!==reference||Number(data.amount)!==Number(order.amount_minor)||String(data.currency).toUpperCase()!==order.currency)return {ok:false,status:409,error:"Payment verification did not match the expected order amount, currency and reference."};
+ if(String(data.reference)!==reference||Number(data.amount)!==Number(order.amount_minor)||String(data.currency).toUpperCase()!==order.currency)return {ok:false,status:409,error:"Payment verification did not match the expected order amount, currency and reference."};
+ if(data.status==="failed"||data.status==="abandoned"){
+  const failedPayload=JSON.stringify({status:data.status,reference:data.reference,amount:data.amount,currency:data.currency,transactionId:data.id||null,gatewayResponse:data.gateway_response||null,channel:data.channel||null});
+  await env.GKE_DB.prepare("UPDATE publication_orders SET order_status='failed',provider_transaction_id=?,provider_payload=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND order_status='pending_payment'").bind(String(data.id||""),failedPayload,order.id).run();
+  const final=await env.GKE_DB.prepare("SELECT order_status FROM publication_orders WHERE id=?").bind(order.id).first();
+  return {ok:false,failed:final?.order_status==="failed",status:409,error:"Paystack confirms that this transaction failed or was abandoned."};
+ }
+ if(data.status!=="success")return {ok:false,status:409,error:"Paystack has not confirmed a successful payment."};
  if(order.order_status==="paid")return {ok:true,alreadyPaid:true,orderId:order.id};
  const pct=await commission(env),fee=Math.round(order.amount_minor*pct/100),net=order.amount_minor-fee;
  let affiliatePct=0;
@@ -53,7 +60,8 @@ export async function onRequest(ctx){
   try{
    const prior=await env.GKE_DB.prepare("SELECT id FROM payment_webhook_events WHERE event_key=?").bind(eventKey).first();
    if(prior)return json({received:true,duplicate:true});
-   if(event.event==="charge.success"){const result=await verifyReference(env,ref);if(!result.ok)return json({received:true,verificationPending:true});}
+   if(event.event==="charge.success"){const result=await verifyReference(env,ref);if(!result.ok||result.failed)return json({received:true,verificationPending:true});}
+   if(event.event==="charge.failed"){const result=await verifyReference(env,ref);if(!result.failed)return json({received:true,processingPending:true});}
    await env.GKE_DB.prepare("INSERT INTO payment_webhook_events(id,provider,event_key,event_type,payment_reference) VALUES(?,'paystack',?,?,?) ON CONFLICT(event_key) DO NOTHING").bind(id(),eventKey,clean(event.event,80),ref).run();
    return json({received:true});
   }catch{return json({received:true,processingPending:true});}
