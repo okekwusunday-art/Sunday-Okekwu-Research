@@ -47,7 +47,7 @@ const REQUIRED_TABLES = [
   "founder_auth_flows"
 ];
 
-const OPTIONAL_MODULE_TABLES = ["gke_schools","gke_school_users","gke_school_terms","gke_school_classes","gke_school_fee_items","gke_students","gke_student_access_codes","gke_student_guardians","gke_student_fee_assessments","gke_school_payment_orders","gke_school_payment_events","gke_student_ledger_entries","gke_school_audit_events","gke_school_bank_accounts","gke_school_settlements","gke_school_disputes","gke_school_fee_adjustments","gke_schoolpay_parent_access_limits","gke_school_service_charge_obligations","gke_school_service_charge_receipts","gke_affiliate_commissions","gke_school_service_charge_schedules","gke_school_debit_mandates","gke_school_service_charge_plans","gke_school_service_charge_instalments","gke_school_debit_attempts"];
+const OPTIONAL_MODULE_TABLES = ["gke_schools","gke_school_users","gke_school_terms","gke_school_classes","gke_school_fee_items","gke_students","gke_student_access_codes","gke_student_guardians","gke_student_fee_assessments","gke_school_payment_orders","gke_school_payment_events","gke_student_ledger_entries","gke_school_audit_events","gke_school_bank_accounts","gke_school_settlements","gke_school_disputes","gke_school_fee_adjustments","gke_schoolpay_parent_access_limits","gke_school_service_charge_obligations","gke_school_service_charge_receipts","gke_affiliate_commissions","gke_school_service_charge_schedules","gke_school_debit_mandates","gke_school_service_charge_plans","gke_school_service_charge_instalments","gke_school_debit_attempts","gke_schoolpay_affiliate_subaccounts"];
 
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: HEADERS });
@@ -127,6 +127,7 @@ export async function onRequestGet({ env }) {
         paystackWebhookSigningSecret: env.PAYSTACK_SECRET_KEY ? "configured" : "missing",
         paystackDirectDebit: String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
         paystackSchoolpayAutoDebit: String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
+        paystackSchoolpayAffiliateSplit: String(env.GKE_SCHOOLPAY_AFFILIATE_SPLIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
         paystackProviderStatus: paystackProvider ? paystackProvider.provider_status : "not_registered",
         paystackProviderSecretsFlag: paystackProvider && Number(paystackProvider.secrets_configured) === 1 ? "configured" : "not_configured",
         nigeriaOnlineCheckout: nigeriaCheckout && Number(nigeriaCheckout.checkout_enabled) === 1 ? "enabled" : "disabled"
