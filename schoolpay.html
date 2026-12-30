@@ -76,9 +76,9 @@
 </div>
 <div class="sp-card sp-section" id="sp-gke-automated-settlement">
  <h3>Automated GKE service-charge settlement plan</h3>
- <p class="sp-note"><strong>OPERATING METHOD · GKE CALCULATION + OWNER APPROVAL + PAYSTACK COLLECTION (PROVIDER ACTIVATION PENDING).</strong> GKE calculates the 2% obligation. The school owner approves the exact 50% / 30% / 20% amounts and collection dates. Paystack must not be instructed to collect more than the approved outstanding obligation.</p>
- <div id="sp-gke-mandate-status" class="sp-status">Checking school bank authorisation…</div>
- <button class="sp-btn" type="button" id="sp-gke-authorise-bank">Authorise school bank account through Paystack</button>
+ <p class="sp-note"><strong>OPERATING METHOD · GKE CALCULATION + OWNER APPROVAL + PAYSTACK COLLECTION (PROVIDER ACTIVATION PENDING).</strong> GKE calculates the 2% obligation. The school owner approves the exact 50% / 30% / 20% amounts and collection dates, then authorises the school bank account once for all three instalments. Paystack must not be instructed to collect more than the approved outstanding obligation.</p>
+ <div id="sp-gke-mandate-status" class="sp-status">First approve the exact instalment plan below. Then authorise the school bank account once for the three scheduled collections.</div>
+ <button class="sp-btn" type="button" id="sp-gke-authorise-bank">Authorise once for the approved 50% / 30% / 20% plan</button>
  <form id="sp-gke-automated-plan-form" class="sp-form">
   <label>Academic term<select id="sp-gke-plan-term" name="termId" required><option value="">Choose term</option></select></label>
   <label>First instalment · 50% date<input type="date" name="firstDueOn" required></label>
@@ -88,7 +88,7 @@
  </form>
  <div id="sp-gke-plan-preview" class="sp-section"><p class="sp-muted">Select a term to see the exact outstanding GKE obligation before approving the dates.</p></div>
  <div id="sp-gke-automated-plan-summary" class="sp-section"><p class="sp-muted">Choose a term to review the calculated obligation and settlement plan.</p></div>
- <p class="sp-note">This approval creates the exact instalment records in GKE. It does not initiate a bank debit. Paystack Direct Debit and conditional split settlement must first be enabled and verified for the GKE merchant account. The school owner must authorise the mandate through Paystack; GKE stores the authorisation securely after provider confirmation.</p>
+ <p class="sp-note">The school owner authorises the bank mandate once for the three scheduled instalments. GKE then submits each exact amount on its approved date; no new mandate approval is requested for instalments two and three. The bank may require a one-time transfer or bank-page approval to activate the mandate. GKE stores the authorisation securely only after Paystack confirms it is active. The bank mandate itself is not a separate 50% / 30% / 20% cap; GKE enforces the approved plan and blocks any amount above the outstanding 2% obligation. Direct Debit and, where an affiliate exists, Direct Debit split compatibility must first be approved by Paystack.</p>
 </div>
 <h3>Initial intake and reconciliation</h3>
 <p>Student enrolment and fee assessment can take place whenever the school is ready. GKE does not impose a school-wide intake deadline or a parent payment deadline. The school and GKE can review the term reconciliation as records are entered; later enrolments and approved fee adjustments remain traceable in the audit history.</p>
