@@ -224,3 +224,11 @@ input:focus,select:focus,textarea:focus{border-color:var(--teal)!important;outli
   .brand small::before{font-size:8px;letter-spacing:.065em}
   .site-footer::after{font-size:8px;line-height:1.8}
 }
+
+/* Keep the same corporate masthead on public, school and account workspaces. */
+.site-header{
+  background:linear-gradient(105deg,#0d192e 0%,#172946 72%,#1d3452 100%)!important;
+  color:#fff!important;border-bottom:1px solid rgba(199,164,90,.55)!important;
+}
+.brand strong{color:#fff!important}
+.brand small{color:#ead7a2!important}
