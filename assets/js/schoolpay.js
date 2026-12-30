@@ -121,8 +121,8 @@ function renderServiceChargeDashboard(){
   });
   out+='</div><h3>Term-by-term GKE settlement reconciliation</h3><div style="overflow-x:auto"><table class="sp-list"><thead><tr><th>Academic term</th><th>Students</th><th>Assessed school charges</th><th>GKE 2% due</th><th>Verified paid</th><th>Pending review</th><th>Balance outstanding</th><th>50% / 30% / 20% plan</th></tr></thead><tbody>';
   allTerms.forEach(t=>{
-   const first=Math.round(t.due*.5),second=Math.round(t.due*.3),third=t.due-first-second,s=t.schedule;
-   const weeks=s?'Month 1 · Week '+s.first_month_week+' ('+moneyMinor(first,t.currency)+') / Month 2 · Week '+s.second_month_week+' ('+moneyMinor(second,t.currency)+') / Month 3 · Week '+s.third_month_week+' ('+moneyMinor(third,t.currency)+')':'50% '+moneyMinor(first,t.currency)+' / 30% '+moneyMinor(second,t.currency)+' / 20% '+moneyMinor(third,t.currency)+' · collection weeks not yet selected';
+   const first=Math.round(t.due*.5),second=Math.round(t.due*.3),third=t.due-first-second,plan=(latestData.serviceChargePlans||[]).find(p=>p.term_id===t.termId&&p.currency===t.currency),items=plan?(latestData.serviceChargeInstalments||[]).filter(i=>i.plan_id===plan.id):[];
+   const weeks=items.length?items.map(i=>(i.percentage_basis_points/100)+'% · '+moneyMinor(i.amount_minor,t.currency)+' · '+i.due_on).join(' / '):'50% '+moneyMinor(first,t.currency)+' / 30% '+moneyMinor(second,t.currency)+' / 20% '+moneyMinor(third,t.currency)+' · exact collection dates not yet approved';
    out+='<tr><td>'+esc(t.label)+' · '+esc(t.currency)+'</td><td>'+t.students.size+'</td><td>'+esc(moneyMinor(t.base,t.currency))+'</td><td><strong>'+esc(moneyMinor(t.due,t.currency))+'</strong></td><td>'+esc(moneyMinor(t.verified,t.currency))+'</td><td>'+esc(moneyMinor(t.pending,t.currency))+'</td><td><strong>'+esc(moneyMinor(t.outstanding,t.currency))+'</strong></td><td>'+esc(weeks)+'</td></tr>';
   });
   out+='</tbody></table></div>';
