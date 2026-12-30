@@ -30,6 +30,8 @@ MIGRATIONS = [
     ROOT / "migrations/0023_schoolpay_affiliate_commission_receipts.sql",
     ROOT / "migrations/0024_founder_additional_device_passkeys.sql",
     ROOT / "migrations/0025_schoolpay_instalment_collection_weeks.sql",
+    ROOT / "migrations/0026_schoolpay_class_supplementary_remittances.sql",
+    ROOT / "migrations/0027_schoolpay_automated_service_charge_settlement.sql",
     ROOT / "migrations/0027_schoolpay_automated_service_charge_settlement.sql",
 ]
 
@@ -53,6 +55,7 @@ REQUIRED_TABLES = {
     "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
     "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
+    "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts",
     "gke_school_debit_mandates", "gke_school_service_charge_plans", "gke_school_service_charge_instalments", "gke_school_debit_attempts",
 }
 
@@ -105,9 +108,13 @@ def main():
         "gke_school_bank_accounts": {"school_id", "provider_recipient_code", "verification_status", "is_active"},
         "gke_schoolpay_parent_access_limits": {"ip_hash", "failed_attempts", "window_started_at", "blocked_until"},
         "gke_school_service_charge_obligations": {"school_id", "student_id", "term_id", "assessed_base_minor", "rate_basis_points", "obligation_minor"},
-        "gke_school_service_charge_receipts": {"school_id", "term_id", "amount_minor", "payer_reference", "receipt_status", "reviewed_by"},
+        "gke_school_service_charge_receipts": {"school_id", "term_id", "class_id", "amount_minor", "payer_reference", "receipt_status", "reviewed_by"},
         "gke_affiliate_commissions": {"affiliate_account_id", "school_id", "receipt_id", "commission_rate_basis_points", "commission_base_minor", "commission_minor", "commission_status"},
         "gke_school_service_charge_schedules": {"school_id", "term_id", "first_month_week", "second_month_week", "third_month_week", "created_by", "updated_at"},
+        "gke_school_debit_mandates": {"school_id", "provider_mandate_reference", "authorization_code_encrypted", "mandate_status"},
+        "gke_school_service_charge_plans": {"school_id", "term_id", "approved_obligation_minor", "previously_verified_minor", "plan_total_minor", "affiliate_rate_basis_points", "plan_status"},
+        "gke_school_service_charge_instalments": {"plan_id", "instalment_number", "percentage_basis_points", "amount_minor", "due_on", "instalment_status", "provider_reference"},
+        "gke_school_debit_attempts": {"plan_id", "instalment_id", "idempotency_key", "requested_amount_minor", "attempt_status"},
         "gke_school_debit_mandates": {"school_id", "provider_mandate_reference", "authorization_code_encrypted", "mandate_status"},
         "gke_school_service_charge_plans": {"school_id", "term_id", "approved_obligation_minor", "previously_verified_minor", "plan_total_minor", "affiliate_rate_basis_points", "plan_status"},
         "gke_school_service_charge_instalments": {"plan_id", "instalment_number", "percentage_basis_points", "amount_minor", "due_on", "instalment_status", "provider_reference"},
