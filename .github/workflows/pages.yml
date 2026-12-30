@@ -49,6 +49,9 @@ jobs:
           assert "sp-gke-instalment-form" in school_page and "sp-gke-instalment-form" in school_js, "SchoolPay instalment-week controls are missing"
           print("PASS SchoolPay owner, class reports, cash receipt and offline-shell checks")
           PY
+      - name: Enforce founder security regression checks
+        run: python3 scripts/security_gate.py
+
       - name: Check Cloudflare Pages configuration
         run: |
           python3 - <<'PY'
