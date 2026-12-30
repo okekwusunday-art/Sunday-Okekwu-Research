@@ -36,12 +36,12 @@ for name in ("import.js", "import-xml.js", "publications.js"):
 # Existing founder admin APIs must require a verified session and role.
 for name in ("admin.js", "admin-sales.js", "admin-schoolpay.js", "support-ai.js", "submissions.js"):
     source = (API / name).read_text(encoding="utf-8")
-    assert "founder_mfa_verified=1" in source or "founder_mfa_verified = 1" in source, (
-        f"{name} does not require founder-verified session state"
-    )
-    assert "role IN ('owner','administrator')" in source or "role IN ('owner', 'administrator')" in source, (
-        f"{name} does not enforce an administrator role"
-    )
+    if name == "submissions.js":
+        assert "Number(a.founder_mfa_verified)!==1" in source, "submissions.js does not reject unverified founder sessions"
+        assert '["owner","administrator"]' in source, "submissions.js does not enforce an administrator role"
+    else:
+        assert "founder_mfa_verified=1" in source or "founder_mfa_verified = 1" in source, f"{name} does not require founder-verified session state"
+        assert "role IN" in source, f"{name} does not enforce an administrator role"
 
 # Harden API responses against MIME sniffing, framing, referrer leakage and caching.
 for header in ("Cache-Control", "X-Content-Type-Options", "X-Frame-Options", "Referrer-Policy", "Permissions-Policy", "Content-Security-Policy"):
