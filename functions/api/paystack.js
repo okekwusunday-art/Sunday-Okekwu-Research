@@ -1,5 +1,6 @@
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const json=(d,s=200)=>new Response(JSON.stringify(d),{status:s,headers:H});
+import { isSameOriginRequest } from "./_security.js";
 const id=()=>crypto.randomUUID();
 const clean=(v,n=300)=>String(v??"").trim().slice(0,n);
 const enc=new TextEncoder();
@@ -58,7 +59,7 @@ export async function onRequest(ctx){
   }catch{return json({received:true,processingPending:true});}
  }
  if(request.method==="POST"&&action==="initialize"){
-  if(request.headers.get("Origin")&&request.headers.get("Origin")!==url.origin)return json({error:"Request origin rejected."},403);
+  if(!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
   const secret=String(env.PAYSTACK_SECRET_KEY||"").trim();if(!secret)return json({error:"Paystack is not configured yet. Add PAYSTACK_SECRET_KEY in Cloudflare Pages secrets."},503);
   let b;try{b=await request.json()}catch{return json({error:"Send valid JSON."},400);}
   const publicationId=clean(b.publicationId,100),email=clean(b.email,254).toLowerCase(),affiliateCode=clean(b.affiliateCode,64);
