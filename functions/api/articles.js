@@ -24,11 +24,14 @@ export async function onRequestGet(ctx){
  const founder=await getFounder(ctx);const isOwner=!!founder;const status=isOwner?(requestUrl.searchParams.get("status")||"all"):"published";
  const archivePage=Math.max(1,Math.min(1000,Number.parseInt(requestUrl.searchParams.get("page")||"1",10)||1));
  const archivePerPage=Math.max(1,Math.min(100,Number.parseInt(requestUrl.searchParams.get("per_page")||"20",10)||20));
- let query="SELECT * FROM imported_articles";let binds=[];
- if(status!=="all"){query+=" WHERE publication_status = ?";binds.push(status==="published"?"published":"draft");}
- query+=" ORDER BY COALESCE(original_date, imported_at) DESC LIMIT 500";
+ const perPage=Math.max(1,Math.min(100,Number.parseInt(requestUrl.searchParams.get("per_page")||"50",10)||50));
+ const offset=(archivePage-1)*perPage;
+ let where="";let binds=[];
+ if(status!=="all"){where=" WHERE publication_status = ?";binds.push(status==="published"?"published":"draft");}
  try{
-  const result=await env.GKE_DB.prepare(query).bind(...binds).all();
+  const countRow=await env.GKE_DB.prepare("SELECT COUNT(*) AS total FROM imported_articles"+where).bind(...binds).first();
+  const total=Number(countRow&&countRow.total||0);
+  const result=await env.GKE_DB.prepare("SELECT * FROM imported_articles"+where+" ORDER BY COALESCE(original_date, imported_at) DESC LIMIT ? OFFSET ?").bind(...binds,perPage,offset).all();
   let articles=(result.results||[]).map(unpack);
   const scope=isOwner?"owner":"public";
   if(!isOwner){
@@ -50,6 +53,6 @@ export async function onRequestGet(ctx){
     return reply({articles,count:articles.length,scope:"database-partial",archiveWarning:"The WordPress source could not be reached; showing the records currently available in D1.",databaseImport:{status:"in_progress",recordsImported:savedCount}});
    }
   }
-  return reply({articles,count:articles.length,scope});
+  return reply({articles,count:articles.length,total,page:archivePage,perPage,totalPages:Math.max(1,Math.ceil(total/perPage)),scope});
  }catch(e){return reply({error:"Unable to read the article archive."},500);}
 }
