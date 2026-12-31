@@ -290,7 +290,8 @@ export async function onRequest({ request, env }) {
     account: {
       name: account.display_name,
       schoolName: account.school_name,
-      role: identity.role
+      role: identity.role,
+      label: identity.label
     }
   }, 200, { "set-cookie": sessionCookie(token) });
 }
