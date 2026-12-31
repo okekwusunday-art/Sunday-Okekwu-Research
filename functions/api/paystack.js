@@ -140,7 +140,7 @@ export async function onRequest(ctx){
     await env.GKE_DB.batch([
      env.GKE_DB.prepare("UPDATE gke_school_debit_mandates SET authorization_code_encrypted=?,provider_customer_id=?,mandate_status=?,authorised_at=CASE WHEN ?=1 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE authorised_at END,last_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?")
       .bind(encrypted,clean(d.customer?.code,100)||null,active?"active":"pending",active?1:0,mandate.id),
-     ...(active?[env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='awaiting_provider',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE mandate_id=? AND plan_status='awaiting_mandate'").bind(mandate.id)]:[]),
+     ...(active?[env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE mandate_id=? AND plan_status='awaiting_mandate'").bind(mandate.id)]:[]),
      env.GKE_DB.prepare("INSERT INTO payment_webhook_events(id,provider,event_key,event_type,payment_reference) VALUES(?,'paystack',?,?,?) ON CONFLICT(event_key) DO NOTHING").bind(id(),eventKey,clean(event.event,80),mandate.id)
     ]);
     return json({received:true,mandateStatus:active?"active":"pending"});
