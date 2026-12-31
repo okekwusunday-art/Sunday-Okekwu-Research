@@ -159,6 +159,10 @@ def main():
     if "psByCurrency.map" not in founder_ui_source or "money(o.amount_minor,o.currency)" not in founder_ui_source:
         raise SystemExit("Founder sales and payment displays must use each record's actual currency")
     print("PASS Founder publication sales and consolidated payment totals remain currency-separated")
+    payment_panels = ("paymentProviders", "paymentRoutes", "schoolPaymentOrders", "marketplacePaymentOrders", "paymentRequests", "paymentAffiliateCommissions", "paymentLedgerEntries", "paymentSchoolLedger", "paymentSchoolEvents", "paymentReceipts", "paymentSettlements", "paymentWebhooks")
+    if not all(f'"{panel}"' in founder_ui_source for panel in payment_panels) or 'if(payments.error)' not in founder_ui_source:
+        raise SystemExit("Founder payment dashboard must show an explicit error state for every payment panel")
+    print("PASS Founder payment panels display explicit unavailable states when the reporting API fails")
     security_requirements = {
         "Google identity token verification": "googleIdentity(credential" in auth_source,
         "Google nonce cookie validation": "nonce!==cookieNonce" in auth_source,
