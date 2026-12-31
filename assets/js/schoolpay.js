@@ -201,7 +201,7 @@ async function loadDirectDebitBanks(){
 }
 $("#sp-direct-debit-form")?.addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,fd=new FormData(form),data=Object.fromEntries(fd.entries());
- data.schoolId=schoolId;data.firstMonthWeek=Number(data.firstMonthWeek);data.secondMonthWeek=Number(data.secondMonthWeek);data.thirdMonthWeek=Number(data.thirdMonthWeek);data.consent=data.consent==="yes";
+ data.schoolId=schoolId;data.startDate=String(data.startDate||"")+"-01";data.firstMonthWeek=Number(data.firstMonthWeek);data.secondMonthWeek=Number(data.secondMonthWeek);data.thirdMonthWeek=Number(data.thirdMonthWeek);data.consent=data.consent==="yes";
  try{
   const r=await fetch("/api/schoolpay-direct-debit?action=initialize",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(data)}),d=await r.json();
   if(!r.ok)throw new Error(d.error||"Could not initialise the Direct Debit mandate.");
