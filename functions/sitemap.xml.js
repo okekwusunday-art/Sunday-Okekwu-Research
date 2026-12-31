@@ -4,28 +4,51 @@ const STATIC_PATHS = [
   "/national-wealth-architecture", "/marketplace", "/platform",
   "/about", "/contact", "/schoolpay-promotion", "/affiliate-promotion"
 ];
+const EXCLUDED = /(call[- ]for[- ]papers|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening)/i;
 const xmlEscape = value => String(value ?? "").replace(/[<>&"']/g, ch => ({
   "<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;", "'":"&apos;"
 }[ch]));
+const isResearchPost = post => post && post.status === "publish" && post.slug &&
+  !EXCLUDED.test([post.slug, post.title, post.excerpt].join(" "));
+async function getLegacyResearchPosts() {
+  const fields = "ID,slug,title,excerpt,date,modified,status";
+  const getPage = async page => {
+    const url = "https://public-api.wordpress.com/rest/v1.1/sites/256511304/posts/?number=100&page=" + page + "&status=publish&fields=" + encodeURIComponent(fields);
+    const response = await fetch(url, { headers: { accept: "application/json" } });
+    if (!response.ok) throw new Error("WordPress archive unavailable");
+    const data = await response.json();
+    return Array.isArray(data.posts) ? data.posts : [];
+  };
+  const pages = await Promise.all([getPage(1), getPage(2)]);
+  return pages.flat().filter(isResearchPost);
+}
 export async function onRequestGet({ env }) {
   const urls = new Map(STATIC_PATHS.map(path => [BASE + path, null]));
   if (env.GKE_DB) {
     try {
       const result = await env.GKE_DB.prepare(
-        "SELECT id, published_at FROM site_publications WHERE publication_status = 'published' ORDER BY published_at DESC LIMIT 500"
+        "SELECT id, slug, published_at FROM site_publications WHERE publication_status = 'published' ORDER BY published_at DESC LIMIT 500"
       ).all();
       for (const row of result.results || []) {
         if (!row.id) continue;
-        const loc = BASE + "/publication?id=" + encodeURIComponent(row.id);
-        urls.set(loc, row.published_at || null);
+        urls.set(BASE + "/publication.html?id=" + encodeURIComponent(row.id), row.published_at || null);
       }
     } catch {
-      // Keep the stable public sitemap available if the publication catalogue is temporarily unavailable.
+      // Retain static and WordPress archive entries if the publication catalogue is unavailable.
     }
+  }
+  try {
+    const posts = await getLegacyResearchPosts();
+    for (const post of posts) {
+      const loc = BASE + "/research-archive/" + encodeURIComponent(post.slug);
+      urls.set(loc, post.modified || post.date || null);
+    }
+  } catch {
+    // A temporary WordPress API outage must not prevent the core GKE sitemap from being served.
   }
   const entries = [...urls.entries()].map(([loc, lastmod]) =>
     "  <url><loc>" + xmlEscape(loc) + "</loc>" +
-    (lastmod && !Number.isNaN(Date.parse(lastmod)) ? "<lastmod>" + new Date(lastmod).toISOString().slice(0,10) + "</lastmod>" : "") +
+    (lastmod && !Number.isNaN(Date.parse(lastmod)) ? "<lastmod>" + new Date(lastmod).toISOString().slice(0, 10) + "</lastmod>" : "") +
     "</url>"
   ).join("\n");
   return new Response('<?xml version="1.0" encoding="UTF-8"?>\n' +
