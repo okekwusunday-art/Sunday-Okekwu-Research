@@ -11,6 +11,9 @@ if(ddSection){
  const termSelect=$("#sp-dd-term"),keepTerm=termSelect?.value||"";
  if(termSelect){termSelect.innerHTML='<option value="">Choose term</option>'+d.terms.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.academic_session+' · '+t.term_name)+'</option>').join("");if(d.terms.some(t=>t.id===keepTerm))termSelect.value=keepTerm;}
  if(d.schoolRole==="owner"){
+  const startInput=$("[name='startDate']");
+  if(startInput){const now=new Date(),next=new Date(Date.UTC(now.getFullYear(),now.getMonth()+1,1)),min=next.toISOString().slice(0,10);startInput.min=min;if(!startInput.value)startInput.value=min;}
+  updateDirectDebitPreview();
   loadDirectDebitBanks();
   try{
    const params=new URLSearchParams(location.search),returnRef=params.get("reference");
@@ -177,6 +180,20 @@ function renderCashRegister(){
 function formData(f){const data=Object.fromEntries(new FormData(f).entries());if(f.id==="sp-fee-form"||f.id==="sp-offline-form"){const naira=Number(data.amountNaira),minimum=f.id==="sp-offline-form"?0.01:0;if(!Number.isFinite(naira)||naira<minimum||Math.abs(naira*100-Math.round(naira*100))>0.000001)throw new Error("Enter a valid NGN amount with no more than two decimal places.");data.amount=Math.round(naira*100);delete data.amountNaira;}if(f.id==="sp-school-form"){const params=new URLSearchParams(location.search);const code=(params.get("ref")||localStorage.getItem("gke-affiliate-referral")||"").trim().toUpperCase();if(code)data.affiliateCode=code;}return data;}
 async function bind(id,action,after){$(id).addEventListener("submit",async e=>{e.preventDefault();try{const d=await api(action,formData(e.currentTarget));status(d.message||"Saved successfully.","success");e.currentTarget.reset();if(after)await after(d);}catch(err){status(err.message,"error");}});}
 bind("#sp-school-form","create-school",async d=>{await loadSchools();$("#sp-school-select").value=d.school.id;schoolId=d.school.id;await refresh();});
+function updateDirectDebitPreview(){
+ const host=$("#sp-dd-preview"),form=$("#sp-direct-debit-form");if(!host||!form||!latestData)return;
+ const fd=new FormData(form),termId=fd.get("termId");
+ if(!termId){host.textContent="Select an academic term to calculate the GKE service charge and proposed instalments.";return;}
+ const rows=(latestData.serviceChargeLedger||[]).filter(x=>x.term_id===termId&&x.currency==="NGN");
+ const gross=rows.reduce((n,x)=>n+Number(x.obligation_minor||0),0);
+ const verified=(latestData.serviceChargeReceipts||[]).filter(x=>x.term_id===termId&&x.currency==="NGN"&&x.receipt_status==="verified").reduce((n,x)=>n+Number(x.amount_minor||0),0);
+ const total=Math.max(0,gross-verified),amounts=[Math.round(total*.5),Math.round(total*.3),0];amounts[2]=total-amounts[0]-amounts[1];
+ const start=String(fd.get("startDate")||"");
+ const weeks=[Number(fd.get("firstMonthWeek")),Number(fd.get("secondMonthWeek")),Number(fd.get("thirdMonthWeek"))];
+ const dates=weeks.map((week,i)=>{if(!start||!week)return "Choose month start and week";const p=start.split("-").map(Number),m=new Date(Date.UTC(p[0],p[1]-1+i,1)),last=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0)).getUTCDate(),day=Math.min(1+(week-1)*7,last);return new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth(),day)).toISOString().slice(0,10);});
+ host.innerHTML="<strong>Outstanding GKE service charge: "+esc(moneyMinor(total,"NGN"))+"</strong><p>50% · "+esc(moneyMinor(amounts[0],"NGN"))+" · "+esc(dates[0])+"</p><p>30% · "+esc(moneyMinor(amounts[1],"NGN"))+" · "+esc(dates[1])+"</p><p>20% · "+esc(moneyMinor(amounts[2],"NGN"))+" · "+esc(dates[2])+"</p><small>Based on the 2% GKE service-charge obligation less verified GKE receipts. Pending receipts do not reduce the amount due.</small>";
+}
+$("#sp-direct-debit-form")?.addEventListener("change",updateDirectDebitPreview);
 async function loadDirectDebitBanks(){
  const select=$("#sp-dd-bank");if(!select)return;
  try{const r=await fetch("/api/schoolpay-direct-debit?action=banks",{credentials:"same-origin"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Supported banks could not be loaded.");select.innerHTML='<option value="">Choose bank</option>'+(d.banks||[]).map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name)+'</option>').join("");if(!(d.banks||[]).length)select.innerHTML='<option value="">No supported banks returned</option>';}
