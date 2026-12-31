@@ -16,3 +16,6 @@ binding = "GKE_DB"
 database_name = "gke-schoolpay-preview-isolated"
 database_id = "32943c3b-178d-4b52-8de2-102188b72f50"
 migrations_dir = "migrations"
+
+[env.preview.vars]
+GKE_PREVIEW_TEST_AUTH_HOST = "schoolpay-automated-settlement.sunday-okekwu-research.pages.dev"
