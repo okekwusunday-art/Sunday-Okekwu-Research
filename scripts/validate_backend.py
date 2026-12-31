@@ -213,9 +213,9 @@ def main():
     receipt_test_db.close()
     if not receipt_totals or tuple(receipt_totals[2:7]) != (10000, 5000, 2000, 3000, 1000):
         raise SystemExit(f"Founder GKE received total is incorrect; expected due/received/manual/automated/pending 10000/5000/2000/3000/1000, got {receipt_totals}")
-    if "manual_verified_minor" not in founder_schoolpay_ui_source or "automated_paid_minor" not in founder_schoolpay_ui_source or "verified_minor" not in founder_schoolpay_ui_source:
+    if "manual_verified_minor" not in founder_schoolpay_ui_source or "automated_paid_minor" not in founder_schoolpay_ui_source or "confirmed_minor" not in founder_schoolpay_ui_source:
         raise SystemExit("Founder SchoolPay table must show manual, automated and total GKE receipts separately")
-    if "<th>Manual verified</th><th>Automated debit confirmed</th><th>Total received</th>" not in founder_admin_html_source:
+    if "<th>Manual verified</th><th>Automated debit confirmed</th><th>Total confirmed collection</th>" not in founder_admin_html_source:
         raise SystemExit("Founder SchoolPay financial table headers must distinguish receipt sources")
     print("PASS Founder SchoolPay GKE received totals include confirmed automated instalments and separate pending remittances")
     if "GROUP BY currency" not in payments_admin_source or "publicationSummaryByCurrency" not in payments_admin_source:
