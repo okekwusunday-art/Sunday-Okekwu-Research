@@ -41,7 +41,7 @@ export async function onRequestGet(ctx){
    const savedCount=Number(importedCount&&importedCount.total||0);
    try{
     const legacy=await publicWordPressArchive(archivePage,archivePerPage);
-    if(savedCount<legacy.total){
+    if(savedCount===0){
      return reply({
       articles:legacy.articles,count:legacy.articles.length,scope:"wordpress-public-fallback",
       archiveTotal:legacy.total,page:legacy.page,perPage:legacy.perPage,totalPages:legacy.totalPages,
