@@ -4,7 +4,7 @@ const STATIC_PATHS = [
   "/national-wealth-architecture", "/marketplace", "/platform",
   "/about", "/contact", "/schoolpay-promotion", "/affiliate-promotion"
 ];
-const EXCLUDED = /(call[- ]for[- ]papers|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening)/i;
+const EXCLUDED = /(call[- ]for[- ]papers|call[- ]for[- ]proposals|aerc-industrial-policy-growth-africa-call|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening|sanctions circular|podcast episode)/i;
 const xmlEscape = value => String(value ?? "").replace(/[<>&"']/g, ch => ({
   "<":"&lt;", ">":"&gt;", "&":"&amp;", '"':"&quot;", "'":"&apos;"
 }[ch]));
