@@ -32,17 +32,17 @@
   const nav=document.createElement('div');nav.className='archive-reading-navigation';
   const back=document.createElement('a');back.href='index.html#published-archive';back.textContent='← Back to complete research archive';nav.append(back);
   article.append(nav);
-  const date=document.createElement('small');date.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
+  const date=document.createElement('small');\n  const rawDate=a.originalDate||a.publishedAt||a.createdAt||'';\n  const parsedDate=rawDate?new Date(rawDate):null;\n  date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
   const title=document.createElement('h3');
   const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
-  if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';title.append(link);}
+  if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';link.setAttribute('aria-label','Read full article: '+(a.title||'Untitled research'));title.append(link);}
   else title.textContent=a.title||'Untitled research';
   const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';excerpt.textContent=text(a.excerpt||a.summary||'');
   article.append(date,title);
   const assigned=articleDimensions(a);
   if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='index.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
   if(excerpt.textContent)article.append(excerpt);
-  if(publicPath){const actions=document.createElement('div');actions.className='archive-publication-actions';const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent='Read full article →';actions.append(read);article.append(actions);}
+  if(publicPath){const actions=document.createElement('div');actions.className='archive-publication-actions';const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent='Continue reading →';actions.append(read);article.append(actions);}
   return article;
  }
  async function getPage(page){
