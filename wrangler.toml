@@ -19,6 +19,8 @@ migrations_dir = "migrations"
 
 [env.preview.vars]
 GKE_PREVIEW_TEST_AUTH_HOST = "schoolpay-automated-settleme.sunday-okekwu-research.pages.dev"
+GKE_AI_MODEL = "@cf/zai-org/glm-4.7-flash"
+TURNSTILE_SITE_KEY = "0x4AAAAAAHK4U-39yB6wEvBP"
 
 [ai]
 binding = "AI"
