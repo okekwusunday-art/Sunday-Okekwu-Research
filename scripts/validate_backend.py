@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate every GKE D1 migration and required table before publishing."""
 from pathlib import Path
+import re
 import sqlite3
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -137,6 +138,20 @@ def main():
     sales_admin_source = (ROOT / "functions/api/admin-sales.js").read_text(encoding="utf-8")
     payments_admin_source = (ROOT / "functions/api/admin-payments.js").read_text(encoding="utf-8")
     founder_ui_source = (ROOT / "assets/js/admin.js").read_text(encoding="utf-8")
+    # Compile every literal Founder payment-reporting SELECT against the complete
+    # migration-built SQLite schema. This catches column/table drift before deploy.
+    payment_queries = re.findall(
+        r'prepare\\("((?:[^"\\\\]|\\\\.)*)"\\)\\.(?:all|first)\\(\\)',
+        payments_admin_source,
+    )
+    if len(payment_queries) < 15:
+        raise SystemExit("Founder payment reporting query inventory is incomplete")
+    for index, query in enumerate(payment_queries, start=1):
+        try:
+            db.execute("EXPLAIN " + query)
+        except sqlite3.Error as exc:
+            raise SystemExit(f"Founder payment reporting query {index} is invalid: {exc}") from exc
+    print(f"PASS all {len(payment_queries)} Founder payment reporting queries compile against the migration schema")
     security_requirements = {
         "Google identity token verification": "googleIdentity(credential" in auth_source,
         "Google nonce cookie validation": "nonce!==cookieNonce" in auth_source,
