@@ -47,7 +47,7 @@ const REQUIRED_TABLES = [
   "founder_auth_flows"
 ];
 
-const OPTIONAL_MODULE_TABLES = ["gke_schools","gke_school_users","gke_school_terms","gke_school_classes","gke_school_fee_items","gke_students","gke_student_access_codes","gke_student_guardians","gke_student_fee_assessments","gke_school_payment_orders","gke_school_payment_events","gke_student_ledger_entries","gke_school_audit_events","gke_school_bank_accounts","gke_school_settlements","gke_school_disputes","gke_school_fee_adjustments","gke_schoolpay_parent_access_limits","gke_school_service_charge_obligations","gke_school_service_charge_receipts","gke_affiliate_commissions","gke_school_service_charge_schedules"];
+const OPTIONAL_MODULE_TABLES = ["gke_schools","gke_school_users","gke_school_terms","gke_school_classes","gke_school_fee_items","gke_students","gke_student_access_codes","gke_student_guardians","gke_student_fee_assessments","gke_school_payment_orders","gke_school_payment_events","gke_student_ledger_entries","gke_school_audit_events","gke_school_bank_accounts","gke_school_settlements","gke_school_disputes","gke_school_fee_adjustments","gke_schoolpay_parent_access_limits","gke_school_service_charge_obligations","gke_school_service_charge_receipts","gke_affiliate_commissions","gke_school_service_charge_schedules","gke_school_debit_mandates","gke_school_service_charge_plans","gke_school_service_charge_instalments","gke_school_debit_attempts","gke_schoolpay_affiliate_subaccounts","gke_schoolpay_affiliate_split_records"];
 
 const reply = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: HEADERS });
@@ -93,6 +93,12 @@ export async function onRequestGet({ env }) {
     const moduleResult = await env.GKE_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + OPTIONAL_MODULE_TABLES.map(() => "?").join(",") + ")").bind(...OPTIONAL_MODULE_TABLES).all();
     const modulePresent = new Set((moduleResult.results || []).map(row => row.name));
     const missingSchoolPay = OPTIONAL_MODULE_TABLES.filter(name => !modulePresent.has(name));
+    const authProviderColumnPresent = (sessionColumnResult.results || []).some(column => column.name === "auth_provider");
+    const paymentEventColumnResult = await env.GKE_DB.prepare("PRAGMA table_info(gke_school_payment_events)").all();
+    const paymentEventColumns = new Set((paymentEventColumnResult.results || []).map(column => column.name));
+    const requiredWebhookRetryColumns = ["processing_status", "processed_at", "last_error"];
+    const missingWebhookRetryColumns = requiredWebhookRetryColumns.filter(name => !paymentEventColumns.has(name));
+    const schoolPayReady = missingSchoolPay.length === 0 && missingWebhookRetryColumns.length === 0;
     const paystackProvider = await env.GKE_DB.prepare("SELECT provider_status,secrets_configured FROM gke_payment_providers WHERE lower(provider_name)='paystack' LIMIT 1").first();
     const nigeriaCheckout = await env.GKE_DB.prepare("SELECT checkout_enabled FROM gke_country_profiles WHERE country_code='NG'").first();
     const ready = probe && probe.ok === 1 && missing.length === 0 && founderMfaColumnPresent;
@@ -112,12 +118,14 @@ export async function onRequestGet({ env }) {
         missing,
         founderMfaColumnPresent
       },
-      modules: { schoolPay: { status: missingSchoolPay.length ? "migration_required" : "ready", expectedTables: OPTIONAL_MODULE_TABLES.length, presentTables: OPTIONAL_MODULE_TABLES.length - missingSchoolPay.length, missingTables: missingSchoolPay } },
+      modules: { schoolPay: { status: schoolPayReady ? "ready" : "migration_required", expectedTables: OPTIONAL_MODULE_TABLES.length, presentTables: OPTIONAL_MODULE_TABLES.length - missingSchoolPay.length, missingTables: missingSchoolPay, webhookRetryColumnsPresent: missingWebhookRetryColumns.length === 0, missingWebhookRetryColumns }, authentication: { status: authProviderColumnPresent ? "schema_ready" : "migration_required", authProviderColumnPresent } },
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
         founderEmail: founderEmailConfigured ? "available" : "missing",
         googleOAuth: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? "configured" : "missing",
         openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
+        workersAiBinding: env.AI && typeof env.AI.run === "function" ? "available" : "missing",
+        aiProvider: env.OPENAI_API_KEY ? "openai" : env.AI && typeof env.AI.run === "function" ? "cloudflare_workers_ai" : "missing",
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
         turnstileSecretKey: env.TURNSTILE_SECRET_KEY ? "available" : "missing",
         transactionalEmailProvider: emailProviderStatus,
@@ -125,6 +133,9 @@ export async function onRequestGet({ env }) {
         phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing",
         paystackSecretKey: env.PAYSTACK_SECRET_KEY ? "configured" : "missing",
         paystackWebhookSigningSecret: env.PAYSTACK_WEBHOOK_SECRET ? "configured" : "missing",
+        paystackDirectDebit: String(env.GKE_SCHOOLPAY_DIRECT_DEBIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
+        paystackSchoolpayAutoDebit: String(env.GKE_SCHOOLPAY_AUTODEBIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
+        paystackSchoolpayAffiliateSplit: String(env.GKE_SCHOOLPAY_AFFILIATE_SPLIT_ENABLED||"").toLowerCase()==="true" ? "enabled" : "disabled_pending_provider_approval",
         paystackProviderStatus: paystackProvider ? paystackProvider.provider_status : "not_registered",
         paystackProviderSecretsFlag: paystackProvider && Number(paystackProvider.secrets_configured) === 1 ? "configured" : "not_configured",
         nigeriaOnlineCheckout: nigeriaCheckout && Number(nigeriaCheckout.checkout_enabled) === 1 ? "enabled" : "disabled"
@@ -133,7 +144,7 @@ export async function onRequestGet({ env }) {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
+      note: "database_ready confirms the core platform schema only. SchoolPay module and authentication schema readiness are reported separately. Runtime configuration presence does not prove provider approval, email delivery or successful payment settlement. No secret values are returned and no email or SMS is sent by this diagnostic."
     }, ready ? 200 : 503);
   } catch (error) {
     const errorName = error && typeof error.name === "string"
