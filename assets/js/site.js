@@ -100,12 +100,12 @@ document.addEventListener('DOMContentLoaded', () => {
         status.textContent = 'AI answers are not configured yet. You can still search the published GKE research archive.';
         return;
       }
-      if (!data.securityConfigured || !data.turnstileSiteKey) {
-        submit.disabled = true;
-        status.textContent = 'Question entry is available, but secure submission is not yet configured. The administrator must finish the Cloudflare security setup.';
-        return;
+      if (data.turnstileRequired && data.turnstileSiteKey) {
+        loadTurnstile(data.turnstileSiteKey);
+      } else {
+        submit.disabled = false;
+        status.textContent = 'Research AI is ready. Answers use GKE publications and scholarly research records; general live-web search is not connected.';
       }
-      loadTurnstile(data.turnstileSiteKey);
     })
     .catch(() => {
       submit.disabled = true;
@@ -152,14 +152,14 @@ document.addEventListener('DOMContentLoaded', () => {
       finally { submit.disabled = false; submit.textContent = 'Search GKE archive'; }
       return;
     }
-    if (!turnstileToken) { status.textContent = 'Complete the security check before asking.'; return; }
+    if (turnstileKey && !turnstileToken) { status.textContent = 'Complete the security check before asking.'; return; }
     submit.disabled = true; submit.textContent = 'Researching…';
     answer.hidden = false; answer.replaceChildren();
     const loading = document.createElement('p'); loading.className = 'gke-answer-loading'; loading.textContent = 'Checking the question and preparing a sourced response…'; answer.appendChild(loading);
     try {
       const response = await fetch('/api/ai', {
         method: 'POST', headers: { 'content-type': 'application/json', 'accept': 'application/json' },
-        body: JSON.stringify({ question: text, turnstileToken })
+        body: JSON.stringify({ question: text, turnstileToken: turnstileToken || undefined })
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'The assistant could not complete this request.');
@@ -173,7 +173,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const message = document.createElement('p'); message.className = 'gke-answer-error';
       message.textContent = error.message || 'The assistant is temporarily unavailable. Please try again.';
       answer.appendChild(message);
-    } finally { submit.textContent = 'Send question'; submit.disabled = !turnstileToken; }
+    } finally { submit.textContent = 'Send question'; submit.disabled = Boolean(turnstileKey && !turnstileToken); }
   });
 
   // Add an inline discovery entry point on the homepage as well as the floating assistant.
@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
     section.querySelectorAll('.gke-search-shortcuts button').forEach(button => button.addEventListener('click', () => { homeInput.value = button.textContent; homeInput.focus(); }));
     homeForm.addEventListener('submit', event => {
       event.preventDefault(); question.value = homeInput.value.trim(); showPanel();
-      if (!turnstileToken) status.textContent = 'Complete the security check, then submit your question.';
+      if (turnstileKey && !turnstileToken) status.textContent = 'Complete the security check, then submit your question.';
     });
   }
 });
