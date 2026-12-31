@@ -11,7 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const root = document.createElement('div');
   root.id = 'gke-ai-root';
   root.innerHTML = `
-    <section class="gke-ai-panel" id="gke-ai-panel" aria-label="Research assistant" hidden>
+    <section class="gke-ai-panel" id="gke-ai-panel" aria-label="Research assistant">
       <header class="gke-ai-head">
         <div><span class="gke-ai-kicker">GLOBAL KNOWLEDGE EXCHANGE</span><strong>Ask the Research Assistant</strong><small>Ask about research, economics, finance, public policy, technology and other subjects. Answers appear here.</small></div>
         <button class="gke-ai-close" type="button" aria-label="Close assistant">×</button>
@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', () => {
         </div>
         <div id="gke-turnstile"></div>
         <small class="gke-turnstile-status" id="gke-turnstile-status">Loading the security check…</small>
-        <div class="gke-ai-actions"><button class="gke-ai-primary" id="gke-ai-submit" type="submit" disabled>Ask on this website</button><button class="gke-ai-secondary" id="gke-ai-clear" type="button">Clear</button></div>
+        <div class="gke-ai-actions"><button class="gke-ai-primary" id="gke-ai-submit" type="submit" disabled>Send question</button><button class="gke-ai-secondary" id="gke-ai-clear" type="button">Clear</button></div>
       </form>
       <div class="gke-ai-answer" id="gke-ai-answer" hidden aria-live="polite"></div>
       <p class="gke-ai-note">Research assistance is informational. Important legal, medical and financial decisions require verification against authoritative sources and qualified advice. Questions are processed by the site's configured AI service; no external AI page is opened.</p>
@@ -48,6 +48,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const showPanel = () => { panel.hidden = false; launcher.setAttribute('aria-expanded', 'true'); question.focus(); };
   const hidePanel = () => { panel.hidden = true; launcher.setAttribute('aria-expanded', 'false'); };
+  // Keep the question field visible on first visit; the launcher remains available when closed.
+  launcher.setAttribute('aria-expanded', 'true');
   launcher.addEventListener('click', () => panel.hidden ? showPanel() : hidePanel());
   close.addEventListener('click', hidePanel);
   root.querySelector('#gke-ai-clear').addEventListener('click', () => {
@@ -92,12 +94,12 @@ document.addEventListener('DOMContentLoaded', () => {
     .then(data => {
       if (!data.aiConfigured) {
         submit.disabled = true;
-        status.textContent = 'Research Assistant unavailable: the administrator must configure OPENAI_API_KEY in Cloudflare Pages.';
+        status.textContent = 'Question entry is available, but answers are offline until the administrator configures the AI provider key in Cloudflare Pages.';
         return;
       }
       if (!data.securityConfigured || !data.turnstileSiteKey) {
         submit.disabled = true;
-        status.textContent = 'Research Assistant unavailable: configure both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY in Cloudflare Pages.';
+        status.textContent = 'Question entry is available, but secure submission is not yet configured. The administrator must finish the Cloudflare security setup.';
         return;
       }
       loadTurnstile(data.turnstileSiteKey);
@@ -151,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const message = document.createElement('p'); message.className = 'gke-answer-error';
       message.textContent = error.message || 'The assistant is temporarily unavailable. Please try again.';
       answer.appendChild(message);
-    } finally { submit.textContent = 'Ask on this website'; submit.disabled = !turnstileToken; }
+    } finally { submit.textContent = 'Send question'; submit.disabled = !turnstileToken; }
   });
 
   // Add an inline discovery entry point on the homepage as well as the floating assistant.
