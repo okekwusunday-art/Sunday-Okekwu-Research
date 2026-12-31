@@ -162,9 +162,14 @@ def main():
     db.executemany("INSERT INTO gke_ledger_entries(id,transaction_id,ledger_account_code,direction,amount_minor,currency) VALUES(?,?,?,?,?,?)", [("validator-balanced-d", "validator-balanced", "test-cash", "debit", 100, "NGN"), ("validator-balanced-c", "validator-balanced", "test-clearing", "credit", 100, "NGN")])
     db.execute("INSERT INTO gke_ledger_transactions(id,transaction_type,source_reference,idempotency_key,transaction_status) VALUES(?,?,?,?,?)", ("validator-unbalanced", "adjustment", "validator-unbalanced", "validator-unbalanced", "posted"))
     db.executemany("INSERT INTO gke_ledger_entries(id,transaction_id,ledger_account_code,direction,amount_minor,currency) VALUES(?,?,?,?,?,?)", [("validator-unbalanced-d", "validator-unbalanced", "test-cash", "debit", 100, "NGN"), ("validator-unbalanced-c", "validator-unbalanced", "test-clearing", "credit", 90, "NGN")])
+    db.execute("INSERT INTO gke_ledger_transactions(id,transaction_type,source_reference,idempotency_key,transaction_status) VALUES(?,?,?,?,?)", ("validator-reversed", "adjustment", "validator-reversed", "validator-reversed", "reversed"))
+    db.executemany("INSERT INTO gke_ledger_entries(id,transaction_id,ledger_account_code,direction,amount_minor,currency) VALUES(?,?,?,?,?,?)", [("validator-reversed-d", "validator-reversed", "test-cash", "debit", 100, "NGN"), ("validator-reversed-c", "validator-reversed", "test-clearing", "credit", 80, "NGN")])
     exceptions = db.execute(ledger_integrity_sql).fetchall()
-    if len(exceptions) != 1 or exceptions[0][0] != "validator-unbalanced" or exceptions[0][5] != 100 or exceptions[0][6] != 90:
-        raise SystemExit("Founder ledger integrity query did not isolate the unbalanced posted transaction")
+    exceptions_by_id = {row[0]: row for row in exceptions}
+    if "validator-unbalanced" not in exceptions_by_id or "validator-reversed" not in exceptions_by_id or "validator-balanced" in exceptions_by_id:
+        raise SystemExit("Founder ledger integrity query did not isolate unbalanced posted and reversed transactions")
+    if exceptions_by_id["validator-unbalanced"][5:7] != (100, 90) or exceptions_by_id["validator-reversed"][5:7] != (100, 80):
+        raise SystemExit("Founder ledger integrity query returned incorrect debit/credit amounts")
     if "ledgerIntegrityExceptions" not in payments_admin_source or "HAVING COUNT(e.id)<2 OR debit_minor<>credit_minor" not in payments_admin_source or "transaction_status IN ('posted','reversed')" not in payments_admin_source:
         raise SystemExit("Founder payment API must expose posted and reversed ledger integrity exceptions")
     if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted/reversed ledger exceptions:" not in founder_ui_source:
@@ -177,7 +182,7 @@ def main():
         raise SystemExit("Founder Control Room must render automated GKE debit records")
     if "missingWebhookRetryColumns" not in health_source or "schoolPayReady" not in health_source or "authProviderColumnPresent" not in health_source:
         raise SystemExit("Health diagnostics must report SchoolPay webhook schema and separate authentication schema readiness")
-    print("PASS Founder ledger integrity query identifies unbalanced posted transactions")
+    print("PASS Founder ledger integrity query identifies unbalanced posted and reversed transactions")
     schoolpay_summary_queries = re.findall(
         r'prepare\("((?:[^"\\]|\\.)*)"\)\.all\(\)',
         admin_schoolpay_source,
