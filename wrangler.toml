@@ -13,3 +13,7 @@ migrations_dir = "migrations"
 
 [ai]
 binding = "AI"
+
+# Google OAuth Client ID is a public identifier; the client secret remains a Cloudflare Production secret.
+[vars]
+GOOGLE_CLIENT_ID = "685339975857-4t8v061gr3r3qhn1hpmdrgitm5k64e66.apps.googleusercontent.com"
