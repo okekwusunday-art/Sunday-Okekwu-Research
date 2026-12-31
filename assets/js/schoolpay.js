@@ -18,7 +18,7 @@ if(ddSection){
   try{
    const params=new URLSearchParams(location.search),returnRef=params.get("reference");
    if(params.get("direct_debit_return")==="1"&&returnRef){
-    const vr=await fetch("/api/schoolpay-direct-debit?action=verify&schoolId="+encodeURIComponent(schoolId)+"&reference="+encodeURIComponent(returnRef),{credentials:"same-origin"}),vd=await vr.json();
+    const vr=await fetch("/api/schoolpay-direct-debit?action=verify",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify({schoolId,reference:returnRef})}),vd=await vr.json();
     const notice=$("#sp-dd-status");if(notice)notice.textContent=vd.message||vd.error||"Mandate status checked.";
     params.delete("direct_debit_return");params.delete("reference");params.delete("trxref");history.replaceState({},document.title,location.pathname+(params.toString()?"?"+params.toString():""));
    }
