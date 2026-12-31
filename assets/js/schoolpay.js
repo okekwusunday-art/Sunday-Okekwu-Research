@@ -190,7 +190,7 @@ function updateDirectDebitPreview(){
  const total=Math.max(0,gross-verified),amounts=[Math.round(total*.5),Math.round(total*.3),0];amounts[2]=total-amounts[0]-amounts[1];
  const start=String(fd.get("startDate")||"");
  const weeks=[Number(fd.get("firstMonthWeek")),Number(fd.get("secondMonthWeek")),Number(fd.get("thirdMonthWeek"))];
- const dates=weeks.map((week,i)=>{if(!start||!week)return "Choose month start and week";const p=start.split("-").map(Number),m=new Date(Date.UTC(p[0],p[1]-1+i,1)),last=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0)).getUTCDate(),day=Math.min(1+(week-1)*7,last);return new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth(),day)).toISOString().slice(0,10);});
+ const dates=weeks.map((week,i)=>{if(!start||!week)return "Choose month start and week";const p=start.split("-").map(Number),m=new Date(Date.UTC(p[0],p[1]-1+i,1)),last=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,0)).getUTCDate(),day=1+(week-1)*7;if(day>last)return "Week 5 unavailable in this month";return new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth(),day)).toISOString().slice(0,10);});
  host.innerHTML="<strong>Outstanding GKE service charge: "+esc(moneyMinor(total,"NGN"))+"</strong><p>50% · "+esc(moneyMinor(amounts[0],"NGN"))+" · "+esc(dates[0])+"</p><p>30% · "+esc(moneyMinor(amounts[1],"NGN"))+" · "+esc(dates[1])+"</p><p>20% · "+esc(moneyMinor(amounts[2],"NGN"))+" · "+esc(dates[2])+"</p><small>Based on the 2% GKE service-charge obligation less verified GKE receipts. Pending receipts do not reduce the amount due.</small>";
 }
 $("#sp-direct-debit-form")?.addEventListener("change",updateDirectDebitPreview);
