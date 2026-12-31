@@ -6,7 +6,7 @@ import { getFounder } from "../functions/api/_security.js";
 
 if (!globalThis.crypto) globalThis.crypto = webcrypto;
 
-const host = "schoolpay-automated-settlement.sunday-okekwu-research.pages.dev";
+const host = "schoolpay-automated-settleme.sunday-okekwu-research.pages.dev";
 const secret = "preview-test-access-secret-".padEnd(43, "x");
 const account = {
   id: "test-gke-owner-001",
