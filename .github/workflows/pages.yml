@@ -22,6 +22,8 @@ jobs:
           node --input-type=module -e "import('@simplewebauthn/server').then(() => console.log('PASS WebAuthn server dependency'))"
       - name: Test SchoolPay role and tenant boundaries
         run: node scripts/test_schoolpay_rbac.mjs
+      - name: Test preview-only SchoolPay access gateway
+        run: node scripts/test_preview_test_auth.mjs
       - name: Test SchoolPay term-specific calculations
         run: node scripts/test_schoolpay_term_calculations.mjs
       - name: Test SchoolPay Paystack payment safety
