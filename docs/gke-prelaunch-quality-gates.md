@@ -48,7 +48,7 @@ This release checklist is a control document, not a declaration that the platfor
 - [x] SQL-side 2% obligation calculations use integer quotient/remainder arithmetic to avoid multiplication overflow and floating-point rounding.
 - [x] Settlement-plan creation, remittance submission and GKE receipt review now commit their key state changes and audit records together.
 - [ ] Execute the new webhook, mandate, collector and payment-safety checks successfully in GitHub Actions.
-- [ ] Apply migration 0028 to the isolated preview database and verify event retry/recovery against real D1.
+- [ ] Apply and verify migrations 0028–0030 against the isolated preview database; test webhook retry/recovery and keep the authentication migrations within the separately tracked authentication workstream.
 - [ ] Complete authenticated owner journeys and Paystack test-mode Direct Debit end-to-end tests.
 - [ ] Implement and test an authorised plan-amendment/reconciliation path for partial manual remittances after a settlement plan has been approved. Current safe behaviour is to pause collection when the approved instalments no longer fit the outstanding term balance.
 - [ ] Define and test an operator-controlled recovery process for failed or uncertain debit attempts. No automatic retry is permitted.
@@ -66,12 +66,13 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Browser-test first passkey enrolment, later passkey sign-in, expired/replayed challenges, suspended account rejection and second-device registration.
 
 ## Security, reliability and usability
-- [ ] Authentication, session expiry, CSRF protections and role permissions are tested.
+- [ ] Session expiry, CSRF protections and role permissions are tested; Google/passkey browser assurance remains in the separate authentication workstream.
 - [ ] Cross-school access attempts are rejected.
 - [ ] Sensitive account and payment information is not exposed in logs or to unauthorised roles.
 - [ ] Error handling, monitoring and operational audit trails are verified.
 - [ ] Mobile and desktop workflows are tested on ordinary network conditions.
-- [ ] Backup, recovery and incident-response procedures are documented.
+- [ ] Backup, recovery and incident-response procedures are documented and a restore is rehearsed against an isolated database.
+- [ ] Founder posted-ledger integrity reporting is tested against balanced and deliberately unbalanced transactions.
 
 ## Release decision
 Do not merge or deploy this release to production until all mandatory tests above have evidence, all critical defects are closed, and the production database migration has been reviewed separately. A successful build is not proof of a successful user journey.
