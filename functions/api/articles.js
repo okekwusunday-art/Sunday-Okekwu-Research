@@ -36,8 +36,8 @@ export async function onRequestGet(ctx){
   const scope=isOwner?"owner":"public";
   if(!isOwner){
    const importedCount=await env.GKE_DB.prepare(
-    "SELECT COUNT(*) AS total FROM imported_articles WHERE source_platform = ? AND publication_status = ?"
-   ).bind("wordpress.com","published").first();
+    "SELECT COUNT(*) AS total FROM imported_articles WHERE source_platform IN (?, ?) AND publication_status = ?"
+   ).bind("wordpress","wordpress.com","published").first();
    const savedCount=Number(importedCount&&importedCount.total||0);
    try{
     const legacy=await publicWordPressArchive(archivePage,archivePerPage);
@@ -45,7 +45,7 @@ export async function onRequestGet(ctx){
      return reply({
       articles:legacy.articles,count:legacy.articles.length,scope:"wordpress-public-fallback",
       archiveTotal:legacy.total,page:legacy.page,perPage:legacy.perPage,totalPages:legacy.totalPages,
-      databaseImport:{status:savedCount===0?"not_started":"in_progress",recordsImported:savedCount,recordsExpected:legacy.total}
+      databaseImport:{status:"not_started",recordsImported:savedCount,recordsExpected:legacy.total}
      });
     }
    }catch(error){
