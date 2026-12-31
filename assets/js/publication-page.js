@@ -11,6 +11,44 @@
   if (!response.ok || !data.publication) throw new Error(data.error || "This publication is not available.");
   const p=data.publication;
   document.title=p.title+" | Global Knowledge Exchange";
+  const canonicalUrl = new URL("/publication?id=" + encodeURIComponent(p.id), location.origin).href;
+  const setMeta = (name, value, property = false) => {
+   const selector = property ? 'meta[property="' + name + '"]' : 'meta[name="' + name + '"]';
+   let meta = document.head.querySelector(selector);
+   if (!meta) { meta = document.createElement("meta"); meta.setAttribute(property ? "property" : "name", name); document.head.appendChild(meta); }
+   meta.setAttribute("content", String(value || "").slice(0, 500));
+  };
+  let canonical = document.head.querySelector('link[rel="canonical"]');
+  if (!canonical) { canonical = document.createElement("link"); canonical.rel = "canonical"; document.head.appendChild(canonical); }
+  canonical.href = canonicalUrl;
+  const isPublished = p.status === "published";
+  setMeta("robots", isPublished ? "index, follow, max-image-preview:large" : "noindex, nofollow");
+  setMeta("description", p.summary || (p.type === "book" ? "Book publication by " : "Independent research article by ") + (p.author || "Global Knowledge Exchange") + ".");
+  setMeta("og:type", p.type === "book" ? "book" : "article", true);
+  setMeta("og:title", p.title + " | Global Knowledge Exchange", true);
+  setMeta("og:description", p.summary || "", true);
+  setMeta("og:url", canonicalUrl, true);
+  const priorSchema = document.head.querySelector('script[data-gke-publication-schema]');
+  if (priorSchema) priorSchema.remove();
+  if (isPublished) {
+   const schema = document.createElement("script");
+   schema.type = "application/ld+json";
+   schema.dataset.gkePublicationSchema = "true";
+   const structured = {
+    "@context": "https://schema.org",
+    "@type": p.type === "book" ? "Book" : "Article",
+    "name": p.title,
+    "headline": p.title,
+    "description": p.summary || "",
+    "url": canonicalUrl,
+    "author": p.author ? {"@type":"Person","name":p.author} : undefined,
+    "publisher": {"@type":"Organization","name":"Global Knowledge Exchange","url":location.origin},
+    "datePublished": p.publishedAt || undefined,
+    "image": p.coverUrl || undefined
+   };
+   schema.textContent = JSON.stringify(structured);
+   document.head.appendChild(schema);
+  }
   $("kind").textContent=p.type==="book"?"BOOK & PUBLICATION":"INDEPENDENT RESEARCH ARTICLE";
   $("title").textContent=p.title;
   $("byline").textContent=p.author?"By "+p.author:"";
