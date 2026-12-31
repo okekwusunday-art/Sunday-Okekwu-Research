@@ -13,7 +13,9 @@
  const activeDimension=dimensions.find(d=>d.id===selected);
  const text=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&#8217;|&#8216;/g,"'").replace(/\s+/g,' ').trim();
  const articleDimensions=a=>{
-  const haystack=(String(a.title||'')+' '+text(a.excerpt)+' '+(Array.isArray(a.categories)?a.categories.join(' '):'')+' '+(Array.isArray(a.tags)?a.tags.join(' '):'')).toLowerCase();
+  const categoryNames=a.categories&&typeof a.categories==='object'?Object.values(a.categories).map(v=>typeof v==='string'?v:(v&&v.name)||'').join(' '):'';
+  const tagNames=a.tags&&typeof a.tags==='object'?Object.values(a.tags).map(v=>typeof v==='string'?v:(v&&v.name)||'').join(' '):'';
+  const haystack=(String(a.title||'')+' '+text(a.excerpt)+' '+categoryNames+' '+tagNames).toLowerCase();
   return dimensions.filter(d=>d.terms.some(term=>haystack.includes(term))).map(d=>d.id);
  };
  function addFilters(){
@@ -32,7 +34,9 @@
   const nav=document.createElement('div');nav.className='archive-reading-navigation';
   const back=document.createElement('a');back.href='index.html#published-archive';back.textContent='← Back to complete research archive';nav.append(back);
   article.append(nav);
-  const date=document.createElement('small');\n  const rawDate=a.originalDate||a.publishedAt||a.createdAt||'';\n  const parsedDate=rawDate?new Date(rawDate):null;\n  date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
+  const date=document.createElement('small');
+  const rawDate=a.originalDate||a.publishedAt||a.createdAt||'';
+  const parsedDate=rawDate?new Date(rawDate):null;\n  date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
   const title=document.createElement('h3');
   const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
   if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';link.setAttribute('aria-label','Read full article: '+(a.title||'Untitled research'));title.append(link);}
