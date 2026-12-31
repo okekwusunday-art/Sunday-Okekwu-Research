@@ -166,8 +166,10 @@ def main():
         raise SystemExit("Founder payment API must expose posted-ledger integrity exceptions")
     if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted ledger exceptions:" not in founder_ui_source:
         raise SystemExit("Founder payment dashboard must display posted-ledger integrity exceptions")
-    if "automatedDebitSummary" not in payments_admin_source or "automatedDebits" not in payments_admin_source or "i.instalment_status='paid'" not in payments_admin_source:
-        raise SystemExit("Founder platform payment API must report confirmed automated GKE instalments")
+    if "automatedDebitSummary" not in payments_admin_source or "automatedDebits" not in payments_admin_source:
+        raise SystemExit("Founder platform payment API must report automated GKE instalment statuses")
+    if "automated_paid_minor" not in admin_schoolpay_source or "i.instalment_status='paid'" not in admin_schoolpay_source:
+        raise SystemExit("Founder SchoolPay must count only confirmed automated instalments as received")
     if "paymentAutomatedDebits" not in founder_ui_source or "paymentAutomatedDebits" not in (ROOT / "admin.html").read_text(encoding="utf-8"):
         raise SystemExit("Founder Control Room must render automated GKE debit records")
     print("PASS Founder ledger integrity query identifies unbalanced posted transactions")
