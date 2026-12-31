@@ -137,6 +137,7 @@ def main():
     founder_admin_source = (ROOT / "functions/api/admin.js").read_text(encoding="utf-8")
     sales_admin_source = (ROOT / "functions/api/admin-sales.js").read_text(encoding="utf-8")
     payments_admin_source = (ROOT / "functions/api/admin-payments.js").read_text(encoding="utf-8")
+    admin_schoolpay_source = (ROOT / "functions/api/admin-schoolpay.js").read_text(encoding="utf-8")
     founder_ui_source = (ROOT / "assets/js/admin.js").read_text(encoding="utf-8")
     # Compile every literal Founder payment-reporting SELECT against the complete
     # migration-built SQLite schema. This catches column/table drift before deploy.
@@ -166,6 +167,22 @@ def main():
     if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted ledger exceptions:" not in founder_ui_source:
         raise SystemExit("Founder payment dashboard must display posted-ledger integrity exceptions")
     print("PASS Founder ledger integrity query identifies unbalanced posted transactions")
+    schoolpay_summary_queries = re.findall(
+        r'prepare\("((?:[^"\\]|\\.)*)"\)\.all\(\)',
+        admin_schoolpay_source,
+    )
+    if not any("automated_paid_minor" in query for query in schoolpay_summary_queries):
+        raise SystemExit("Founder SchoolPay must include successful automated instalments in GKE receipts")
+    automated_summary_query = next(query for query in schoolpay_summary_queries if "automated_paid_minor" in query)
+    try:
+        db.execute("EXPLAIN " + automated_summary_query)
+    except sqlite3.Error as exc:
+        raise SystemExit(f"Founder SchoolPay automated receipt summary query is invalid: {exc}") from exc
+    if "instalment_status='paid'" not in automated_summary_query or "receipt_status='pending'" not in automated_summary_query:
+        raise SystemExit("Founder GKE receipts must include paid debits and keep pending manual receipts separate")
+    if "manual_verified_minor" not in automated_summary_query:
+        raise SystemExit("Founder GKE receipts must distinguish manual verified receipts from automated debits")
+    print("PASS Founder SchoolPay GKE received totals include confirmed automated instalments and separate pending remittances")
     if "GROUP BY currency" not in payments_admin_source or "publicationSummaryByCurrency" not in payments_admin_source:
         raise SystemExit("Founder consolidated publication totals must remain separated by currency")
     if "GROUP BY currency" not in sales_admin_source or "summaryByCurrency" not in sales_admin_source:
