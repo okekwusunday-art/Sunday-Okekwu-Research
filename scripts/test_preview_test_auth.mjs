@@ -35,7 +35,7 @@ function database(options = {}) {
           }
           if (sql.includes("SELECT 1 AS active FROM auth_sessions")) return options.sessionMissing ? null : { active: 1 };
           if (sql.includes("SELECT a.id,s.founder_mfa_verified,'password' AS auth_provider")) {
-            return { id: account.id, founder_mfa_verified: 0, auth_provider: "password" };
+            return { id: account.id, auth_subject: account.auth_subject, founder_mfa_verified: 0, auth_provider: "password" };
           }
           if (sql.includes("SELECT 1 AS ok FROM account_roles")) return options.globalFounderRole ? { ok: 1 } : null;
           return null;
@@ -175,11 +175,38 @@ for (const [label, overrides, url] of [
 {
   const db = database({ globalFounderRole: true });
   const response = await apiMiddleware({
+    request: request("/api/schoolpay", "GET", null, "gke_session=opaque-preview-session"),
+    env: env(db),
+    next: async () => new Response("school api reached", { status: 200 })
+  });
+  assert.equal(response.status, 200, "a synthetic platform-owner account may enter only the guarded SchoolPay endpoint on the exact preview host");
+}
+{
+  const db = database({ globalFounderRole: true });
+  const response = await apiMiddleware({
+    request: request("/api/preview-test-auth?action=me", "GET", null, "gke_session=opaque-preview-session"),
+    env: env(db),
+    next: async () => new Response("test access endpoint reached", { status: 200 })
+  });
+  assert.equal(response.status, 200, "a synthetic platform-owner account may check its preview test session");
+}
+{
+  const db = database({ globalFounderRole: true });
+  const response = await apiMiddleware({
     request: request("/api/admin-payments", "GET", null, "gke_session=opaque-preview-session"),
     env: env(db),
     next: async () => new Response("must not reach Founder API", { status: 200 })
   });
   assert.equal(response.status, 403, "a test session must not enter Founder administration");
+}
+{
+  const db = database({ globalFounderRole: true });
+  const response = await apiMiddleware({
+    request: request("/api/schoolpay", "GET", null, "gke_session=opaque-preview-session"),
+    env: env(db, { CF_PAGES_BRANCH: "main" }),
+    next: async () => new Response("must not reach production SchoolPay", { status: 200 })
+  });
+  assert.equal(response.status, 403, "synthetic global-owner accounts must not bypass middleware outside the exact preview branch");
 }
 
 {
