@@ -134,6 +134,7 @@ def main():
     # Founder administration uses verified Google identity on every supported device.
     auth_source = (ROOT / "functions/api/auth.js").read_text(encoding="utf-8")
     middleware_source = (ROOT / "functions/api/_middleware.js").read_text(encoding="utf-8")
+    health_source = (ROOT / "functions/api/health.js").read_text(encoding="utf-8")
     founder_admin_source = (ROOT / "functions/api/admin.js").read_text(encoding="utf-8")
     sales_admin_source = (ROOT / "functions/api/admin-sales.js").read_text(encoding="utf-8")
     payments_admin_source = (ROOT / "functions/api/admin-payments.js").read_text(encoding="utf-8")
@@ -174,6 +175,8 @@ def main():
         raise SystemExit("Founder SchoolPay must count only confirmed automated instalments as received")
     if "paymentAutomatedDebits" not in founder_ui_source or "paymentAutomatedDebits" not in (ROOT / "admin.html").read_text(encoding="utf-8"):
         raise SystemExit("Founder Control Room must render automated GKE debit records")
+    if "missingWebhookRetryColumns" not in health_source or "schoolPayReady" not in health_source or "authProviderColumnPresent" not in health_source:
+        raise SystemExit("Health diagnostics must report SchoolPay webhook schema and separate authentication schema readiness")
     print("PASS Founder ledger integrity query identifies unbalanced posted transactions")
     schoolpay_summary_queries = re.findall(
         r'prepare\("((?:[^"\\]|\\.)*)"\)\.all\(\)',
