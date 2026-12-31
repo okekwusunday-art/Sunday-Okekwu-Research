@@ -49,7 +49,7 @@ function database(options = {}) {
         async run() {
           if (sql.includes("INSERT INTO auth_sessions")) {
             state.sessionInserted = true;
-            state.founderMfaValue = this.params[1] === account.id ? this.params[2] : this.params[3];
+            state.founderMfaValue = /founder_mfa_verified\\) VALUES\\(\\?,\\?,strftime/.test(sql) ? 0 : null;
           }
           if (sql.includes("DELETE FROM auth_sessions")) state.sessionDeleted = true;
           if (sql.includes("INSERT INTO audit_events")) state.auditEvents.push({ sql, params: this.params });
