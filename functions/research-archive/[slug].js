@@ -1,6 +1,6 @@
 const BASE = "https://sunday-okekwu-research.pages.dev";
 const API = "https://public-api.wordpress.com/rest/v1.1/sites/256511304/posts/";
-const EXCLUDED = /(call[- ]for[- ]papers|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening)/i;
+const EXCLUDED = /(call[- ]for[- ]papers|call[- ]for[- ]proposals|aerc-industrial-policy-growth-africa-call|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening|sanctions circular|podcast episode)/i;
 const textOf = value => typeof value === "string" ? value : value && typeof value.rendered === "string" ? value.rendered : "";
 const stripHtml = value => String(value || "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/gi, " ").replace(/&#8217;|&#8216;/g, "'").replace(/&amp;/gi, "&").replace(/&hellip;/gi, "…").replace(/\s+/g, " ").trim();
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch]));
