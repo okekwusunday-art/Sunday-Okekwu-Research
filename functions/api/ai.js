@@ -36,9 +36,12 @@ function extractResponse(result) {
 
 export async function onRequestGet(context) {
   const env = context.env || {};
+  const workersAiConfigured = Boolean(env.AI && typeof env.AI.run === "function");
+  const aiProvider = env.OPENAI_API_KEY ? "openai" : workersAiConfigured ? "cloudflare_workers_ai" : "missing";
   return json({
     turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
-    aiConfigured: Boolean(env.OPENAI_API_KEY),
+    aiConfigured: aiProvider !== "missing",
+    aiProvider,
     securityConfigured: Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY)
   }, 200);
 }
@@ -46,11 +49,12 @@ export async function onRequestGet(context) {
 export async function onRequestPost(context) {
   const request = context.request;
   const env = context.env || {};
-  if (!env.OPENAI_API_KEY) {
-    return json({ error: "The in-platform AI service is not configured yet. The platform administrator must connect the AI provider secret." }, 503);
+  const useOpenAI = Boolean(env.OPENAI_API_KEY);
+  const useWorkersAI = !useOpenAI && Boolean(env.AI && typeof env.AI.run === "function");
+  if (!useOpenAI && !useWorkersAI) {
+    return json({ error: "The in-platform AI service is not configured. Connect OpenAI or enable the Cloudflare Workers AI binding." }, 503);
   }
 
-  const origin = request.headers.get("Origin");
   const requestUrl = new URL(request.url);
   if (!isSameOriginRequest(request)) {
     return json({ error: "This request origin is not permitted." }, 403);
@@ -77,19 +81,37 @@ export async function onRequestPost(context) {
   if (!question) return json({ error: "Enter a question before submitting." }, 400);
   if (question.length > 3000) return json({ error: "Please keep each question under 3,000 characters." }, 413);
 
-  const systemInstructions = [
+  const commonInstructions = [
     "You are the Global Knowledge Exchange Research Assistant.",
-    "Help readers investigate any legitimate subject, not only material published on this website.",
-    "Use web search for current facts, recent developments, statistics, laws, policies, prices, and claims that require up-to-date evidence.",
+    "Help readers investigate legitimate subjects, including subjects not yet published on this website.",
     "Distinguish verified facts, interpretation, hypotheses, and uncertainty. Never invent citations, studies, authors, institutions, statistics, legal rules, or DOIs.",
     "When discussing law, identify the jurisdiction and date; do not generalise one country's law to another.",
     "When discussing finance or investment, explain assumptions, risks, time horizon, liquidity, inflation, fees, and uncertainty. Do not promise returns.",
     "Write in clear, precise language. Explain technical terms. Use headings when they improve comprehension.",
-    "Cite web sources in the answer when search results are used. Prefer primary research, official institutions, legislation, statistical agencies, and reputable publishers.",
+    "Prefer primary research, official institutions, legislation, statistical agencies, and reputable publishers when sources are supplied.",
     "The platform is an independent publishing marketplace, not a university or automatically peer-reviewed journal. Do not imply institutional accreditation."
-  ].join(" ");
+  ];
+  const systemInstructions = useOpenAI
+    ? commonInstructions.concat(["Use web search for current facts, recent developments, statistics, laws, policies, prices, and claims that require up-to-date evidence.", "Cite web sources in the answer when search results are used."]).join(" ")
+    : commonInstructions.concat(["You do not have a live web-search tool in this deployment. Do not claim to have searched the web, do not invent citations or URLs, and clearly identify facts that require current external verification.", "Analyse sources supplied in the question, but distinguish supplied evidence from independently verified facts."]).join(" ");
 
   try {
+    if (useWorkersAI) {
+      const result = await env.AI.run(env.GKE_AI_MODEL || "@cf/zai-org/glm-4.7-flash", {
+        messages: [
+          { role: "system", content: systemInstructions },
+          { role: "user", content: question }
+        ],
+        max_tokens: 1600,
+        temperature: 0.2
+      });
+      const answer = typeof result === "string" ? result :
+        typeof result?.response === "string" ? result.response :
+        typeof result?.choices?.[0]?.message?.content === "string" ? result.choices[0].message.content : "";
+      if (!answer.trim()) return json({ error: "Cloudflare Workers AI returned no readable answer. Please try again." }, 502);
+      return json({ answer: answer.trim(), citations: [], provider: "cloudflare_workers_ai", liveSearch: false }, 200);
+    }
+
     const upstream = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: {
@@ -112,7 +134,7 @@ export async function onRequestPost(context) {
     }
     const result = extractResponse(payload);
     if (!result.answer) return json({ error: "The AI service returned no readable answer. Please try again." }, 502);
-    return json(result, 200);
+    return json({ ...result, provider: "openai", liveSearch: true }, 200);
   } catch {
     return json({ error: "The AI service is temporarily unreachable. Please try again shortly." }, 502);
   }
