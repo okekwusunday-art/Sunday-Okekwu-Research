@@ -51,8 +51,10 @@ export async function onRequest(ctx){
  }
  const account=await currentAccount(ctx);
  if(!account)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
- if(request.method==="GET"&&action==="verify"){\n  if(!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
-  const schoolId=clean(url.searchParams.get("schoolId"),80),reference=clean(url.searchParams.get("reference"),120);
+ if(request.method==="POST"&&action==="verify"){
+  if(!isSameOriginRequest(request))return json({error:"Request origin rejected."},403);
+  let verifyBody;try{verifyBody=await request.json()}catch{return json({error:"Send valid JSON."},400)}
+  const schoolId=clean(verifyBody.schoolId,80),reference=clean(verifyBody.reference,120);
   const role=await env.GKE_DB.prepare("SELECT school_role FROM gke_school_users WHERE school_id=? AND account_id=? AND membership_status='active'").bind(schoolId,account.id).first();
   if(!role||role.school_role!=="owner")return json({error:"Only the registered school owner can verify this mandate."},403);
   const mandate=await env.GKE_DB.prepare("SELECT id,school_id,provider_mandate_reference FROM gke_school_debit_mandates WHERE school_id=? AND provider_mandate_reference=?").bind(schoolId,reference).first();
