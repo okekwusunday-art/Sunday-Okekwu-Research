@@ -193,6 +193,26 @@ def main():
         raise SystemExit("Founder GKE receipts must include paid debits and keep pending manual receipts separate")
     if "manual_verified_minor" not in automated_summary_query:
         raise SystemExit("Founder GKE receipts must distinguish manual verified receipts from automated debits")
+    # Exercise the actual Founder summary SQL: pending manual receipts and
+    # scheduled/failed debits must not be counted as received.
+    receipt_test_db = sqlite3.connect(":memory:")
+    receipt_test_db.executescript("""
+        CREATE TABLE gke_school_service_charge_obligations(school_id TEXT,currency TEXT,obligation_minor INTEGER);
+        CREATE TABLE gke_school_service_charge_receipts(school_id TEXT,currency TEXT,amount_minor INTEGER,receipt_status TEXT);
+        CREATE TABLE gke_school_service_charge_plans(id TEXT,school_id TEXT,currency TEXT);
+        CREATE TABLE gke_school_service_charge_instalments(school_id TEXT,plan_id TEXT,amount_minor INTEGER,instalment_status TEXT);
+        INSERT INTO gke_school_service_charge_obligations VALUES('school-test','NGN',10000);
+        INSERT INTO gke_school_service_charge_receipts VALUES('school-test','NGN',2000,'verified');
+        INSERT INTO gke_school_service_charge_receipts VALUES('school-test','NGN',1000,'pending');
+        INSERT INTO gke_school_service_charge_plans VALUES('plan-test','school-test','NGN');
+        INSERT INTO gke_school_service_charge_instalments VALUES('school-test','plan-test',3000,'paid');
+        INSERT INTO gke_school_service_charge_instalments VALUES('school-test','plan-test',5000,'scheduled');
+        INSERT INTO gke_school_service_charge_instalments VALUES('school-test','plan-test',1000,'failed');
+    """)
+    receipt_totals = receipt_test_db.execute(automated_summary_query).fetchone()
+    receipt_test_db.close()
+    if not receipt_totals or tuple(receipt_totals[2:7]) != (10000, 5000, 2000, 3000, 1000):
+        raise SystemExit(f"Founder GKE received total is incorrect; expected due/received/manual/automated/pending 10000/5000/2000/3000/1000, got {receipt_totals}")
     if "manual_verified_minor" not in founder_schoolpay_ui_source or "automated_paid_minor" not in founder_schoolpay_ui_source or "verified_minor" not in founder_schoolpay_ui_source:
         raise SystemExit("Founder SchoolPay table must show manual, automated and total GKE receipts separately")
     if "<th>Manual verified</th><th>Automated debit confirmed</th><th>Total received</th>" not in founder_admin_html_source:
