@@ -165,9 +165,9 @@ def main():
     exceptions = db.execute(ledger_integrity_sql).fetchall()
     if len(exceptions) != 1 or exceptions[0][0] != "validator-unbalanced" or exceptions[0][5] != 100 or exceptions[0][6] != 90:
         raise SystemExit("Founder ledger integrity query did not isolate the unbalanced posted transaction")
-    if "ledgerIntegrityExceptions" not in payments_admin_source or "HAVING COUNT(e.id)<2 OR debit_minor<>credit_minor" not in payments_admin_source:
-        raise SystemExit("Founder payment API must expose posted-ledger integrity exceptions")
-    if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted ledger exceptions:" not in founder_ui_source:
+    if "ledgerIntegrityExceptions" not in payments_admin_source or "HAVING COUNT(e.id)<2 OR debit_minor<>credit_minor" not in payments_admin_source or "transaction_status IN ('posted','reversed')" not in payments_admin_source:
+        raise SystemExit("Founder payment API must expose posted and reversed ledger integrity exceptions")
+    if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted/reversed ledger exceptions:" not in founder_ui_source:
         raise SystemExit("Founder payment dashboard must display posted-ledger integrity exceptions")
     if "automatedDebitSummary" not in payments_admin_source or "automatedDebits" not in payments_admin_source:
         raise SystemExit("Founder platform payment API must report automated GKE instalment statuses")
