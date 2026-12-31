@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadTurnstile(data.turnstileSiteKey);
       } else {
         submit.disabled = false;
-        status.textContent = 'Research AI is ready. Answers use GKE publications and scholarly research records; general live-web search is not connected.';
+        status.textContent = 'Advanced Research AI is ready. Responses combine GKE publications, scholarly records and live web research.';
       }
     })
     .catch(() => {
