@@ -206,13 +206,22 @@ export async function onRequestPost(context) {
 
   try {
     const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-      prompt,
-      max_tokens: 1800,
+      messages: [
+        { role: "system", content: instructions },
+        { role: "user", content: "VISITOR QUESTION:\\n" + question + "\\n\\nRETRIEVED RESEARCH SOURCES:\\n" + sourceContext + "\\n\\nWrite a substantive answer. Use inline source identifiers [G1], [S1] where supported. End with a short section stating the evidence limitations." }
+      ],
+      max_tokens: 2400,
       temperature: 0.2
     });
     const answer = typeof result === "string"
       ? result
-      : (result && (result.response || result.output_text || result.text)) || "";
+      : (result && (
+          result.response ||
+          result.output_text ||
+          result.text ||
+          result.choices?.[0]?.message?.content ||
+          result.choices?.[0]?.text
+        )) || "";
     if (!String(answer).trim()) return json({ error: "The AI model returned no readable answer. Please try again." }, 502);
     const citations = sources.filter(source => source.url).map(source => ({
       title: source.id + " · " + source.title + (source.year ? " (" + source.year + ")" : ""),
