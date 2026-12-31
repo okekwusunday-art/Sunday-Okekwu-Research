@@ -14,7 +14,7 @@ The API refuses requests unless all of these conditions hold:
 
 The Preview hostname is configured in `wrangler.toml` as:
 
-`schoolpay-automated-settlement.sunday-okekwu-research.pages.dev`
+`schoolpay-automated-settleme.sunday-okekwu-research.pages.dev`
 
 Do not add the secret to `wrangler.toml`, GitHub, source files, or a commit.
 
@@ -38,7 +38,7 @@ Save the generated value as the Preview secret. Do not create it under Productio
 
 After the branch preview deployment has completed, open:
 
-`https://schoolpay-automated-settlement.sunday-okekwu-research.pages.dev/preview-test-access.html`
+`https://schoolpay-automated-settleme.sunday-okekwu-research.pages.dev/preview-test-access.html`
 
 Enter the Preview secret and choose one fixed identity:
 
