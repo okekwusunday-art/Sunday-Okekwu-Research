@@ -76,7 +76,7 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Mobile and desktop workflows are tested on ordinary network conditions.
 - [x] Backup, recovery and payment-incident procedures are documented in `docs/gke-operations-runbook.md`.
 - [ ] Confirm the account's actual D1 Time Travel retention and complete a restore rehearsal in a separate empty D1 database.
-- [x] Founder posted-ledger integrity reporting was tested against balanced and deliberately unbalanced synthetic transactions in CI.
+- [x] Founder posted/reversed ledger-integrity reporting was tested against balanced and deliberately unbalanced synthetic transactions in CI.
 
 ## Release decision
 Do not merge or deploy this release to production until all mandatory tests above have evidence, all critical defects are closed, and the production database migration has been reviewed separately. A successful build is not proof of a successful user journey.
