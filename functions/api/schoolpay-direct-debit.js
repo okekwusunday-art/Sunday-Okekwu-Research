@@ -97,7 +97,7 @@ export async function onRequest(ctx){
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[+0-9 ()-]{7,24}$/.test(phone)||!/^[0-9]{10}$/.test(accountNumber)||!bankCode||street.length<3||city.length<2||state.length<2||!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!weeks.every(x=>Number.isInteger(x)&&x>=1&&x<=5)||b.consent!==true){
   return json({error:"Complete the authorised account holder's contact, bank, account, address, start date, three collection weeks and explicit mandate consent."},400);
  }
- if(new Date(startDate+"T00:00:00Z")<new Date(new Date().toISOString().slice(0,10)+"T00:00:00Z"))return json({error:"Choose a first collection month that has not already started."},400);
+ if(new Date(startDate+"T00:00:00Z")<new Date(new Date().toISOString().slice(0,10)+"T00:00:00Z"))return json({error:"Choose the first day of a future or current collection month."},400);
  const bankData=await paystack("/bank?available_for_direct_debit=true",secret,{method:"GET"});
  const bank=(bankData||[]).find(x=>String(x.code)===bankCode&&x.active!==false);
  if(!bank)return json({error:"This bank is not currently listed as available for Paystack Direct Debit. Choose a supported bank."},400);
