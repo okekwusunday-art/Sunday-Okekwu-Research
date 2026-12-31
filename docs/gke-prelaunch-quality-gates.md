@@ -38,6 +38,7 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Failed, reversed, pending and uncertain provider outcomes pause safely and can be reconciled.
 - [ ] Affiliate subaccounts and split groups remain disabled until a verified affiliate exists and Paystack confirms compatibility.
 - [ ] No live debit or affiliate payout is enabled during preview testing.
+- [ ] Reconcile provider-confirmed GKE debit instalments to Paystack settlement reports and GKE bank credits before describing them as bank-settled or releasing any related affiliate commission.
 
 ## Payment-path corrections made in the draft branch
 - [x] Paystack webhook events now have processing, processed and failed states; failed or abandoned claims can be retried without permanently suppressing provider redelivery.
