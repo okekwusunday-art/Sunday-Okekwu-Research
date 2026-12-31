@@ -22,8 +22,8 @@
   if(root.parentElement.querySelector('.research-dimension-filters'))return;
   const nav=document.createElement('nav');nav.className='research-dimension-filters';nav.setAttribute('aria-label','Filter research by subject');
   const add=(href,label,active)=>{const a=document.createElement('a');a.href=href;a.textContent=label;if(active)a.setAttribute('aria-current','page');nav.append(a);};
-  add('index.html#published-archive','All research',!activeDimension);
-  dimensions.forEach(d=>add('index.html?dimension='+encodeURIComponent(d.id)+'#published-archive',d.label,!!activeDimension&&activeDimension.id===d.id));
+  add('/research.html#published-archive','All research',!activeDimension);
+  dimensions.forEach(d=>add('/research.html?dimension='+encodeURIComponent(d.id)+'#published-archive',d.label,!!activeDimension&&activeDimension.id===d.id));
   root.before(nav);
   const note=document.createElement('p');note.className='research-filter-status';note.textContent=activeDimension?'Showing articles associated with '+activeDimension.label+'.':'The complete published archive is displayed below. Select a subject to narrow the list.';
   nav.after(note);
@@ -32,7 +32,7 @@
   const article=document.createElement('article');article.className='research-card';
   const stable=String(a.id||a.slug||index).replace(/[^a-zA-Z0-9_-]/g,'-');article.id='research-'+stable;
   const nav=document.createElement('div');nav.className='archive-reading-navigation';
-  const back=document.createElement('a');back.href='index.html#published-archive';back.textContent='← Back to complete research archive';nav.append(back);
+  const back=document.createElement('a');back.href='/research.html#published-archive';back.textContent='← Back to complete research archive';nav.append(back);
   article.append(nav);
   const date=document.createElement('small');
   const rawDate=a.originalDate||a.publishedAt||a.createdAt||'';
@@ -45,7 +45,7 @@
   const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';excerpt.textContent=text(a.excerpt||a.summary||'');
   article.append(date,title);
   const assigned=articleDimensions(a);
-  if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='index.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
+  if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='/research.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
   if(excerpt.textContent)article.append(excerpt);
   if(publicPath){const actions=document.createElement('div');actions.className='archive-publication-actions';const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent='Continue reading →';actions.append(read);article.append(actions);}
   return article;
@@ -64,10 +64,12 @@
    const articles=first.articles.slice();
    const pageSize=Math.max(1,Number(first.perPage||100));
    const pages=Math.max(1,Number(first.totalPages||Math.ceil(Number(first.total||first.articles.length)/pageSize)));
-   for(let page=2;page<=pages;page++){
-    const next=await getPage(page);
-    if(!Array.isArray(next.articles))throw new Error('A page of the archive could not be read.');
-    articles.push(...next.articles);
+   if(pages>1){
+    const remaining=await Promise.all(Array.from({length:pages-1},(_,i)=>getPage(i+2)));
+    for(const next of remaining){
+     if(!Array.isArray(next.articles))throw new Error('A page of the archive could not be read.');
+     articles.push(...next.articles);
+    }
    }
    addFilters();
    const uniqueArticles=[...new Map(articles.map((a,i)=>[String(a.id||a.slug||('row-'+i)),a])).values()];
