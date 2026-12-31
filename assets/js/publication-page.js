@@ -86,6 +86,21 @@
    const url=safeLink(r.purchaseUrl);
    if(url){const a=document.createElement("a");a.className="button button-gold";a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.textContent="View / buy this book";panel.appendChild(a);}
   }
+  if(isPublished){
+   const share=document.createElement("div");share.className="archive-publication-actions";
+   const copy=document.createElement("button");copy.type="button";copy.className="button button-outline archive-copy-link";copy.textContent=p.type==="article"?"Copy article link":"Copy publication link";
+   const note=document.createElement("span");note.className="form-help";note.setAttribute("role","status");note.setAttribute("aria-live","polite");
+   copy.addEventListener("click",async()=>{
+    const shareUrl=new URL("/publication.html?id="+encodeURIComponent(p.id),location.origin).href;
+    try{
+     if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(shareUrl);
+     else{const field=document.createElement("textarea");field.value=shareUrl;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const ok=document.execCommand("copy");field.remove();if(!ok)throw Error("copy_failed");}
+     copy.textContent="Link copied";note.textContent="Ready to paste and share.";
+    }catch{note.textContent="Copy was blocked. Copy the page address from your browser.";}
+    window.setTimeout(()=>{copy.textContent=p.type==="article"?"Copy article link":"Copy publication link";},2500);
+   });
+   share.append(copy,note);$("body").appendChild(share);
+  }
   $("status").hidden=true;
  }
  load().catch(error=>{$("title").textContent="Publication unavailable";$("status").textContent=error.message;});
