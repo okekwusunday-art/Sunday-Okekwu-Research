@@ -1,24 +1,6 @@
 (() => {
  const root=document.getElementById('published-archive');
  if(!root)return;
- const allowed=new Set(['P','BR','H1','H2','H3','H4','UL','OL','LI','BLOCKQUOTE','STRONG','B','EM','I','U','A','PRE','CODE','TABLE','THEAD','TBODY','TR','TH','TD','HR','FIGURE','FIGCAPTION','IMG']);
- function cleanNode(node){
-  if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.textContent||'');
-  if(node.nodeType!==Node.ELEMENT_NODE)return document.createDocumentFragment();
-  const tag=node.tagName;
-  if(!allowed.has(tag)){const frag=document.createDocumentFragment();[...node.childNodes].forEach(n=>frag.append(cleanNode(n)));return frag;}
-  const el=document.createElement(tag.toLowerCase());
-  if(tag==='A'){
-   const href=node.getAttribute('href')||'';
-   if(/^https?:\/\//i.test(href)||href.startsWith('/')){el.setAttribute('href',href);el.setAttribute('rel','noopener noreferrer');}
-  }
-  if(tag==='IMG'){
-   const src=node.getAttribute('src')||'';
-   if(/^https:\/\//i.test(src)){el.setAttribute('src',src);el.setAttribute('loading','lazy');el.setAttribute('alt',node.getAttribute('alt')||'');}
-   else return document.createDocumentFragment();
-  }else [...node.childNodes].forEach(n=>el.append(cleanNode(n)));
-  return el;
- }
  const dimensions=[
   {id:'household-financial-configuration',label:'Household Financial Configuration',terms:['household financial configuration','household finance','family finance','family financial','household budget','personal finance','financial planning','income protection','emergency fund','household income','family budget','debt management','savings plan']},
   {id:'childrens-education-funding',label:"Children's Education Funding",terms:['children education','child education','education funding','education finance','school fees','tuition','education cost','education costs','education planning','student funding','scholarship','human capital']},
@@ -27,118 +9,73 @@
   {id:'public-finance-development',label:'Public Finance & Development',terms:['public finance','public expenditure','government revenue','fiscal policy','fiscal capacity','taxation','tax revenue','public debt','budget deficit','debt sustainability','public investment','development finance','macroeconomic']},
   {id:'african-productive-transformation',label:'African Productive Transformation',terms:['africa','african','industrialisation','industrialization','manufacturing','productive capacity','value chain','value chains','trade policy','international trade','export','imports','import substitution','industrial finance','economic transformation','productive assets']}
  ];
- const selectedDimension=new URLSearchParams(window.location.search).get('dimension')||'';
- const knownDimension=dimensions.some(d=>d.id===selectedDimension)?selectedDimension:'';
- function articleDimensions(a){
-  const taxonomy=[...(Array.isArray(a.categories)?a.categories:[]),...(Array.isArray(a.tags)?a.tags:[])].join(' ').toLowerCase();
-  const raw=new DOMParser().parseFromString(a.content||'','text/html').body.textContent||'';
-  const title=String(a.title||'').toLowerCase();
-  const excerpt=String(a.excerpt||a.summary||'').toLowerCase();
-  const body=(title+' '+excerpt+' '+raw).toLowerCase();
-  return dimensions.filter(d=>{
-   const explicit=d.terms.some(term=>taxonomy.includes(term));
-   if(explicit)return true;
-   let score=0;
-   for(const term of d.terms){
-    const escaped=term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-    const re=new RegExp('(^|[^a-z0-9])'+escaped+'([^a-z0-9]|$)','g');
-    const titleHits=(title.match(re)||[]).length;
-    const excerptHits=(excerpt.match(re)||[]).length;
-    const bodyHits=(body.match(re)||[]).length;
-    if(titleHits)score+=3;
-    if(excerptHits)score+=2;
-    if(bodyHits>1)score+=Math.min(bodyHits,3);
-   }
-   return score>=3;
-  }).map(d=>d.id);
- }
- function ensureFilters(){
-  if(root.querySelector('.research-dimension-filters'))return;
-  const nav=document.createElement('nav');nav.className='research-dimension-filters';nav.setAttribute('aria-label','Filter research by dimension');
-  const all=document.createElement('a');all.href='research.html#published-archive';all.textContent='All research';if(!knownDimension)all.setAttribute('aria-current','page');nav.append(all);
-  dimensions.forEach(d=>{const link=document.createElement('a');link.href='research.html?dimension='+encodeURIComponent(d.id)+'#published-archive';link.textContent=d.label;if(d.id===knownDimension)link.setAttribute('aria-current','page');nav.append(link);});
-  const heading=document.createElement('p');heading.className='research-filter-status';heading.textContent=knownDimension?'Showing research classified under '+dimensions.find(d=>d.id===knownDimension).label+'. Articles may appear in more than one dimension.':'Browse all published research or select one of the six connected dimensions.';
-  root.before(nav);nav.after(heading);
+ const selected=new URLSearchParams(location.search).get('dimension')||'';
+ const activeDimension=dimensions.find(d=>d.id===selected);
+ const text=value=>String(value||'').replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/&amp;/gi,'&').replace(/&#8217;|&#8216;/g,"'").replace(/\s+/g,' ').trim();
+ const articleDimensions=a=>{
+  const haystack=(String(a.title||'')+' '+text(a.excerpt)+' '+(Array.isArray(a.categories)?a.categories.join(' '):'')+' '+(Array.isArray(a.tags)?a.tags.join(' '):'')).toLowerCase();
+  return dimensions.filter(d=>d.terms.some(term=>haystack.includes(term))).map(d=>d.id);
+ };
+ function addFilters(){
+  if(root.parentElement.querySelector('.research-dimension-filters'))return;
+  const nav=document.createElement('nav');nav.className='research-dimension-filters';nav.setAttribute('aria-label','Filter research by subject');
+  const add=(href,label,active)=>{const a=document.createElement('a');a.href=href;a.textContent=label;if(active)a.setAttribute('aria-current','page');nav.append(a);};
+  add('index.html#published-archive','All research',!activeDimension);
+  dimensions.forEach(d=>add('index.html?dimension='+encodeURIComponent(d.id)+'#published-archive',d.label,!!activeDimension&&activeDimension.id===d.id));
+  root.before(nav);
+  const note=document.createElement('p');note.className='research-filter-status';note.textContent=activeDimension?'Showing articles associated with '+activeDimension.label+'.':'The complete published archive is displayed below. Select a subject to narrow the list.';
+  nav.after(note);
  }
  function card(a,index,total){
   const article=document.createElement('article');article.className='research-card';
-  const isResearchPage= !/(call[- ]for[- ]papers|call[- ]for[- ]proposals|aerc-industrial-policy-growth-africa-call|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening|sanctions circular|podcast episode)/i.test([a.slug||'',a.title||'',a.excerpt||''].join(' '));
   const stable=String(a.id||a.slug||index).replace(/[^a-zA-Z0-9_-]/g,'-');article.id='research-'+stable;
-  const navigation=document.createElement('div');navigation.className='archive-reading-navigation';
-  const back=document.createElement('a');back.href='research.html#published-archive';back.textContent='← Back to Research Library';navigation.append(back);
-  article.append(navigation);
-  const meta=document.createElement('small');meta.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
-  const publicPath=a.source==='publication'&&a.id
-   ? '/publication.html?id='+encodeURIComponent(a.id)
-   : ((a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug
-      ? '/research-archive/'+encodeURIComponent(a.slug)
-      : (typeof a.url==='string'&&/^https?:\\/\\//i.test(a.url)?a.url:''));
+  const nav=document.createElement('div');nav.className='archive-reading-navigation';
+  const back=document.createElement('a');back.href='index.html#published-archive';back.textContent='← Back to complete research archive';nav.append(back);
+  article.append(nav);
+  const date=document.createElement('small');date.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
   const title=document.createElement('h3');
-  if(publicPath){const titleLink=document.createElement('a');titleLink.href=publicPath;titleLink.textContent=a.title||'Untitled research';titleLink.className='archive-article-title';title.append(titleLink);}
+  const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
+  if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';title.append(link);}
   else title.textContent=a.title||'Untitled research';
-  const raw=new DOMParser().parseFromString(a.content||a.body||'','text/html');
-  const excerptText=String(a.excerpt||a.summary||raw.body.textContent||'').replace(/\\s+/g,' ').trim();
-  const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';
-  excerpt.textContent=excerptText.length>420?excerptText.slice(0,417).trimEnd()+'…':excerptText;
-  article.append(meta,title);
+  const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';excerpt.textContent=text(a.excerpt||a.summary||'');
+  article.append(date,title);
   const assigned=articleDimensions(a);
-  if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='research.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
-  if(excerptText)article.append(excerpt);
-  if(publicPath){
-   const actions=document.createElement('div');actions.className='archive-publication-actions';
-   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':'Read full article →';
-   const absoluteUrl=new URL(publicPath,window.location.origin).href;
-   const copy=document.createElement('button');copy.type='button';copy.className='button button-outline archive-copy-link';copy.textContent='Copy article link';
-   const status=document.createElement('span');status.className='form-help';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
-   copy.addEventListener('click',async()=>{
-    try{
-     if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(absoluteUrl);
-     else{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw Error('copy_failed');}
-     copy.textContent='Link copied';status.textContent='Ready to paste and share.';
-    }catch{status.textContent='Copy was blocked. Open the article and copy its address from the browser.';}
-    window.setTimeout(()=>{copy.textContent='Copy article link';},2500);
-   });
-   actions.append(read,copy,status);article.append(actions);
-  }
-  return {element:article,dimensions:assigned};
+  if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='index.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
+  if(excerpt.textContent)article.append(excerpt);
+  if(publicPath){const actions=document.createElement('div');actions.className='archive-publication-actions';const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent='Read full article →';actions.append(read);article.append(actions);}
+  return article;
  }
- async function getJson(path){
-  const response=await fetch(path,{headers:{accept:'application/json'}});
-  if(!response.ok)throw Error('Archive service unavailable ('+response.status+').');
+ async function getPage(page){
+  const response=await fetch('/api/articles?page='+page+'&per_page=100&view=cards',{headers:{accept:'application/json'},cache:'no-store'});
+  if(!response.ok)throw new Error('The archive service returned '+response.status+'.');
   return response.json();
  }
- async function loadPage(){
-  root.setAttribute('aria-busy','true');
-  root.replaceChildren();
-  const loading=document.createElement('p');loading.textContent='Loading the complete research archive…';root.append(loading);
-  let first;
-  try{first=await getJson('/api/articles?page=1&per_page=100');}
-  catch(error){root.replaceChildren();const p=document.createElement('p');p.textContent=error.message;root.append(p);root.removeAttribute('aria-busy');return;}
-  ensureFilters();
-  let articles=Array.isArray(first.articles)?first.articles:[];
-  const totalPages=Math.max(1,Number(first.totalPages||1));
-  for(let page=2;page<=totalPages;page++){
-   try{
-    const next=await getJson('/api/articles?page='+page+'&per_page=100');
-    if(Array.isArray(next.articles))articles.push(...next.articles);
-   }catch(error){
-    root.replaceChildren();const p=document.createElement('p');p.textContent='The archive could not load every page. Please refresh to try again. '+error.message;root.append(p);root.removeAttribute('aria-busy');return;
-   }
-  }
-  let publicationArticles=[];
+ async function load(){
+  root.setAttribute('aria-busy','true');root.replaceChildren();
+  const loading=document.createElement('p');loading.textContent='Loading the published research archive…';root.append(loading);
   try{
-   const pubs=await getJson('/api/publications');
-   publicationArticles=(pubs.publications||[]).filter(p=>p.type==='article').map(p=>({id:p.id,source:'publication',title:p.title,author:p.author,originalDate:p.publishedAt||p.createdAt,content:p.body||'',excerpt:p.summary||''}));
-  }catch{}
-  root.replaceChildren();
-  const allItems=[...articles,...publicationArticles];
-  const visibleItems=allItems.filter(item=>!knownDimension||articleDimensions(item).includes(knownDimension));
-  const info=document.createElement('p');info.className='archive-result-count';
-  info.textContent='Showing '+visibleItems.length+' of '+allItems.length+' published research articles and papers. All imported archive records are loaded below.';
-  root.append(info);
-  visibleItems.forEach((item,index)=>{const built=card(item,index,visibleItems.length);const nav=built.element.querySelector('.archive-reading-navigation');if(nav){if(index>0){const prev=document.createElement('a');prev.href='#research-'+String(visibleItems[index-1].id||visibleItems[index-1].slug||index-1).replace(/[^a-zA-Z0-9_-]/g,'-');prev.textContent='← Previous article';nav.append(prev);}if(index<visibleItems.length-1){const next=document.createElement('a');next.href='#research-'+String(visibleItems[index+1].id||visibleItems[index+1].slug||index+1).replace(/[^a-zA-Z0-9_-]/g,'-');next.textContent='Next article →';nav.append(next);}}root.append(built.element);});
-  if(!visibleItems.length){const p=document.createElement('p');p.textContent=knownDimension?'No articles in the archive are classified under this dimension. Select All research to see the complete collection.':'No articles are available in the archive.';root.append(p);}
-  root.removeAttribute('aria-busy');
+   const first=await getPage(1);
+   if(!Array.isArray(first.articles))throw new Error(first.error||'The archive returned an invalid response.');
+   const articles=first.articles.slice();
+   const pages=Math.max(1,Number(first.totalPages||1));
+   for(let page=2;page<=pages;page++){
+    const next=await getPage(page);
+    if(!Array.isArray(next.articles))throw new Error('A page of the archive could not be read.');
+    articles.push(...next.articles);
+   }
+   addFilters();
+   const visible=activeDimension?articles.filter(a=>articleDimensions(a).includes(activeDimension.id)):articles;
+   root.replaceChildren();
+   const count=document.createElement('p');count.className='archive-result-count';
+   count.textContent='Displaying '+visible.length+' of '+articles.length+' published research articles. Each title opens its full, permanent article page.';
+   root.append(count);
+   visible.forEach((a,i)=>root.append(card(a,i,visible.length)));
+   if(!visible.length){const p=document.createElement('p');p.textContent='No published articles are currently classified under this subject. Select All research to view the full archive.';root.append(p);}
+   root.removeAttribute('aria-busy');
+  }catch(error){
+   root.replaceChildren();const message=document.createElement('p');message.className='archive-load-error';message.textContent='The research archive could not be displayed. '+error.message+' Please refresh the page.';
+   root.append(message);root.removeAttribute('aria-busy');
+  }
  }
- loadPage(1);
+ load();
 })();
