@@ -45,6 +45,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let turnstileToken = '';
   let turnstileWidget = null;
   let turnstileKey = '';
+  let archiveSearchMode = false;
 
   const showPanel = () => { panel.hidden = false; launcher.setAttribute('aria-expanded', 'true'); question.focus(); };
   const hidePanel = () => { panel.hidden = true; launcher.setAttribute('aria-expanded', 'false'); };
@@ -93,8 +94,10 @@ document.addEventListener('DOMContentLoaded', () => {
     .then(response => response.ok ? response.json() : Promise.reject(new Error('AI setup could not be checked.')))
     .then(data => {
       if (!data.aiConfigured) {
-        submit.disabled = true;
-        status.textContent = 'Question entry is available, but answers are offline until the administrator configures the AI provider key in Cloudflare Pages.';
+        archiveSearchMode = true;
+        submit.disabled = false;
+        submit.textContent = 'Search GKE archive';
+        status.textContent = 'AI answers are not configured yet. You can still search the published GKE research archive.';
         return;
       }
       if (!data.securityConfigured || !data.turnstileSiteKey) {
@@ -132,6 +135,23 @@ document.addEventListener('DOMContentLoaded', () => {
     event.preventDefault();
     const text = question.value.trim();
     if (!text) return;
+    if (archiveSearchMode) {
+      submit.disabled = true; submit.textContent = 'Searching…';
+      answer.hidden = false; answer.replaceChildren();
+      const loading = document.createElement('p'); loading.textContent = 'Searching published GKE research…'; answer.appendChild(loading);
+      try {
+        const response = await fetch('/api/research-search?q=' + encodeURIComponent(text), { headers: { 'accept': 'application/json' } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Archive search could not be completed.');
+        answer.replaceChildren();
+        const heading = document.createElement('div'); heading.className = 'gke-answer-label'; heading.textContent = data.count ? 'MATCHING GKE PUBLICATIONS (' + data.count + ')' : 'NO MATCHING PUBLICATIONS'; answer.appendChild(heading);
+        if (!data.count) { const p = document.createElement('p'); p.textContent = 'No published article matched those terms. Try a different phrase or browse the full Research Library.'; answer.appendChild(p); }
+        (data.items || []).forEach(item => { const article = document.createElement('article'); article.className = 'gke-archive-search-result'; const title = document.createElement('a'); title.href = item.url; title.textContent = item.title; const date = document.createElement('small'); date.textContent = item.date || 'GKE Research Library'; const excerpt = document.createElement('p'); excerpt.textContent = item.excerpt || 'Open the publication to read the full research.'; article.append(title, date, excerpt); answer.appendChild(article); });
+        const note = document.createElement('p'); note.textContent = 'These are matches from published GKE material, not an AI-generated answer. Full AI research responses will become available when the administrator configures the AI service.'; answer.appendChild(note);
+      } catch (error) { answer.replaceChildren(); const p = document.createElement('p'); p.className = 'gke-answer-error'; p.textContent = error.message; answer.appendChild(p); }
+      finally { submit.disabled = false; submit.textContent = 'Search GKE archive'; }
+      return;
+    }
     if (!turnstileToken) { status.textContent = 'Complete the security check before asking.'; return; }
     submit.disabled = true; submit.textContent = 'Researching…';
     answer.hidden = false; answer.replaceChildren();
