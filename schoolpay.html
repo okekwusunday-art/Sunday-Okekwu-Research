@@ -86,6 +86,29 @@
  </form>
  <p class="sp-note">The 50% / 30% / 20% allocation applies to the school's separate GKE service-charge obligation. The selected weeks record a proposed settlement schedule only; they do not create parent payment deadlines, trigger an automatic debit or authorise a bank transaction. The actual transfer dates and method must be agreed with GKE. Only funds independently confirmed as received by GKE reduce the obligation.</p>
 </div>
+<div class="sp-card sp-section" id="sp-direct-debit-section">
+ <h3>GKE service-charge Direct Debit mandate</h3>
+ <p class="sp-note"><strong>SCHOOL OWNER ONLY.</strong> Complete this form using the bank account of the person authorised to approve the school's debit. Paystack handles the secure electronic bank authorisation. A form submission does not activate a mandate or permit a debit.</p>
+ <form id="sp-direct-debit-form" class="sp-form">
+  <label>Academic term<select id="sp-dd-term" name="termId" required><option value="">Choose term</option></select></label>
+  <label>Account holder's full name<input name="accountHolderName" autocomplete="name" required minlength="3" maxlength="160"></label>
+  <label>Account holder's email<input name="email" type="email" autocomplete="email" required maxlength="254"></label>
+  <label>Account holder's mobile number<input name="phone" type="tel" autocomplete="tel" placeholder="+2348012345678" required></label>
+  <label>Bank supporting Direct Debit<select id="sp-dd-bank" name="bankCode" required><option value="">Loading supported banks…</option></select></label>
+  <label>Bank account number<input name="accountNumber" inputmode="numeric" autocomplete="off" pattern="[0-9]{10}" minlength="10" maxlength="10" required></label>
+  <label>Street address<input name="street" autocomplete="street-address" required minlength="3" maxlength="180"></label>
+  <label>City<input name="city" autocomplete="address-level2" required minlength="2" maxlength="100"></label>
+  <label>State<input name="state" autocomplete="address-level1" required minlength="2" maxlength="100"></label>
+  <label>First collection month begins<input name="startDate" type="date" required></label>
+  <label>Month 1 · 50% collection week<select name="firstMonthWeek" required><option value="">Choose week</option><option value="1">Week 1 (days 1–7)</option><option value="2">Week 2 (days 8–14)</option><option value="3">Week 3 (days 15–21)</option><option value="4">Week 4 (days 22–28)</option><option value="5">Week 5 (days 29–end of month)</option></select></label>
+  <label>Month 2 · 30% collection week<select name="secondMonthWeek" required><option value="">Choose week</option><option value="1">Week 1 (days 1–7)</option><option value="2">Week 2 (days 8–14)</option><option value="3">Week 3 (days 15–21)</option><option value="4">Week 4 (days 22–28)</option><option value="5">Week 5 (days 29–end of month)</option></select></label>
+  <label>Month 3 · 20% collection week<select name="thirdMonthWeek" required><option value="">Choose week</option><option value="1">Week 1 (days 1–7)</option><option value="2">Week 2 (days 8–14)</option><option value="3">Week 3 (days 15–21)</option><option value="4">Week 4 (days 22–28)</option><option value="5">Week 5 (days 29–end of month)</option></select></label>
+  <label class="sp-note"><input type="checkbox" name="consent" value="yes" required> I confirm that I am authorised to approve debits from this bank account. I approve the displayed GKE service-charge payment plan and request Paystack to initiate an electronic Direct Debit mandate. I understand that no debit will be made until the mandate is activated and each scheduled collection is due.</label>
+  <button class="sp-btn" type="submit">Continue to secure Paystack authorisation</button>
+ </form>
+ <div id="sp-dd-status" class="sp-note" aria-live="polite">No Direct Debit mandate has been submitted for this school.</div>
+ <p class="sp-note">GKE stores only the bank name and last four account digits for display. The full account number is sent to Paystack over an encrypted server connection and is not stored in the GKE database. Some banks may require an electronic approval or a one-time verification transfer; no physical bank visit is required by GKE.</p>
+</div>
 <h3>Initial intake and reconciliation</h3>
 <p>Student enrolment and fee assessment can take place whenever the school is ready. GKE does not impose a school-wide intake deadline or a parent payment deadline. The school and GKE can review the term reconciliation as records are entered; later enrolments and approved fee adjustments remain traceable in the audit history.</p>
 <h3>Supplementary settlement by bank transfer</h3><p><strong>Receiving-account status:</strong> The approved GKE beneficiary details are displayed only inside the authenticated school-owner dashboard when central configuration is available. If the account is not visible there, do not transfer to any account; contact GKE support. Do not submit bank details in this public page or chat.</p><p><strong>School owner action:</strong> when the approved GKE account is visible in the authenticated owner dashboard, transfer only to that designated account, use the unique SchoolPay reference and submit the receipt through the authenticated dashboard. Submission is a manual entry; GKE verification is a separate manual review. A receipt upload alone does not reduce the amount due.</p>
