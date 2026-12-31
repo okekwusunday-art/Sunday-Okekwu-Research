@@ -152,6 +152,13 @@ def main():
         except sqlite3.Error as exc:
             raise SystemExit(f"Founder payment reporting query {index} is invalid: {exc}") from exc
     print(f"PASS all {len(payment_queries)} Founder payment reporting queries compile against the migration schema")
+    if "GROUP BY currency" not in payments_admin_source or "publicationSummaryByCurrency" not in payments_admin_source:
+        raise SystemExit("Founder consolidated publication totals must remain separated by currency")
+    if "GROUP BY currency" not in sales_admin_source or "summaryByCurrency" not in sales_admin_source:
+        raise SystemExit("Founder publication sales totals must remain separated by currency")
+    if "psByCurrency.map" not in founder_ui_source or "money(o.amount_minor,o.currency)" not in founder_ui_source:
+        raise SystemExit("Founder sales and payment displays must use each record's actual currency")
+    print("PASS Founder publication sales and consolidated payment totals remain currency-separated")
     security_requirements = {
         "Google identity token verification": "googleIdentity(credential" in auth_source,
         "Google nonce cookie validation": "nonce!==cookieNonce" in auth_source,
