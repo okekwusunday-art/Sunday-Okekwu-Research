@@ -93,6 +93,12 @@ export async function onRequestGet({ env }) {
     const moduleResult = await env.GKE_DB.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN (" + OPTIONAL_MODULE_TABLES.map(() => "?").join(",") + ")").bind(...OPTIONAL_MODULE_TABLES).all();
     const modulePresent = new Set((moduleResult.results || []).map(row => row.name));
     const missingSchoolPay = OPTIONAL_MODULE_TABLES.filter(name => !modulePresent.has(name));
+    const authProviderColumnPresent = (sessionColumnResult.results || []).some(column => column.name === "auth_provider");
+    const paymentEventColumnResult = await env.GKE_DB.prepare("PRAGMA table_info(gke_school_payment_events)").all();
+    const paymentEventColumns = new Set((paymentEventColumnResult.results || []).map(column => column.name));
+    const requiredWebhookRetryColumns = ["processing_status", "processed_at", "last_error"];
+    const missingWebhookRetryColumns = requiredWebhookRetryColumns.filter(name => !paymentEventColumns.has(name));
+    const schoolPayReady = missingSchoolPay.length === 0 && missingWebhookRetryColumns.length === 0;
     const paystackProvider = await env.GKE_DB.prepare("SELECT provider_status,secrets_configured FROM gke_payment_providers WHERE lower(provider_name)='paystack' LIMIT 1").first();
     const nigeriaCheckout = await env.GKE_DB.prepare("SELECT checkout_enabled FROM gke_country_profiles WHERE country_code='NG'").first();
     const ready = probe && probe.ok === 1 && missing.length === 0 && founderMfaColumnPresent;
@@ -112,7 +118,7 @@ export async function onRequestGet({ env }) {
         missing,
         founderMfaColumnPresent
       },
-      modules: { schoolPay: { status: missingSchoolPay.length ? "migration_required" : "ready", expectedTables: OPTIONAL_MODULE_TABLES.length, presentTables: OPTIONAL_MODULE_TABLES.length - missingSchoolPay.length, missingTables: missingSchoolPay } },
+      modules: { schoolPay: { status: schoolPayReady ? "ready" : "migration_required", expectedTables: OPTIONAL_MODULE_TABLES.length, presentTables: OPTIONAL_MODULE_TABLES.length - missingSchoolPay.length, missingTables: missingSchoolPay, webhookRetryColumnsPresent: missingWebhookRetryColumns.length === 0, missingWebhookRetryColumns }, authentication: { status: authProviderColumnPresent ? "schema_ready" : "migration_required", authProviderColumnPresent } },
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
         founderEmail: founderEmailConfigured ? "available" : "missing",
@@ -136,7 +142,7 @@ export async function onRequestGet({ env }) {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
+      note: "database_ready confirms the core platform schema only. SchoolPay module and authentication schema readiness are reported separately. Runtime configuration presence does not prove provider approval, email delivery or successful payment settlement. No secret values are returned and no email or SMS is sent by this diagnostic."
     }, ready ? 200 : 503);
   } catch (error) {
     const errorName = error && typeof error.name === "string"
