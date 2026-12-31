@@ -90,7 +90,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  fetch('/api/ai', { method: 'GET', headers: { 'accept': 'application/json' } })
+  fetch('/api/ai', { method: 'GET', cache: 'no-store', credentials: 'same-origin', headers: { 'accept': 'application/json', 'cache-control': 'no-cache' } })
     .then(response => response.ok ? response.json() : Promise.reject(new Error('AI setup could not be checked.')))
     .then(data => {
       if (!data.aiConfigured) {
@@ -158,7 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const loading = document.createElement('p'); loading.className = 'gke-answer-loading'; loading.textContent = 'Checking the question and preparing a sourced response…'; answer.appendChild(loading);
     try {
       const response = await fetch('/api/ai', {
-        method: 'POST', headers: { 'content-type': 'application/json', 'accept': 'application/json' },
+        method: 'POST', cache: 'no-store', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'accept': 'application/json', 'cache-control': 'no-cache' },
         body: JSON.stringify({ question: text, turnstileToken: turnstileToken || undefined })
       });
       const data = await response.json().catch(() => ({}));
