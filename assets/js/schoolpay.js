@@ -5,6 +5,21 @@ function status(t,type=""){msg.textContent=t;msg.className="sp-status "+type;}
 async function api(action,data={}){const r=await fetch("/api/schoolpay",{method:"POST",headers:{"content-type":"application/json"},credentials:"same-origin",body:JSON.stringify({action,schoolId,...data})});const d=await r.json().catch(()=>({error:"Server response was not valid JSON."}));if(!r.ok)throw new Error(d.error||"Request failed.");return d;}
 async function loadSchools(){const r=await fetch("/api/schoolpay",{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Sign in to your GKE account first.");const s=$("#sp-school-select");s.innerHTML='<option value="">Select your school</option>';(d.schools||[]).forEach(x=>{const o=document.createElement("option");o.value=x.id;o.textContent=x.display_name+" · "+x.verification_status;s.append(o)});status("Signed in. "+(d.schools||[]).length+" school account(s) available.","success");if(d.schools?.length){s.value=d.schools[0].id;schoolId=s.value;await refresh();}}
 async function refresh(){if(!schoolId)return;const r=await fetch("/api/schoolpay?schoolId="+encodeURIComponent(schoolId),{credentials:"same-origin"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load school records.");latestData=d;
+const ddSection=$("#sp-direct-debit-section");
+if(ddSection){
+ ddSection.style.display=d.schoolRole==="owner"?"block":"none";
+ const termSelect=$("#sp-dd-term"),keepTerm=termSelect?.value||"";
+ if(termSelect){termSelect.innerHTML='<option value="">Choose term</option>'+d.terms.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.academic_session+' · '+t.term_name)+'</option>').join("");if(d.terms.some(t=>t.id===keepTerm))termSelect.value=keepTerm;}
+ if(d.schoolRole==="owner"){
+  loadDirectDebitBanks();
+  try{
+   const sr=await fetch("/api/schoolpay-direct-debit?action=status&schoolId="+encodeURIComponent(schoolId),{credentials:"same-origin"}),sd=await sr.json();
+   const host=$("#sp-dd-status");
+   if(host&&sr.ok){host.textContent=(sd.plans||[]).length?sd.plans.map(p=>"Plan "+p.plan_status+" · Mandate "+(p.mandate_status||"not linked")+" · "+(p.bank_name||"Bank pending")+" · account ending "+(p.account_last_four||"—")).join(" | "):"No Direct Debit mandate has been submitted for this school.";}
+  }catch{}
+ }
+}
+
 const remittanceTerm=$("#sp-gke-remittance-term");if(remittanceTerm){const keep=remittanceTerm.value;remittanceTerm.innerHTML='<option value="">Choose term</option>'+d.terms.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.academic_session+' · '+t.term_name)+'</option>').join('');if(d.terms.some(t=>t.id===keep))remittanceTerm.value=keep;}
 const scheduleTerm=$("#sp-gke-schedule-term");if(scheduleTerm){const keep=scheduleTerm.value;scheduleTerm.innerHTML='<option value="">Choose term</option>'+d.terms.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.academic_session+' · '+t.term_name)+'</option>').join('');if(d.terms.some(t=>t.id===keep))scheduleTerm.value=keep;const saved=(d.serviceChargeSchedules||[]).find(x=>x.term_id===scheduleTerm.value);for(const [id,key] of [["#sp-first-month-week","first_month_week"],["#sp-second-month-week","second_month_week"],["#sp-third-month-week","third_month_week"]]){const el=$(id);if(el)el.value=saved?String(saved[key]):"";}}
 const classPaySelect=$("#sp-gke-remittance-class");if(classPaySelect){const keep=classPaySelect.value;classPaySelect.innerHTML='<option value="">School-wide / not allocated to a class</option>'+d.classes.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.class_name+(x.campus_name?" · "+x.campus_name:""))+'</option>').join("");if(d.classes.some(x=>x.id===keep))classPaySelect.value=keep;}
@@ -163,7 +178,7 @@ async function loadDirectDebitBanks(){
 }
 $("#sp-direct-debit-form")?.addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,fd=new FormData(form),data=Object.fromEntries(fd.entries());
- data.schoolId=schoolId;data.firstMonthWeek=Number(data.firstMonthWeek);data.secondMonthWeek=Number(data.secondMonthWeek);data.thirdMonthWeek=Number(data.thirdMonthWeek);data.consent=data.consent==="yes";delete data.accountHolderName;
+ data.schoolId=schoolId;data.firstMonthWeek=Number(data.firstMonthWeek);data.secondMonthWeek=Number(data.secondMonthWeek);data.thirdMonthWeek=Number(data.thirdMonthWeek);data.consent=data.consent==="yes";
  try{
   const r=await fetch("/api/schoolpay-direct-debit?action=initialize",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(data)}),d=await r.json();
   if(!r.ok)throw new Error(d.error||"Could not initialise the Direct Debit mandate.");
