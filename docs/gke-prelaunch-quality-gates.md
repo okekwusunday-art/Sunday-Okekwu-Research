@@ -10,7 +10,7 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Review and approve production D1 migrations and production payment activation separately.
 
 ## Build and deployment
-- [x] GitHub Actions run #960 passed the corrected source/schema regression suite on commit 2839a846fb63f8c82c6ee5cf04a7950db6f07aaa.
+- [x] GitHub Actions run #962 passed the corrected source/schema regression suite on commit 0de66de6a9667c952e5b1fe927c8f79def5c31e5.
 - [ ] Confirm the latest preview deployment completed and serves the expected pages and API routes.
 - [ ] Resolve and record any deployment or runtime errors before merge.
 
