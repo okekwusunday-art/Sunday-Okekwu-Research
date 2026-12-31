@@ -4,12 +4,13 @@ This release checklist is a control document, not a declaration that the platfor
 
 ## Environment separation
 - [x] Cloudflare Pages preview uses a dedicated D1 database, separate from the production D1 database.
-- [ ] Apply and verify all release-candidate migrations against the isolated preview database only; no production migration is authorised.
-- [ ] Verify each new preview deployment is actually bound to the dedicated preview database.
-- [ ] Keep production D1 migrations and production payment activation behind a separate release approval.
+- [x] Isolated preview D1 contains all 28 SchoolPay module tables and migration 0028 webhook retry columns.
+- [x] Read-only production audit confirms only 22 of 28 SchoolPay module tables and no migration 0028 webhook retry columns; automated settlement is not production-ready.
+- [x] The preview deployment is bound to the isolated preview D1 database, not production.
+- [ ] Review and approve production D1 migrations and production payment activation separately.
 
 ## Build and deployment
-- [ ] Confirm the latest full GitHub validation workflow passes for the corrected release candidate.
+- [x] GitHub Actions run #960 passed the corrected source/schema regression suite on commit 2839a846fb63f8c82c6ee5cf04a7950db6f07aaa.
 - [ ] Confirm the latest preview deployment completed and serves the expected pages and API routes.
 - [ ] Resolve and record any deployment or runtime errors before merge.
 
@@ -47,7 +48,7 @@ This release checklist is a control document, not a declaration that the platfor
 - [x] Automated collection is restricted to verified, active schools and does not start a second instalment while another instalment in the same plan is processing.
 - [x] SQL-side 2% obligation calculations use integer quotient/remainder arithmetic to avoid multiplication overflow and floating-point rounding.
 - [x] Settlement-plan creation, remittance submission and GKE receipt review now commit their key state changes and audit records together.
-- [ ] Execute the new webhook, mandate, collector and payment-safety checks successfully in GitHub Actions.
+- [x] GitHub Actions SchoolPay payment-safety suite passed its webhook, mandate, collector-gate and retry-source regression checks; signed live-provider delivery remains untested.
 - [x] Confirm migration 0028's webhook event columns (`processing_status`, `processed_at`, `last_error`) exist in isolated preview D1.
 - [ ] Exercise signed webhook processing, failed-event retry and stale-processing recovery against real preview D1. Keep migrations 0029 and 0030 in the separate authentication workstream; preview `auth_sessions` currently lacks `auth_provider`, so migration 0030 remains unapplied.
 - [ ] Complete authenticated owner journeys and Paystack test-mode Direct Debit end-to-end tests.
@@ -74,7 +75,7 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Mobile and desktop workflows are tested on ordinary network conditions.
 - [x] Backup, recovery and payment-incident procedures are documented in `docs/gke-operations-runbook.md`.
 - [ ] Confirm the account's actual D1 Time Travel retention and complete a restore rehearsal in a separate empty D1 database.
-- [ ] Founder posted-ledger integrity reporting is tested against balanced and deliberately unbalanced transactions.
+- [x] Founder posted-ledger integrity reporting was tested against balanced and deliberately unbalanced synthetic transactions in CI.
 
 ## Release decision
 Do not merge or deploy this release to production until all mandatory tests above have evidence, all critical defects are closed, and the production database migration has been reviewed separately. A successful build is not proof of a successful user journey.
