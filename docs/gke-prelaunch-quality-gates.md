@@ -48,7 +48,8 @@ This release checklist is a control document, not a declaration that the platfor
 - [x] SQL-side 2% obligation calculations use integer quotient/remainder arithmetic to avoid multiplication overflow and floating-point rounding.
 - [x] Settlement-plan creation, remittance submission and GKE receipt review now commit their key state changes and audit records together.
 - [ ] Execute the new webhook, mandate, collector and payment-safety checks successfully in GitHub Actions.
-- [ ] Apply and verify migration 0028 against the isolated preview database for webhook retry/recovery. Keep migrations 0029 and 0030 in the separately tracked authentication workstream; do not apply them as part of this pre-authentication correction pass.
+- [x] Confirm migration 0028's webhook event columns (`processing_status`, `processed_at`, `last_error`) exist in isolated preview D1.
+- [ ] Exercise signed webhook processing, failed-event retry and stale-processing recovery against real preview D1. Keep migrations 0029 and 0030 in the separate authentication workstream; preview `auth_sessions` currently lacks `auth_provider`, so migration 0030 remains unapplied.
 - [ ] Complete authenticated owner journeys and Paystack test-mode Direct Debit end-to-end tests.
 - [ ] Implement and test an authorised plan-amendment/reconciliation path for partial manual remittances after a settlement plan has been approved. Current safe behaviour is to pause collection when the approved instalments no longer fit the outstanding term balance.
 - [ ] Define and test an operator-controlled recovery process for failed or uncertain debit attempts. No automatic retry is permitted.
