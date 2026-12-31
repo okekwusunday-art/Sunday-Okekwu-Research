@@ -30,7 +30,8 @@ function dueDate(start,monthOffset,week){
  const [y,m]=start.split("-").map(Number);
  const first=new Date(Date.UTC(y,m-1+monthOffset,1));
  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
- const day=Math.min(1+(week-1)*7,last);
+ const day=1+(week-1)*7;
+ if(day>last)return null;
  return new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth(),day)).toISOString().slice(0,10);
 }
 async function audit(env,schoolId,actor,event,entity,entityId,meta={}){
@@ -118,6 +119,7 @@ export async function onRequest(ctx){
   })});
   if(!data.redirect_url||!data.reference)throw new Error("Paystack did not return a mandate authorisation link.");
   const due=[dueDate(startDate,0,weeks[0]),dueDate(startDate,1,weeks[1]),dueDate(startDate,2,weeks[2])];
+  if(due.some(x=>!x))return json({error:"Week 5 is not available in one of the selected months. Choose a collection week that exists in each month."},400);
   const amounts=[Math.round(total*.5),Math.round(total*.3),0];amounts[2]=total-amounts[0]-amounts[1];
   const planStatus="awaiting_mandate";
   const batch=[
