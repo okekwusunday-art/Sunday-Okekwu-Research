@@ -38,9 +38,10 @@ async function runDueInstalments(env){
   const prior=await env.GKE_DB.prepare("SELECT id,attempt_status FROM gke_school_debit_attempts WHERE instalment_id=? ORDER BY created_at DESC LIMIT 1").bind(item.instalment_id).first();
   if(prior){results.push({instalmentId:item.instalment_id,skipped:"attempt already exists",attemptStatus:prior.attempt_status});continue;}
   const attemptId=id(),key="gke-schoolpay-"+item.instalment_id+"-initial",reference=item.provider_reference;
-  const inserted=await env.GKE_DB.prepare("INSERT INTO gke_school_debit_attempts(id,school_id,plan_id,instalment_id,idempotency_key,requested_amount_minor,currency,attempt_status,provider_reference,response_message) VALUES(?,?,?,?,?,?,?,'prepared',?,'Debit request prepared by GKE scheduler') ON CONFLICT(idempotency_key) DO NOTHING")
+  await env.GKE_DB.prepare("INSERT INTO gke_school_debit_attempts(id,school_id,plan_id,instalment_id,idempotency_key,requested_amount_minor,currency,attempt_status,provider_reference,response_message) VALUES(?,?,?,?,?,?,?,'prepared',?,'Debit request prepared by GKE scheduler') ON CONFLICT(idempotency_key) DO NOTHING")
    .bind(attemptId,item.school_id,item.plan_id,item.instalment_id,key,item.amount_minor,item.currency,reference).run();
-  if(Number(inserted.meta?.changes||0)===0){results.push({instalmentId:item.instalment_id,skipped:"idempotency key already exists"});continue;}
+  const reserved=await env.GKE_DB.prepare("SELECT id FROM gke_school_debit_attempts WHERE idempotency_key=?").bind(key).first();
+  if(!reserved||reserved.id!==attemptId){results.push({instalmentId:item.instalment_id,skipped:"idempotency key already exists"});continue;}
   try{
    const authorization=await decryptAuthorization(item.authorization_code_encrypted,encryptionKey,item.school_id);
    const data=await paystackCharge(secret,{authorization_code:authorization,email:item.customer_email,amount:String(item.amount_minor),currency:item.currency,reference});
