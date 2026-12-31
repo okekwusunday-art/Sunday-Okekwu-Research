@@ -152,6 +152,20 @@ def main():
         except sqlite3.Error as exc:
             raise SystemExit(f"Founder payment reporting query {index} is invalid: {exc}") from exc
     print(f"PASS all {len(payment_queries)} Founder payment reporting queries compile against the migration schema")
+    ledger_integrity_sql = """SELECT t.id AS transaction_id,t.transaction_type,t.source_reference,e.currency,COUNT(e.id) AS entry_count,COALESCE(SUM(CASE WHEN e.direction='debit' THEN e.amount_minor ELSE 0 END),0) AS debit_minor,COALESCE(SUM(CASE WHEN e.direction='credit' THEN e.amount_minor ELSE 0 END),0) AS credit_minor FROM gke_ledger_transactions t LEFT JOIN gke_ledger_entries e ON e.transaction_id=t.id WHERE t.transaction_status='posted' GROUP BY t.id,e.currency HAVING COUNT(e.id)<2 OR debit_minor<>credit_minor ORDER BY t.created_at DESC LIMIT 200"""
+    # Exercise the reconciliation query against balanced and unbalanced posted entries.
+    db.execute("INSERT INTO gke_ledger_transactions(id,transaction_type,source_reference,idempotency_key,transaction_status) VALUES(?,?,?,?,?)", ("validator-balanced", "adjustment", "validator-balanced", "validator-balanced", "posted"))
+    db.executemany("INSERT INTO gke_ledger_entries(id,transaction_id,ledger_account_code,direction,amount_minor,currency) VALUES(?,?,?,?,?,?)", [("validator-balanced-d", "validator-balanced", "test-cash", "debit", 100, "NGN"), ("validator-balanced-c", "validator-balanced", "test-clearing", "credit", 100, "NGN")])
+    db.execute("INSERT INTO gke_ledger_transactions(id,transaction_type,source_reference,idempotency_key,transaction_status) VALUES(?,?,?,?,?)", ("validator-unbalanced", "adjustment", "validator-unbalanced", "validator-unbalanced", "posted"))
+    db.executemany("INSERT INTO gke_ledger_entries(id,transaction_id,ledger_account_code,direction,amount_minor,currency) VALUES(?,?,?,?,?,?)", [("validator-unbalanced-d", "validator-unbalanced", "test-cash", "debit", 100, "NGN"), ("validator-unbalanced-c", "validator-unbalanced", "test-clearing", "credit", 90, "NGN")])
+    exceptions = db.execute(ledger_integrity_sql).fetchall()
+    if len(exceptions) != 1 or exceptions[0][0] != "validator-unbalanced" or exceptions[0][5] != 100 or exceptions[0][6] != 90:
+        raise SystemExit("Founder ledger integrity query did not isolate the unbalanced posted transaction")
+    if "ledgerIntegrityExceptions" not in payments_admin_source or "HAVING COUNT(e.id)<2 OR debit_minor<>credit_minor" not in payments_admin_source:
+        raise SystemExit("Founder payment API must expose posted-ledger integrity exceptions")
+    if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted ledger exceptions:" not in founder_ui_source:
+        raise SystemExit("Founder payment dashboard must display posted-ledger integrity exceptions")
+    print("PASS Founder ledger integrity query identifies unbalanced posted transactions")
     if "GROUP BY currency" not in payments_admin_source or "publicationSummaryByCurrency" not in payments_admin_source:
         raise SystemExit("Founder consolidated publication totals must remain separated by currency")
     if "GROUP BY currency" not in sales_admin_source or "summaryByCurrency" not in sales_admin_source:
