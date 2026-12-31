@@ -6,32 +6,8 @@ const JSON_HEADERS = {
   "x-content-type-options": "nosniff"
 };
 
-function json(data, status) {
-  return new Response(JSON.stringify(data), { status: status || 200, headers: JSON_HEADERS });
-}
-
-function extractResponse(result) {
-  let answer = "";
-  const citations = [];
-  for (const item of (result.output || [])) {
-    if (item.type !== "message" || item.role !== "assistant") continue;
-    for (const part of (item.content || [])) {
-      if (part.type === "output_text") {
-        answer += part.text || "";
-        for (const annotation of (part.annotations || [])) {
-          if (annotation.type === "url_citation" && typeof annotation.url === "string" && annotation.url.startsWith("https://")) {
-            citations.push({ title: annotation.title || annotation.url, url: annotation.url });
-          }
-        }
-      }
-    }
-  }
-  const unique = [];
-  const seen = new Set();
-  for (const citation of citations) {
-    if (!seen.has(citation.url)) { seen.add(citation.url); unique.push(citation); }
-  }
-  return { answer: answer.trim(), citations: unique };
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS });
 }
 
 function cleanText(value) {
@@ -45,6 +21,15 @@ function cleanText(value) {
     .replace(/&#39;|&apos;/gi, "'")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+function reconstructAbstract(index) {
+  if (!index || typeof index !== "object") return "";
+  const words = [];
+  for (const [word, positions] of Object.entries(index)) {
+    for (const position of positions || []) words[position] = word;
+  }
+  return words.filter(Boolean).join(" ");
 }
 
 async function retrieveGkeResearch(env, question) {
@@ -67,118 +52,181 @@ async function retrieveGkeResearch(env, question) {
       date: String(row.original_date || ""),
       slug: String(row.slug || ""),
       excerpt: cleanText(row.excerpt || ""),
-      content: cleanText(row.content_html || "").slice(0, 2600),
-      sourcePlatform: String(row.source_platform || "")
+      content: cleanText(row.content_html || "").slice(0, 2200)
     })).filter(row => row.title && (row.excerpt || row.content));
   } catch {
-    // A missing or older archive schema must not prevent general AI research.
     return [];
+  }
+}
+
+// OpenAlex provides a public scholarly-works search endpoint. It is not a general
+// web search engine; results are academic metadata and abstracts where available.
+async function retrieveScholarlyResearch(question) {
+  const url = new URL("https://api.openalex.org/works");
+  url.searchParams.set("search", question.slice(0, 500));
+  url.searchParams.set("per-page", "5");
+  url.searchParams.set("sort", "relevance_score:desc");
+  url.searchParams.set("select", "id,doi,title,publication_year,authorships,abstract_inverted_index,cited_by_count,type");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch(url, {
+      headers: { "accept": "application/json", "user-agent": "GKE-Research-Assistant/1.0" },
+      signal: controller.signal
+    });
+    if (!response.ok) return [];
+    const payload = await response.json();
+    return (payload.results || []).map(item => {
+      const authors = (item.authorships || []).slice(0, 3)
+        .map(entry => entry.author && entry.author.display_name).filter(Boolean);
+      const doi = typeof item.doi === "string" ? item.doi : "";
+      const link = doi.startsWith("https://doi.org/") ? doi : (item.id || "");
+      return {
+        title: cleanText(item.title || "Untitled scholarly work"),
+        year: item.publication_year || null,
+        authors,
+        doi: doi || null,
+        url: link,
+        citedBy: Number(item.cited_by_count || 0),
+        abstract: cleanText(reconstructAbstract(item.abstract_inverted_index)).slice(0, 1600)
+      };
+    }).filter(item => item.title && item.url);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
   }
 }
 
 export async function onRequestGet(context) {
   const env = context.env || {};
+  const aiAvailable = Boolean(env.AI && typeof env.AI.run === "function");
+  const turnstileRequired = Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY);
   return json({
-    turnstileSiteKey: env.TURNSTILE_SITE_KEY || "",
-    aiConfigured: Boolean(env.OPENAI_API_KEY),
-    securityConfigured: Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY),
-    archiveRetrievalAvailable: Boolean(env.GKE_DB)
-  }, 200);
+    turnstileSiteKey: turnstileRequired ? env.TURNSTILE_SITE_KEY : "",
+    aiConfigured: aiAvailable,
+    securityConfigured: true,
+    turnstileRequired,
+    archiveRetrievalAvailable: Boolean(env.GKE_DB),
+    scholarlySearchAvailable: true,
+    liveGeneralWebSearchAvailable: false
+  });
 }
 
 export async function onRequestPost(context) {
   const request = context.request;
   const env = context.env || {};
-  if (!env.OPENAI_API_KEY) {
-    return json({ error: "The in-platform AI service is not configured. The platform administrator must configure the encrypted OPENAI_API_KEY secret in Cloudflare Pages." }, 503);
-  }
-
-  const requestUrl = new URL(request.url);
-  if (!isSameOriginRequest(request)) {
-    return json({ error: "This request origin is not permitted." }, 403);
+  if (!isSameOriginRequest(request)) return json({ error: "This request origin is not permitted." }, 403);
+  if (!env.AI || typeof env.AI.run !== "function") {
+    return json({ error: "The Cloudflare Workers AI binding is not active in this deployment." }, 503);
   }
 
   let body;
   try { body = await request.json(); } catch { return json({ error: "Please send a valid question." }, 400); }
-  if (!env.TURNSTILE_SECRET_KEY) return json({ error: "AI security verification is not configured. The platform administrator must configure TURNSTILE_SECRET_KEY." }, 503);
-  const token = typeof body.turnstileToken === "string" ? body.turnstileToken : "";
-  if (!token) return json({ error: "Complete the security check before asking AI." }, 400);
-  let verification;
-  try {
-    const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ secret: env.TURNSTILE_SECRET_KEY, response: token, remoteip: request.headers.get("CF-Connecting-IP") || undefined })
-    });
-    verification = await verifyResponse.json();
-  } catch { return json({ error: "Security verification is temporarily unavailable. Please try again." }, 503); }
-  if (!verification.success || (verification.hostname && verification.hostname !== requestUrl.hostname)) {
-    return json({ error: "Security verification failed. Please refresh the check and try again." }, 403);
-  }
-
   const question = typeof body.question === "string" ? body.question.trim() : "";
   if (!question) return json({ error: "Enter a question before submitting." }, 400);
   if (question.length > 3000) return json({ error: "Please keep each question under 3,000 characters." }, 413);
 
-  const localResearch = await retrieveGkeResearch(env, question);
-  const researchContext = localResearch.length
-    ? "\n\nRELEVANT GKE PUBLICATIONS RETRIEVED FROM THE PLATFORM'S PUBLISHED RESEARCH ARCHIVE:\n" +
-      localResearch.map((item, index) =>
-        "[" + (index + 1) + "] " + item.title + (item.date ? " (" + item.date + ")" : "") +
-        "\nSummary: " + (item.excerpt || "No separate summary.") +
-        "\nRelevant publication text: " + item.content
-      ).join("\n\n")
-    : "\n\nNo matching GKE archive publication was retrieved for this question. Do not imply that you searched or found a relevant GKE publication.";
+  if (env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY) {
+    const token = typeof body.turnstileToken === "string" ? body.turnstileToken : "";
+    if (!token) return json({ error: "Complete the security check before asking AI." }, 400);
+    let verification;
+    try {
+      const verifyResponse = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          secret: env.TURNSTILE_SECRET_KEY,
+          response: token,
+          remoteip: request.headers.get("CF-Connecting-IP") || undefined
+        })
+      });
+      verification = await verifyResponse.json();
+    } catch {
+      return json({ error: "Security verification is temporarily unavailable. Please try again." }, 503);
+    }
+    const hostname = new URL(request.url).hostname;
+    if (!verification.success || (verification.hostname && verification.hostname !== hostname)) {
+      return json({ error: "Security verification failed. Please refresh the check and try again." }, 403);
+    }
+  }
 
-  const systemInstructions = [
-    "You are the Global Knowledge Exchange (GKE) Research Assistant, operating inside an independent research and publishing platform.",
-    "Your job is to help readers understand questions, investigate evidence, develop research arguments and examine the Centre's own published work.",
-    "When GKE publication extracts are supplied, read them and use them where relevant. Clearly distinguish what a GKE author argues from independently established evidence. Do not claim a publication says something that its supplied extract does not support.",
-    "For questions about a specific GKE publication, explain its actual argument from the supplied text and state when the retrieved extract is insufficient. Never invent the contents of a book or article.",
-    "For questions requiring current facts, recent developments, statistics, laws, policies or market information, use web search and cite the sources returned by the tool. Prefer primary sources, official institutions, legislation, statistical agencies and original research.",
-    "Do not invent citations, studies, authors, institutions, statistics, legal rules, publication titles or DOIs. If evidence is unavailable or conflicting, say so.",
-    "Distinguish verified facts, interpretation, hypotheses, recommendations and uncertainty. State dates and jurisdictions where relevant.",
-    "For research questions, give a direct answer, explain the underlying mechanism, identify assumptions and limitations, and propose testable implications where useful. Avoid generic filler and unsupported certainty.",
-    "For finance and investment topics, explain risk, time horizon, liquidity, inflation, fees and uncertainty. Do not promise returns and do not present yourself as a licensed adviser.",
-    "Use clear, precise language, meaningful headings and structured reasoning. Define technical terms without diluting their meaning.",
-    "GKE is an independent research initiative and publishing platform, not a university or automatically peer-reviewed journal. Never imply accreditation or peer review unless specifically documented.",
-    "If the question is ambiguous, state the interpretation used or ask one focused clarification rather than answering a different question."
+  const [localResearch, scholarlyResearch] = await Promise.all([
+    retrieveGkeResearch(env, question),
+    retrieveScholarlyResearch(question)
+  ]);
+
+  const sources = [];
+  localResearch.forEach((item, index) => {
+    sources.push({
+      id: "G" + (index + 1),
+      kind: "GKE publication",
+      title: item.title,
+      year: item.date || "",
+      url: item.slug ? new URL("/research-archive/" + encodeURIComponent(item.slug), request.url).toString() : "",
+      text: (item.excerpt ? "Summary: " + item.excerpt + "\n" : "") + "Publication extract: " + item.content
+    });
+  });
+  scholarlyResearch.forEach((item, index) => {
+    sources.push({
+      id: "S" + (index + 1),
+      kind: "Scholarly work",
+      title: item.title,
+      year: item.year || "",
+      url: item.url,
+      text: "Authors: " + (item.authors.join(", ") || "Not supplied") +
+        "; publication year: " + (item.year || "not supplied") +
+        "; cited-by count reported by OpenAlex: " + item.citedBy +
+        (item.abstract ? "\nAbstract: " + item.abstract : "\nNo abstract was available in the search record.")
+    });
+  });
+
+  const sourceContext = sources.length
+    ? sources.map(source => "[" + source.id + "] " + source.kind + ": " + source.title +
+      (source.year ? " (" + source.year + ")" : "") + "\nURL: " + source.url + "\n" + source.text).join("\n\n")
+    : "No matching GKE publications or scholarly records were retrieved.";
+
+  const instructions = [
+    "You are the Global Knowledge Exchange (GKE) Research Assistant, an analytical research assistant inside an independent research and publishing platform.",
+    "Answer the visitor's actual question directly, with careful reasoning, concrete mechanisms, and useful detail. Avoid generic filler.",
+    "Use the supplied source records as evidence. Cite factual claims from those records with their exact bracket identifiers, such as [S1] or [G2]. Do not invent or alter source identifiers, titles, authors, years, DOIs, statistics, or findings.",
+    "A GKE publication is the argument of its author, not automatically independent verification. Distinguish GKE analysis from external scholarly evidence.",
+    "If a source record has no abstract, do not infer its findings from its title. If evidence is insufficient, say so and identify what evidence is missing.",
+    "Do not treat OpenAlex cited-by counts as a measure of research quality. Do not present them unless relevant and explain what they measure.",
+    "Distinguish established findings, interpretation, hypotheses, policy options and uncertainty. State jurisdiction and dates where relevant.",
+    "For financial topics, explain risk, time horizon, liquidity, inflation, fees and uncertainty. Do not promise investment returns.",
+    "GKE is an independent research initiative and publishing platform, not a university or automatically peer-reviewed journal. Never imply accreditation or peer review.",
+    "This system searched GKE's published archive and OpenAlex scholarly metadata only. It did not search the general live web. Do not claim otherwise.",
+    "Use plain, precise professional language and structured headings where they improve comprehension."
   ].join(" ");
 
-  try {
-    const upstream = await fetch("https://api.openai.com/v1/responses", {
-      method: "POST",
-      headers: {
-        "authorization": "Bearer " + env.OPENAI_API_KEY,
-        "content-type": "application/json"
-      },
-      body: JSON.stringify({
-        model: env.GKE_AI_MODEL || "gpt-5-mini",
-        instructions: systemInstructions,
-        input: "VISITOR'S QUESTION:\n" + question + researchContext,
-        tools: [{ type: "web_search" }],
-        max_output_tokens: 2200
-      })
-    });
+  const prompt = instructions + "\n\nVISITOR QUESTION:\n" + question +
+    "\n\nRETRIEVED RESEARCH SOURCES:\n" + sourceContext +
+    "\n\nWrite a substantive answer. Use inline source identifiers [G1], [S1] where supported. End with a short section stating the evidence limitations.";
 
-    let payload;
-    try { payload = await upstream.json(); } catch { return json({ error: "The AI provider returned an unreadable response. Please try again." }, 502); }
-    if (!upstream.ok) {
-      const message = payload && payload.error && payload.error.message ? payload.error.message : "The AI provider could not complete the request.";
-      const safeMessage = String(message).slice(0, 500);
-      return json({ error: "AI provider error: " + safeMessage }, upstream.status === 429 ? 429 : 502);
-    }
-    const result = extractResponse(payload);
-    if (!result.answer) return json({ error: "The AI service returned no readable answer. Please try again." }, 502);
-    const localCitations = localResearch.filter(item => item.slug).map(item => ({
-      title: item.title + " · GKE Research Library",
-      url: requestUrl.origin + "/research-archive/" + encodeURIComponent(item.slug)
+  try {
+    const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+      prompt,
+      max_tokens: 1800,
+      temperature: 0.2
+    });
+    const answer = typeof result === "string"
+      ? result
+      : (result && (result.response || result.output_text || result.text)) || "";
+    if (!String(answer).trim()) return json({ error: "The AI model returned no readable answer. Please try again." }, 502);
+    const citations = sources.filter(source => source.url).map(source => ({
+      title: source.id + " · " + source.title + (source.year ? " (" + source.year + ")" : ""),
+      url: source.url
     }));
-    const citations = [...result.citations];
-    const seen = new Set(citations.map(item => item.url));
-    for (const citation of localCitations) if (!seen.has(citation.url)) { citations.push(citation); seen.add(citation.url); }
-    return json({ answer: result.answer, citations, archiveSourcesUsed: localResearch.length }, 200);
+    return json({
+      answer: String(answer).trim(),
+      citations,
+      archiveSourcesUsed: localResearch.length,
+      scholarlySourcesUsed: scholarlyResearch.length,
+      researchCoverage: "GKE published archive + OpenAlex scholarly works. General live-web search is not connected."
+    });
   } catch {
-    return json({ error: "The AI service is temporarily unreachable. Please try again shortly." }, 502);
+    return json({ error: "The AI model could not complete this request. The free daily inference allocation may be exhausted, or the model may be temporarily unavailable." }, 503);
   }
 }
 
