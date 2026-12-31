@@ -30,7 +30,12 @@ export async function onRequest(ctx){
  }
 
  try{
-  const account=await env.GKE_DB.prepare("SELECT a.id,s.founder_mfa_verified,s.auth_provider FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'").bind(await digest(token)).first();
+  const sessionColumns=await env.GKE_DB.prepare("PRAGMA table_info(auth_sessions)").all();
+  const hasAuthProvider=(sessionColumns.results||[]).some(column=>column.name==="auth_provider");
+  const sessionQuery=hasAuthProvider
+   ?"SELECT a.id,s.founder_mfa_verified,s.auth_provider FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'"
+   :"SELECT a.id,s.founder_mfa_verified,'password' AS auth_provider FROM auth_sessions s JOIN accounts a ON a.id=s.account_id WHERE s.token_hash=? AND s.expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now') AND a.account_status='active'";
+  const account=await env.GKE_DB.prepare(sessionQuery).bind(await digest(token)).first();
   if(!account){
    response=await ctx.next();
    return secureApiResponse(response);
