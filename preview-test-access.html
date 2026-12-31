@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Preview Test Access | GKE SchoolPay</title>
+  <style>
+    :root{color-scheme:light;--navy:#101d35;--gold:#c7a45a;--ivory:#f7f5ef;--ink:#202a39;--muted:#687386;--line:#e7e2d7}
+    *{box-sizing:border-box}body{margin:0;background:var(--ivory);color:var(--ink);font:15px/1.6 Arial,sans-serif}
+    main{width:min(760px,calc(100% - 32px));margin:48px auto}
+    header{padding:30px;border-radius:14px;background:linear-gradient(120deg,#0d192e,#203b58);color:white}
+    .eyebrow{color:#e4ce97;font-size:10px;font-weight:800;letter-spacing:.16em}
+    h1{font:700 34px/1.15 Georgia,serif;margin:8px 0 12px}
+    header p{margin:0;color:#d9e0e9;max-width:620px}
+    .warning{margin:20px 0;padding:14px 16px;border:1px solid #d9c28d;border-left:4px solid var(--gold);border-radius:8px;background:#fffaf0;color:#574522;font-size:13px}
+    section{margin-top:18px;padding:24px;border:1px solid var(--line);border-radius:12px;background:#fffefa}
+    h2{margin:0 0 8px;color:var(--navy);font:700 21px Georgia,serif}
+    label{display:block;margin:16px 0 7px;font-size:12px;font-weight:700;color:#354258}
+    input{width:100%;min-height:46px;padding:12px;border:1px solid #d6d2c9;border-radius:8px;font:14px Arial,sans-serif}
+    .roles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+    button{min-height:48px;padding:12px;border:1px solid var(--gold);border-radius:8px;background:#f7f0df;color:#27344a;font-weight:700;text-align:left;cursor:pointer}
+    button:hover{background:#efe2c2}button:disabled{opacity:.55;cursor:wait}
+    .wide{grid-column:1/-1;background:var(--navy);color:white;border-color:var(--navy);text-align:center}
+    .status{margin-top:16px;padding:12px;border-radius:8px;background:#f1f0ec;color:#354258;font-size:13px;white-space:pre-wrap}
+    .status.error{background:#fff0ed;color:#8a3023}.status.success{background:#edf5ef;color:#24563a}
+    .current{font-size:13px;color:var(--muted);margin-top:12px}
+    @media(max-width:560px){main{margin:20px auto}.roles{grid-template-columns:1fr}header{padding:23px}h1{font-size:29px}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="eyebrow">GLOBAL KNOWLEDGE EXCHANGE · ISOLATED PREVIEW</div>
+    <h1>SchoolPay Test Access</h1>
+    <p>Controlled synthetic identities for checking school roles, account permissions and school-to-school data isolation.</p>
+  </header>
+
+  <div class="warning">
+    <strong>Preview testing only.</strong> This gateway does not authenticate a real person, does not verify Google or passkeys, and must never be used on the public production site. Test sessions expire after four hours and are stored as server-side sessions.
+  </div>
+
+  <section>
+    <h2>Enter the preview access code</h2>
+    <p class="current">The access code is configured as a secret in the Cloudflare Pages Preview environment. It is not stored in this page or in browser storage.</p>
+    <label for="access-code">Preview access code</label>
+    <input id="access-code" type="password" autocomplete="off" spellcheck="false" placeholder="Enter the preview-only access code">
+    <div class="roles" aria-label="Synthetic test identities">
+      <button type="button" data-identity="school_owner_a">School A · Owner</button>
+      <button type="button" data-identity="school_bursar_a">School A · Bursar</button>
+      <button type="button" data-identity="school_registrar_a">School A · Registrar</button>
+      <button type="button" data-identity="school_viewer_a">School A · Read-only Viewer</button>
+      <button type="button" class="wide" data-identity="school_owner_b">School B · Owner (cross-school isolation test)</button>
+    </div>
+    <div id="status" class="status" role="status" aria-live="polite">Checking whether preview test access is enabled on this deployment…</div>
+    <div id="current" class="current"></div>
+    <div class="roles">
+      <button type="button" id="open-schoolpay" class="wide" hidden>Open SchoolPay</button>
+      <button type="button" id="logout" hidden>End test session</button>
+    </div>
+  </section>
+</main>
+<script>
+(() => {
+  const status = document.getElementById("status");
+  const current = document.getElementById("current");
+  const accessCode = document.getElementById("access-code");
+  const loginButtons = [...document.querySelectorAll("[data-identity]")];
+  const openButton = document.getElementById("open-schoolpay");
+  const logoutButton = document.getElementById("logout");
+  function show(message, kind) {
+    status.textContent = message;
+    status.className = "status" + (kind ? " " + kind : "");
+  }
+  async function request(action, body) {
+    const response = await fetch("/api/preview-test-auth?action=" + encodeURIComponent(action), {
+      method: body ? "POST" : "GET",
+      credentials: "same-origin",
+      headers: body ? { "content-type": "application/json" } : {},
+      body: body ? JSON.stringify(body) : undefined
+    });
+    const data = await response.json().catch(() => ({ error: "The server returned an unreadable response." }));
+    if (!response.ok) throw new Error(data.error || "Preview test access request failed.");
+    return data;
+  }
+  function setAuthenticated(account) {
+    current.textContent = account ? "Active test identity: " + account.label + " · " + account.schoolName : "";
+    openButton.hidden = !account;
+    logoutButton.hidden = !account;
+    loginButtons.forEach(button => { button.disabled = Boolean(account); });
+  }
+  async function refresh() {
+    try {
+      const data = await request("me");
+      if (data.authenticated) {
+        setAuthenticated(data.account);
+        show("A valid preview-only test session is active. Continue to SchoolPay when ready.", "success");
+      } else {
+        setAuthenticated(null);
+        show("Preview endpoint is reachable. Enter the preview access code and choose a synthetic role.", "success");
+      }
+    } catch (error) {
+      setAuthenticated(null);
+      show(error.message + " Confirm the Preview-only Cloudflare settings and the exact preview hostname.", "error");
+    }
+  }
+  loginButtons.forEach(button => button.addEventListener("click", async () => {
+    if (!accessCode.value) {
+      show("Enter the preview access code first.", "error");
+      accessCode.focus();
+      return;
+    }
+    loginButtons.forEach(item => { item.disabled = true; });
+    try {
+      const data = await request("login", { identityKey: button.dataset.identity, accessCode: accessCode.value });
+      accessCode.value = "";
+      setAuthenticated({
+        label: data.account.role,
+        schoolName: data.account.schoolName
+      });
+      show(data.message, "success");
+      openButton.hidden = false;
+      logoutButton.hidden = false;
+    } catch (error) {
+      show(error.message, "error");
+      loginButtons.forEach(item => { item.disabled = false; });
+    }
+  }));
+  openButton.addEventListener("click", () => { window.location.assign("/schoolpay.html"); });
+  logoutButton.addEventListener("click", async () => {
+    try {
+      await request("logout", {});
+      setAuthenticated(null);
+      show("Preview test session ended.", "success");
+    } catch (error) {
+      show(error.message, "error");
+    }
+  });
+  refresh();
+})();
+</script>
+</body>
+</html>
