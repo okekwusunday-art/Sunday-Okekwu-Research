@@ -18,21 +18,11 @@ The Preview hostname is configured in `wrangler.toml` as:
 
 Do not add the secret to `wrangler.toml`, GitHub, source files, or a commit.
 
-## One-time Cloudflare setting
+## Preview secret
 
-In Cloudflare Pages, open project `sunday-okekwu-research` → Settings → Variables and Secrets → Preview environment. Add a **secret** named:
+`GKE_PREVIEW_TEST_AUTH_SECRET` has been provisioned as a Cloudflare Pages **Preview-only secret**. The same value is the access code entered on the test page and the HMAC signing key. It is not present in this repository, in GitHub, or in the Production environment. Do not copy it into source files or commit it.
 
-`GKE_PREVIEW_TEST_AUTH_SECRET`
-
-Generate a unique value of at least 32 random bytes. In Windows PowerShell:
-
-```powershell
-[byte[]]$bytes = New-Object byte[] 32
-[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-[Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+','-').Replace('/','_')
-```
-
-Save the generated value as the Preview secret. Do not create it under Production. Enter the same value into the access-code field on the preview test page. The value is used as the access code and HMAC signing key; it is never returned by the API or stored in browser storage.
+To rotate it later, generate at least 32 random bytes, replace the Preview secret in Cloudflare Pages, and use the new value on the test page. Never set this variable in the Production environment.
 
 ## Test page
 
@@ -58,11 +48,12 @@ The five existing test accounts are reused. The gateway does not create accounts
 - Only the SHA-256 hash of the complete cookie token is stored in `auth_sessions`.
 - The normal SchoolPay account resolver recognises the server-side session and then applies the existing school membership and role checks.
 - The test session has `founder_mfa_verified=0`; it cannot satisfy the Founder Google-plus-passkey guard.
+- Because the two synthetic school-owner accounts also carry a platform-level `owner` role, middleware permits their test sessions only on `/api/schoolpay` and `/api/preview-test-auth`, and only on the exact preview branch and hostname. All Founder and other privileged platform APIs remain denied.
 - Logout revokes the session in D1.
 - Failed access attempts are recorded and throttled after ten failures per IP hash in fifteen minutes.
 - Login, logout and failed attempts are written to the platform audit log.
 
-## Required verification after the Preview secret is configured
+## Required browser/API verification (secret is configured; role journeys remain to be run)
 
 1. Confirm each identity can sign in and only its assigned school appears.
 2. Confirm School A Owner can manage permitted School A records.
