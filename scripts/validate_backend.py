@@ -141,7 +141,7 @@ def main():
     # Compile every literal Founder payment-reporting SELECT against the complete
     # migration-built SQLite schema. This catches column/table drift before deploy.
     payment_queries = re.findall(
-        r'prepare\\("((?:[^"\\\\]|\\\\.)*)"\\)\\.(?:all|first)\\(\\)',
+        r'prepare\("((?:[^"\\]|\\.)*)"\)\.(?:all|first)\(\)',
         payments_admin_source,
     )
     if len(payment_queries) < 15:
