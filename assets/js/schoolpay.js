@@ -186,7 +186,7 @@ function updateDirectDebitPreview(){
  if(!termId){host.textContent="Select an academic term to calculate the GKE service charge and proposed instalments.";return;}
  const rows=(latestData.serviceChargeLedger||[]).filter(x=>x.term_id===termId&&x.currency==="NGN");
  const gross=rows.reduce((n,x)=>n+Number(x.obligation_minor||0),0);
- const verified=(latestData.serviceChargeReceipts||[]).filter(x=>x.term_id===termId&&x.currency==="NGN"&&x.receipt_status==="verified").reduce((n,x)=>n+Number(x.amount_minor||0),0);
+ const verifiedRow=(latestData.serviceChargeVerifiedTotals||[]).find(x=>x.term_id===termId&&x.currency==="NGN"),verified=Number(verifiedRow?.amount_minor||0);
  const total=Math.max(0,gross-verified),amounts=[Math.round(total*.5),Math.round(total*.3),0];amounts[2]=total-amounts[0]-amounts[1];
  const start=String(fd.get("startDate")||"");
  const weeks=[Number(fd.get("firstMonthWeek")),Number(fd.get("secondMonthWeek")),Number(fd.get("thirdMonthWeek"))];
