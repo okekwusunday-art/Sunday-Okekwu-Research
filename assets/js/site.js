@@ -92,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     .then(data => {
       if (!data.aiConfigured) {
         submit.disabled = true;
-        status.textContent = 'Research Assistant unavailable: the administrator must configure OPENAI_API_KEY in Cloudflare Pages.';
+        status.textContent = 'Research Assistant unavailable: connect OpenAI or enable Cloudflare Workers AI in Pages.';
         return;
       }
       if (!data.securityConfigured || !data.turnstileSiteKey) {
@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (!turnstileToken) { status.textContent = 'Complete the security check before asking.'; return; }
     submit.disabled = true; submit.textContent = 'Researching…';
     answer.hidden = false; answer.replaceChildren();
-    const loading = document.createElement('p'); loading.className = 'gke-answer-loading'; loading.textContent = 'Checking the question and preparing a sourced response…'; answer.appendChild(loading);
+    const loading = document.createElement('p'); loading.className = 'gke-answer-loading'; loading.textContent = 'Checking the question and preparing a research response…'; answer.appendChild(loading);
     try {
       const response = await fetch('/api/ai', {
         method: 'POST', headers: { 'content-type': 'application/json', 'accept': 'application/json' },
