@@ -119,6 +119,8 @@ jobs:
           assert "assessment_status IN ('active','adjusted')" in parent_api, "Parent statement must include adjusted assessments"
           assert "payment_received_from,payment_method" in parent_api and "Receipt / reference" in parent_js, "Parent statement payment attribution is incomplete"
           assert "data.amount=Math.round(naira*100)" in school_js and 'name="amountNaira"' in school_page, "School fee entry must convert naira to kobo consistently"
+          assert "Enter fee amounts in naira." in school_page and "stored as 2,500,000 kobo" in school_page, "School fee instructions must match the Naira input and kobo storage conversion"
+          assert "<h2>9. Submit school collection account</h2>" in school_page and "<h2>10. School financial dashboard</h2>" in school_page and "<h2>11. GKE service-charge obligations and reconciliation</h2>" in school_page, "SchoolPay operational sections must remain sequentially numbered"
           assert '!termId||!Number.isSafeInteger(amount)' in school_api and 'id="sp-offline-term" required' in school_page, "New school payment entries must carry an academic term"
           assert 'name="contactEmail"' in school_page and 'contactEmail||a.email' in school_api, "School official contact email must be captured when supplied"
           assert "Additional staff invitations are not yet self-service in this pilot." in school_page, "Pilot staff-onboarding limitation must be disclosed"
