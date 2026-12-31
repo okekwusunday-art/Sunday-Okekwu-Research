@@ -156,6 +156,21 @@ function renderCashRegister(){
 function formData(f){const data=Object.fromEntries(new FormData(f).entries());if(f.id==="sp-fee-form"||f.id==="sp-offline-form"){const naira=Number(data.amountNaira),minimum=f.id==="sp-offline-form"?0.01:0;if(!Number.isFinite(naira)||naira<minimum||Math.abs(naira*100-Math.round(naira*100))>0.000001)throw new Error("Enter a valid NGN amount with no more than two decimal places.");data.amount=Math.round(naira*100);delete data.amountNaira;}if(f.id==="sp-school-form"){const params=new URLSearchParams(location.search);const code=(params.get("ref")||localStorage.getItem("gke-affiliate-referral")||"").trim().toUpperCase();if(code)data.affiliateCode=code;}return data;}
 async function bind(id,action,after){$(id).addEventListener("submit",async e=>{e.preventDefault();try{const d=await api(action,formData(e.currentTarget));status(d.message||"Saved successfully.","success");e.currentTarget.reset();if(after)await after(d);}catch(err){status(err.message,"error");}});}
 bind("#sp-school-form","create-school",async d=>{await loadSchools();$("#sp-school-select").value=d.school.id;schoolId=d.school.id;await refresh();});
+async function loadDirectDebitBanks(){
+ const select=$("#sp-dd-bank");if(!select)return;
+ try{const r=await fetch("/api/schoolpay-direct-debit?action=banks",{credentials:"same-origin"}),d=await r.json();if(!r.ok)throw new Error(d.error||"Supported banks could not be loaded.");select.innerHTML='<option value="">Choose bank</option>'+(d.banks||[]).map(x=>'<option value="'+esc(x.code)+'">'+esc(x.name)+'</option>').join("");if(!(d.banks||[]).length)select.innerHTML='<option value="">No supported banks returned</option>';}
+ catch(err){select.innerHTML='<option value="">Bank list unavailable — refresh later</option>';status(err.message,"error");}
+}
+$("#sp-direct-debit-form")?.addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,fd=new FormData(form),data=Object.fromEntries(fd.entries());
+ data.schoolId=schoolId;data.firstMonthWeek=Number(data.firstMonthWeek);data.secondMonthWeek=Number(data.secondMonthWeek);data.thirdMonthWeek=Number(data.thirdMonthWeek);data.consent=data.consent==="yes";delete data.accountHolderName;
+ try{
+  const r=await fetch("/api/schoolpay-direct-debit?action=initialize",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(data)}),d=await r.json();
+  if(!r.ok)throw new Error(d.error||"Could not initialise the Direct Debit mandate.");
+  status(d.message||"Continue to Paystack authorisation.","success");
+  if(d.redirectUrl){location.assign(d.redirectUrl);return;}
+ }catch(err){status(err.message,"error");}
+});
 $("#sp-gke-instalment-form")?.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);try{const d=await api("save-gke-instalment-schedule",{termId:fd.get("termId"),firstMonthWeek:Number(fd.get("firstMonthWeek")),secondMonthWeek:Number(fd.get("secondMonthWeek")),thirdMonthWeek:Number(fd.get("thirdMonthWeek"))});status(d.message,"success");await refresh();}catch(err){status(err.message,"error");}});
 $("#sp-gke-remittance-form")?.addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,fd=new FormData(form),naira=Number(fd.get("amountNaira"));if(!Number.isFinite(naira)||naira<=0||Math.abs(naira*100-Math.round(naira*100))>0.000001){status("Enter a valid amount in naira with no more than two decimal places.","error");return;}try{const d=await api("submit-gke-remittance",{termId:fd.get("termId"),amountMinor:Math.round(naira*100),classId:fd.get("classId")||"",currency:"NGN",payerReference:fd.get("payerReference"),paymentChannel:fd.get("paymentChannel"),evidenceNote:fd.get("evidenceNote")});status(d.message,"success");form.reset();await refresh();}catch(err){status(err.message,"error");}});
 
