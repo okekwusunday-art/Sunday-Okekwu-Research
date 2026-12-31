@@ -10,6 +10,14 @@ function equal(a,b){a=String(a||"").toLowerCase();b=String(b||"").toLowerCase();
 function minorAmount(value){const n=Number(value);if(!Number.isFinite(n)||n<=0||n>100000000)return null;const minor=Math.round(n*100);return Math.abs(n*100-minor)<0.000001?minor:null;}
 async function paystack(path,secret,options={}){const r=await fetch("https://api.paystack.co"+path,{...options,headers:{authorization:"Bearer "+secret,accept:"application/json","content-type":"application/json",...(options.headers||{})}});let d={};try{d=await r.json();}catch{}if(!r.ok||d.status!==true)throw new Error(d.message||"Paystack request failed ("+r.status+").");return d.data;}
 async function commission(env){try{const x=await env.GKE_DB.prepare("SELECT setting_value FROM platform_settings WHERE setting_key='platform_commission_percent'").first();const n=Number(x?.setting_value??10);return Number.isFinite(n)&&n>=0&&n<=100?n:10;}catch{return 10;}}
+async function encryptMandateAuthorization(value,secret,schoolId){
+ const raw=Uint8Array.from(atob(secret.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-secret.length%4)%4)),x=>x.charCodeAt(0));
+ if(raw.length!==32)throw new Error("GKE_SCHOOLPAY_ENCRYPTION_KEY must decode to exactly 32 bytes.");
+ const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const cipher=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode(schoolId)},key,enc.encode(value));
+ return b64(new Uint8Array([...iv,...new Uint8Array(cipher)]));
+}
 async function completeOrder(env,reference,data){
  const order=await env.GKE_DB.prepare("SELECT * FROM publication_orders WHERE payment_reference=?").bind(reference).first();
  if(!order)return {ok:false,status:404,error:"GKE order not found."};
@@ -55,6 +63,26 @@ export async function onRequest(ctx){
  if(action==="webhook"&&request.method==="POST"){
   const raw=await request.text();if(!await validWebhook(request,env,raw))return json({error:"Invalid Paystack webhook signature."},401);
   let event;try{event=JSON.parse(raw)}catch{return json({error:"Invalid webhook JSON."},400);}
+  if(event.event==="direct_debit.authorization.created"||event.event==="direct_debit.authorization.active"){
+   const d=event.data||{},email=clean(d.customer?.email,254).toLowerCase(),last4=clean(d.last4,4),bank=clean(d.bank||d.brand,120),authCode=clean(d.authorization_code,180);
+   if(!email||!/^\\d{4}$/.test(last4)||!bank||!authCode)return json({error:"Direct Debit webhook is missing mandate identity fields."},422);
+   const eventKey="paystack-dd-"+event.event+"-"+authCode;
+   try{
+    const duplicate=await env.GKE_DB.prepare("SELECT id FROM payment_webhook_events WHERE event_key=?").bind(eventKey).first();
+    if(duplicate)return json({received:true,duplicate:true});
+    const matches=await env.GKE_DB.prepare("SELECT id,school_id FROM gke_school_debit_mandates WHERE lower(customer_email)=? AND account_last_four=? AND lower(bank_name)=lower(?) AND mandate_status IN ('pending','active') ORDER BY created_at DESC LIMIT 2").bind(email,last4,bank).all();
+    if((matches.results||[]).length!==1)return json({error:"Could not uniquely match this Direct Debit authorisation to a pending GKE mandate."},503);
+    const mandate=matches.results[0],encrypted=await encryptMandateAuthorization(authCode,String(env.GKE_SCHOOLPAY_ENCRYPTION_KEY||""),mandate.school_id);
+    const active=event.event==="direct_debit.authorization.active"&&d.active===true;
+    await env.GKE_DB.batch([
+     env.GKE_DB.prepare("UPDATE gke_school_debit_mandates SET authorization_code_encrypted=?,provider_customer_id=?,mandate_status=?,authorised_at=CASE WHEN ?=1 THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE authorised_at END,last_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?")
+      .bind(encrypted,clean(d.customer?.code,100)||null,active?"active":"pending",active?1:0,mandate.id),
+     ...(active?[env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE mandate_id=? AND plan_status='awaiting_mandate'").bind(mandate.id)]:[]),
+     env.GKE_DB.prepare("INSERT INTO payment_webhook_events(id,provider,event_key,event_type,payment_reference) VALUES(?,'paystack',?,?,?) ON CONFLICT(event_key) DO NOTHING").bind(id(),eventKey,clean(event.event,80),mandate.id)
+    ]);
+    return json({received:true,mandateStatus:active?"active":"pending"});
+   }catch(error){return json({error:String(error.message||"Direct Debit webhook could not be processed.")},503);}
+  }
   const ref=clean(event?.data?.reference,100);if(!ref)return json({received:true,ignored:true});
   const eventKey=clean(event?.data?.id||ref+"-"+event?.event,160);
   try{
