@@ -94,7 +94,7 @@ export async function onRequest(ctx){
  const email=clean(b.email,254).toLowerCase(),phone=clean(b.phone,30),bankCode=clean(b.bankCode,12),accountNumber=clean(b.accountNumber,10);
  const street=clean(b.street,180),city=clean(b.city,100),state=clean(b.state,100),startDate=clean(b.startDate,10);
  const weeks=[Number(b.firstMonthWeek),Number(b.secondMonthWeek),Number(b.thirdMonthWeek)];
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[+0-9 ()-]{7,24}$/.test(phone)||!/^[0-9]{10}$/.test(accountNumber)||!bankCode||street.length<3||city.length<2||state.length<2||!/^\d{4}-\d{2}-\d{2}$/.test(startDate)||!weeks.every(x=>Number.isInteger(x)&&x>=1&&x<=5)||b.consent!==true){
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[+0-9 ()-]{7,24}$/.test(phone)||!/^[0-9]{10}$/.test(accountNumber)||!bankCode||street.length<3||city.length<2||state.length<2||!/^\d{4}-\d{2}-01$/.test(startDate)||!weeks.every(x=>Number.isInteger(x)&&x>=1&&x<=5)||b.consent!==true){
   return json({error:"Complete the authorised account holder's contact, bank, account, address, start date, three collection weeks and explicit mandate consent."},400);
  }
  if(new Date(startDate+"T00:00:00Z")<new Date(new Date().toISOString().slice(0,10)+"T00:00:00Z"))return json({error:"Choose the first day of a future or current collection month."},400);
