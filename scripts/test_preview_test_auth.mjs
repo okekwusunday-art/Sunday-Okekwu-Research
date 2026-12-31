@@ -34,7 +34,7 @@ function database(options = {}) {
             return options.identityUnavailable ? { ...account, school_role: "viewer" } : account;
           }
           if (sql.includes("SELECT 1 AS active FROM auth_sessions")) return options.sessionMissing ? null : { active: 1 };
-          if (sql.includes("SELECT a.id,s.founder_mfa_verified,'password' AS auth_provider")) {
+          if (sql.includes("SELECT a.id,a.auth_subject,s.founder_mfa_verified,'password' AS auth_provider")) {
             return { id: account.id, auth_subject: account.auth_subject, founder_mfa_verified: 0, auth_provider: "password" };
           }
           if (sql.includes("SELECT 1 AS ok FROM account_roles")) return options.globalFounderRole ? { ok: 1 } : null;
