@@ -36,7 +36,8 @@
   article.append(nav);
   const date=document.createElement('small');
   const rawDate=a.originalDate||a.publishedAt||a.createdAt||'';
-  const parsedDate=rawDate?new Date(rawDate):null;\n  date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
+  const parsedDate=rawDate?new Date(rawDate):null;
+  date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
   const title=document.createElement('h3');
   const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
   if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';link.setAttribute('aria-label','Read full article: '+(a.title||'Untitled research'));title.append(link);}
