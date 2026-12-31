@@ -25,7 +25,7 @@ async function pause(env,row,message){
   env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_automatic_collection_paused','gke_school_service_charge_instalment',?,?)").bind(id(),row.school_id,row.id,JSON.stringify({planId:row.plan_id,reason:message.slice(0,240)}))
  ]);
 }
-async function reconcileSuccess(env,row,attemptId,data){
+async function reconcileSuccess(env,row,attemptId,data,affiliateSubaccount=null){
  const transactionId=String(data.id||"");
  if(data.status!=="success"||!Number.isSafeInteger(Number(data.amount))||Number(data.amount)!==Number(row.amount_minor)||String(data.currency||"").toUpperCase()!=="NGN"||String(data.reference||"")!==String(row.provider_reference)||!transactionId){
   await env.GKE_DB.batch([
@@ -43,10 +43,10 @@ async function reconcileSuccess(env,row,attemptId,data){
  if(Number(result[0]?.meta?.changes||0)!==1||Number(result[1]?.meta?.changes||0)!==1)throw new Error("Payment state changed before collector reconciliation completed.");
  const outstanding=await env.GKE_DB.prepare("SELECT COUNT(*) count FROM gke_school_service_charge_instalments WHERE plan_id=? AND instalment_status NOT IN ('paid','cancelled')").bind(row.plan_id).first();
  if(Number(outstanding?.count||0)===0)await env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='completed',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(row.plan_id).run();
- if(row.affiliate_account_id&&row.paystack_subaccount_code){
+ if(row.affiliate_account_id&&affiliateSubaccount){
   const share=Number((BigInt(row.amount_minor)*500n+5000n)/10000n);
   const splitReported=Boolean(data.split_code||data.split?.id||data.split?.split_code||data.fees_split?.subaccount);
-  await env.GKE_DB.prepare("INSERT OR IGNORE INTO gke_schoolpay_affiliate_split_records(id,school_id,plan_id,instalment_id,affiliate_account_id,paystack_subaccount_code,service_charge_collected_minor,affiliate_share_basis_points,affiliate_share_minor,currency,paystack_transaction_id,split_status) VALUES(?,?,?,?,?,?,?,500,?,'NGN',?,?)").bind(id(),row.school_id,row.plan_id,row.id,row.affiliate_account_id,row.paystack_subaccount_code,row.amount_minor,share,transactionId,splitReported?"provider_confirmed":"reconciliation_required").run();
+  await env.GKE_DB.prepare("INSERT OR IGNORE INTO gke_schoolpay_affiliate_split_records(id,school_id,plan_id,instalment_id,affiliate_account_id,paystack_subaccount_code,service_charge_collected_minor,affiliate_share_basis_points,affiliate_share_minor,currency,paystack_transaction_id,split_status) VALUES(?,?,?,?,?,?,?,500,?,'NGN',?,?)").bind(id(),row.school_id,row.plan_id,row.id,row.affiliate_account_id,affiliateSubaccount,row.amount_minor,share,transactionId,splitReported?"provider_confirmed":"reconciliation_required").run();
  }
  return true;
 }
@@ -99,7 +99,7 @@ async function runCollection(env){
      await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,NULL,'schoolpay_debit_verification_uncertain','gke_school_service_charge_instalment',?,?)").bind(id(),row.school_id,row.id,JSON.stringify({reference:row.provider_reference,transactionId:String(data.id||"")})).run();
      results.push({instalmentId:row.id,status:"verification_uncertain_plan_paused"});continue;
     }
-    const ok=await reconcileSuccess(env,row,attemptId,verified.data||{});
+    const ok=await reconcileSuccess(env,row,attemptId,verified.data||{},affiliateSubaccount);
     results.push({instalmentId:row.id,status:ok?"paid":"verification_or_reconciliation_required"});
    }else results.push({instalmentId:row.id,status:"submitted_waiting_for_charge_success_webhook"});
   }catch(error){
