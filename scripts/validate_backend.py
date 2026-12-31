@@ -166,6 +166,10 @@ def main():
         raise SystemExit("Founder payment API must expose posted-ledger integrity exceptions")
     if "ledgerIntegrityExceptions" not in founder_ui_source or "Posted ledger exceptions:" not in founder_ui_source:
         raise SystemExit("Founder payment dashboard must display posted-ledger integrity exceptions")
+    if "automatedDebitSummary" not in payments_admin_source or "automatedDebits" not in payments_admin_source or "instalment_status='paid'" not in payments_admin_source:
+        raise SystemExit("Founder platform payment API must report confirmed automated GKE instalments")
+    if "paymentAutomatedDebits" not in founder_ui_source or "paymentAutomatedDebits" not in (ROOT / "admin.html").read_text(encoding="utf-8"):
+        raise SystemExit("Founder Control Room must render automated GKE debit records")
     print("PASS Founder ledger integrity query identifies unbalanced posted transactions")
     schoolpay_summary_queries = re.findall(
         r'prepare\("((?:[^"\\]|\\.)*)"\)\.all\(\)',
@@ -190,7 +194,7 @@ def main():
     if "psByCurrency.map" not in founder_ui_source or "money(o.amount_minor,o.currency)" not in founder_ui_source:
         raise SystemExit("Founder sales and payment displays must use each record's actual currency")
     print("PASS Founder publication sales and consolidated payment totals remain currency-separated")
-    payment_panels = ("paymentProviders", "paymentRoutes", "schoolPaymentOrders", "marketplacePaymentOrders", "paymentRequests", "paymentAffiliateCommissions", "paymentLedgerEntries", "paymentSchoolLedger", "paymentSchoolEvents", "paymentReceipts", "paymentSettlements", "paymentWebhooks")
+    payment_panels = ("paymentProviders", "paymentRoutes", "schoolPaymentOrders", "marketplacePaymentOrders", "paymentRequests", "paymentAffiliateCommissions", "paymentLedgerEntries", "paymentSchoolLedger", "paymentSchoolEvents", "paymentAutomatedDebits", "paymentReceipts", "paymentSettlements", "paymentWebhooks")
     if not all(f'"{panel}"' in founder_ui_source for panel in payment_panels) or 'if(payments.error)' not in founder_ui_source:
         raise SystemExit("Founder payment dashboard must show an explicit error state for every payment panel")
     print("PASS Founder payment panels display explicit unavailable states when the reporting API fails")
