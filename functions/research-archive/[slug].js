@@ -23,7 +23,7 @@ export async function onRequestGet({ params, env }) {
     let permanentlyStored = false;
     if (env.GKE_DB) {
       try {
-        const row = await env.GKE_DB.prepare("SELECT title,content_html,excerpt,original_date,modified_date,original_author,original_url,metadata_json FROM imported_articles WHERE slug = ? AND source_platform = 'wordpress' AND publication_status = 'published' LIMIT 1").bind(slug).first();
+        const row = await env.GKE_DB.prepare("SELECT title,content_html,excerpt,original_date,modified_date,original_author,original_url,metadata_json FROM imported_articles WHERE slug = ? AND source_platform IN ('wordpress','wordpress.com') AND publication_status = 'published' LIMIT 1").bind(slug).first();
         if (row) {
           let metadata = {};
           try { metadata = JSON.parse(row.metadata_json || "{}"); } catch {}
