@@ -116,7 +116,7 @@
       const data = await request("login", { identityKey: button.dataset.identity, accessCode: accessCode.value });
       accessCode.value = "";
       setAuthenticated({
-        label: data.account.role,
+        label: data.account.label,
         schoolName: data.account.schoolName
       });
       show(data.message, "success");
