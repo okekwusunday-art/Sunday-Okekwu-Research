@@ -86,7 +86,7 @@ export async function onRequestGet({ params, env }) {
       '<div class="share-tools"><a class="share-url" href="' + escapeHtml(canonical) + '">' + escapeHtml(canonical) + '</a><button type="button" data-copy-link>Copy article link</button><span data-copy-status aria-live="polite">Copy or share this permanent GKE URL.</span></div>' +
       '<div class="source">' + (originalUrl ? 'Original WordPress publication: <a href="' + escapeHtml(originalUrl) + '" rel="noopener noreferrer">View source article</a>. ' : '') +
       (permanentlyStored ? 'A permanent copy is stored in the GKE research archive. ' : 'The original WordPress archive remains the current source. ') + 'The original WordPress archive remains unchanged.</div>' +
-      ' + readingNavigation + '</article></main><footer>Independent Research · Lagos, Nigeria · International Perspective</footer>' +
+      readingNavigation + '</article></main><footer>Independent Research · Lagos, Nigeria · International Perspective</footer>' +
       '<script>(()=>{const b=document.querySelector("[data-copy-link]");const s=document.querySelector("[data-copy-status]");if(!b)return;b.addEventListener("click",async()=>{const url=window.location.href;try{if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(url);}else{const t=document.createElement("textarea");t.value=url;t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();const ok=document.execCommand("copy");t.remove();if(!ok)throw new Error("copy_failed");}s.textContent="Article link copied. You can now share it.";}catch{s.textContent="Copy was blocked. Please copy the page address from your browser bar.";}});})();</script></body></html>';
     return page(html);
   } catch {
