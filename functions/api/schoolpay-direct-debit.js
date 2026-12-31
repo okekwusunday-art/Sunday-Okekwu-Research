@@ -67,7 +67,7 @@ export async function onRequest(ctx){
     const encrypted=await encryptAuthorization(data.authorization_code,String(env.GKE_SCHOOLPAY_ENCRYPTION_KEY||""),schoolId);
     await env.GKE_DB.batch([
      env.GKE_DB.prepare("UPDATE gke_school_debit_mandates SET authorization_code_encrypted=?,provider_customer_id=?,mandate_status='active',authorised_at=COALESCE(authorised_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),last_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(encrypted,clean(data.customer?.code,100)||null,mandate.id),
-     env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='awaiting_provider',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE mandate_id=? AND plan_status='awaiting_mandate'").bind(mandate.id)
+     env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE mandate_id=? AND plan_status='awaiting_mandate'").bind(mandate.id)
     ]);
     return json({ok:true,mandateStatus:"active",message:"Paystack confirms that the bank mandate is active. The instalment dates are recorded. Collection automation must be enabled and tested before any debit is initiated."});
    }
