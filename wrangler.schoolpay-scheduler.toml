@@ -1,0 +1,11 @@
+name = "gke-schoolpay-scheduler"
+main = "workers/schoolpay-scheduler.js"
+compatibility_date = "2026-12-31"
+
+[[d1_databases]]
+binding = "GKE_DB"
+database_name = "global-knowledge-exchange"
+database_id = "c4c4a39a-2775-422b-8e31-62f05b89d12f"
+
+[triggers]
+crons = ["0 1 * * *"]
