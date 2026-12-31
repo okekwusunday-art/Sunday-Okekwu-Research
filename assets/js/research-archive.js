@@ -107,39 +107,37 @@
   if(!response.ok)throw Error('Archive service unavailable ('+response.status+').');
   return response.json();
  }
- async function loadPage(page=1){
+ async function loadPage(){
   root.setAttribute('aria-busy','true');
-  const old=root.querySelector('.archive-controls');
-  if(old)old.remove();
-  let data;
-  try{data=await getJson('/api/articles?page='+page+'&per_page=50');}
-  catch(error){root.replaceChildren();const p=document.createElement('p');p.textContent=error.message;root.append(p);root.removeAttribute('aria-busy');return;}
-  const articles=Array.isArray(data.articles)?data.articles:[];
-  ensureFilters();
-  let publicationArticles=[];
-  if(page===1){
-   try{
-    const pubs=await getJson('/api/publications');
-    publicationArticles=(pubs.publications||[]).filter(p=>p.type==='article').map(p=>({id:p.id,source:'publication',title:p.title,author:p.author,originalDate:p.publishedAt||p.createdAt,content:p.body||'',excerpt:p.summary||''}));
-   }catch{}
-  }
   root.replaceChildren();
-  const info=document.createElement('p');info.className='archive-result-count';
-  if(data.scope==='wordpress-public-fallback'){
-   info.textContent='Showing '+(articles.length?((page-1)*data.perPage+1):0)+'–'+((page-1)*data.perPage+articles.length)+' of '+data.archiveTotal+' legacy WordPress posts. These are displayed read-only; full database import remains pending.';
-  }else info.textContent=articles.length+' archived research record(s) loaded from the GKE database.';
-  root.append(info);
+  const loading=document.createElement('p');loading.textContent='Loading the complete research archive…';root.append(loading);
+  let first;
+  try{first=await getJson('/api/articles?page=1&per_page=100');}
+  catch(error){root.replaceChildren();const p=document.createElement('p');p.textContent=error.message;root.append(p);root.removeAttribute('aria-busy');return;}
+  ensureFilters();
+  let articles=Array.isArray(first.articles)?first.articles:[];
+  const totalPages=Math.max(1,Number(first.totalPages||1));
+  for(let page=2;page<=totalPages;page++){
+   try{
+    const next=await getJson('/api/articles?page='+page+'&per_page=100');
+    if(Array.isArray(next.articles))articles.push(...next.articles);
+   }catch(error){
+    root.replaceChildren();const p=document.createElement('p');p.textContent='The archive could not load every page. Please refresh to try again. '+error.message;root.append(p);root.removeAttribute('aria-busy');return;
+   }
+  }
+  let publicationArticles=[];
+  try{
+   const pubs=await getJson('/api/publications');
+   publicationArticles=(pubs.publications||[]).filter(p=>p.type==='article').map(p=>({id:p.id,source:'publication',title:p.title,author:p.author,originalDate:p.publishedAt||p.createdAt,content:p.body||'',excerpt:p.summary||''}));
+  }catch{}
+  root.replaceChildren();
   const allItems=[...articles,...publicationArticles];
   const visibleItems=allItems.filter(item=>!knownDimension||articleDimensions(item).includes(knownDimension));
+  const info=document.createElement('p');info.className='archive-result-count';
+  info.textContent='Showing '+visibleItems.length+' of '+allItems.length+' published research articles and papers. All imported archive records are loaded below.';
+  root.append(info);
   visibleItems.forEach((item,index)=>{const built=card(item,index,visibleItems.length);const nav=built.element.querySelector('.archive-reading-navigation');if(nav){if(index>0){const prev=document.createElement('a');prev.href='#research-'+String(visibleItems[index-1].id||visibleItems[index-1].slug||index-1).replace(/[^a-zA-Z0-9_-]/g,'-');prev.textContent='← Previous article';nav.append(prev);}if(index<visibleItems.length-1){const next=document.createElement('a');next.href='#research-'+String(visibleItems[index+1].id||visibleItems[index+1].slug||index+1).replace(/[^a-zA-Z0-9_-]/g,'-');next.textContent='Next article →';nav.append(next);}}root.append(built.element);});
-  if(!visibleItems.length){const p=document.createElement('p');p.textContent=knownDimension?'No articles in this archive page are classified under this dimension. Use the page controls to check other archive pages, or select All research.':'No articles are available on this page.';root.append(p);}
-  if(Number(data.totalPages||1)>1){
-   const controls=document.createElement('div');controls.className='archive-controls';
-   const previous=document.createElement('button');previous.type='button';previous.className='button button-outline';previous.textContent='← Previous';previous.disabled=page<=1;previous.addEventListener('click',()=>loadPage(page-1));
-   const next=document.createElement('button');next.type='button';next.className='button button-outline';next.textContent='Next →';next.disabled=page>=data.totalPages;next.addEventListener('click',()=>loadPage(page+1));
-   const pageLabel=document.createElement('span');pageLabel.textContent='Page '+page+' of '+data.totalPages;
-   controls.append(previous,pageLabel,next);root.append(controls);
-  }
+  if(!visibleItems.length){const p=document.createElement('p');p.textContent=knownDimension?'No articles in the archive are classified under this dimension. Select All research to see the complete collection.':'No articles are available in the archive.';root.append(p);}
   root.removeAttribute('aria-busy');
  }
  loadPage(1);
