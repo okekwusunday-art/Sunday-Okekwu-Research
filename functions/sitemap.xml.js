@@ -26,6 +26,10 @@ export async function onRequestGet({ env }) {
   const urls = new Map(STATIC_PATHS.map(path => [BASE + path, null]));
   if (env.GKE_DB) {
     try {
+      const imported = await env.GKE_DB.prepare("SELECT slug,modified_date FROM imported_articles WHERE source_platform = 'wordpress' AND publication_status = 'published' ORDER BY original_date DESC LIMIT 500").all();
+      for (const row of imported.results || []) {
+        if (row.slug) urls.set(BASE + "/research-archive/" + encodeURIComponent(row.slug), row.modified_date || null);
+      }
       const result = await env.GKE_DB.prepare(
         "SELECT id, slug, published_at FROM site_publications WHERE publication_status = 'published' ORDER BY published_at DESC LIMIT 500"
       ).all();
