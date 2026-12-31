@@ -51,6 +51,28 @@ export async function onRequest(ctx){
  }
  const account=await currentAccount(ctx);
  if(!account)return json({error:"Sign in to your GKE account before using SchoolPay."},401);
+ if(request.method==="GET"&&action==="verify"){
+  const schoolId=clean(url.searchParams.get("schoolId"),80),reference=clean(url.searchParams.get("reference"),120);
+  const role=await env.GKE_DB.prepare("SELECT school_role FROM gke_school_users WHERE school_id=? AND account_id=? AND membership_status='active'").bind(schoolId,account.id).first();
+  if(!role||role.school_role!=="owner")return json({error:"Only the registered school owner can verify this mandate."},403);
+  const mandate=await env.GKE_DB.prepare("SELECT id,school_id,provider_mandate_reference FROM gke_school_debit_mandates WHERE school_id=? AND provider_mandate_reference=?").bind(schoolId,reference).first();
+  if(!mandate)return json({error:"The Paystack mandate reference does not match this school's records."},404);
+  try{
+   const data=await paystack("/customer/authorization/verify/"+encodeURIComponent(reference),secret,{method:"GET"});
+   if(data.channel!=="direct_debit")return json({error:"Paystack returned an authorization that is not a Direct Debit mandate."},409);
+   if(data.active===true&&data.authorization_code){
+    const encrypted=await encryptAuthorization(data.authorization_code,String(env.GKE_SCHOOLPAY_ENCRYPTION_KEY||""),schoolId);
+    await env.GKE_DB.batch([
+     env.GKE_DB.prepare("UPDATE gke_school_debit_mandates SET authorization_code_encrypted=?,provider_customer_id=?,mandate_status='active',authorised_at=COALESCE(authorised_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),last_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(encrypted,clean(data.customer?.code,100)||null,mandate.id),
+     env.GKE_DB.prepare("UPDATE gke_school_service_charge_plans SET plan_status='scheduled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE mandate_id=? AND plan_status='awaiting_mandate'").bind(mandate.id)
+    ]);
+    return json({ok:true,mandateStatus:"active",message:"Paystack confirms that the bank mandate is active. The instalments are scheduled; no debit is initiated by this verification step."});
+   }
+   if(data.status==="failed"){await env.GKE_DB.prepare("UPDATE gke_school_debit_mandates SET mandate_status='failed',last_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(mandate.id);return json({ok:false,mandateStatus:"failed",message:"Paystack reports that mandate setup failed. No debit is authorised."},409);}
+   await env.GKE_DB.prepare("UPDATE gke_school_debit_mandates SET last_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind(mandate.id);
+   return json({ok:true,mandateStatus:"pending",message:"Paystack has not activated this mandate yet. GKE will not debit the account."});
+  }catch(error){return json({error:String(error.message||"Paystack mandate verification failed.")},502);}
+ }
  if(request.method==="GET"&&action==="status"){
   const schoolId=clean(url.searchParams.get("schoolId"),80);
   const role=await env.GKE_DB.prepare("SELECT school_role FROM gke_school_users WHERE school_id=? AND account_id=? AND membership_status='active'").bind(schoolId,account.id).first();
