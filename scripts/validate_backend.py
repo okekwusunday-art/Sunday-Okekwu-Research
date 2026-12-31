@@ -139,6 +139,8 @@ def main():
     payments_admin_source = (ROOT / "functions/api/admin-payments.js").read_text(encoding="utf-8")
     admin_schoolpay_source = (ROOT / "functions/api/admin-schoolpay.js").read_text(encoding="utf-8")
     founder_ui_source = (ROOT / "assets/js/admin.js").read_text(encoding="utf-8")
+    founder_schoolpay_ui_source = (ROOT / "assets/js/founder-schoolpay.js").read_text(encoding="utf-8")
+    founder_admin_html_source = (ROOT / "admin.html").read_text(encoding="utf-8")
     # Compile every literal Founder payment-reporting SELECT against the complete
     # migration-built SQLite schema. This catches column/table drift before deploy.
     payment_queries = re.findall(
@@ -188,6 +190,10 @@ def main():
         raise SystemExit("Founder GKE receipts must include paid debits and keep pending manual receipts separate")
     if "manual_verified_minor" not in automated_summary_query:
         raise SystemExit("Founder GKE receipts must distinguish manual verified receipts from automated debits")
+    if "manual_verified_minor" not in founder_schoolpay_ui_source or "automated_paid_minor" not in founder_schoolpay_ui_source or "verified_minor" not in founder_schoolpay_ui_source:
+        raise SystemExit("Founder SchoolPay table must show manual, automated and total GKE receipts separately")
+    if "<th>Manual verified</th><th>Automated debit confirmed</th><th>Total received</th>" not in founder_admin_html_source:
+        raise SystemExit("Founder SchoolPay financial table headers must distinguish receipt sources")
     print("PASS Founder SchoolPay GKE received totals include confirmed automated instalments and separate pending remittances")
     if "GROUP BY currency" not in payments_admin_source or "publicationSummaryByCurrency" not in payments_admin_source:
         raise SystemExit("Founder consolidated publication totals must remain separated by currency")
