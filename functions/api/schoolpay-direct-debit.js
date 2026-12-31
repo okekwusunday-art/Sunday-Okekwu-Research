@@ -91,10 +91,10 @@ export async function onRequest(ctx){
  const school=await env.GKE_DB.prepare("SELECT id,display_name,verification_status,operating_status,affiliate_account_id FROM gke_schools WHERE id=? AND owner_account_id=?").bind(schoolId,account.id).first();
  if(!school)return json({error:"School account not found."},404);
  if(!await env.GKE_DB.prepare("SELECT id FROM gke_school_terms WHERE id=? AND school_id=?").bind(termId,schoolId).first())return json({error:"Select an academic term belonging to this school."},400);
- const email=clean(b.email,254).toLowerCase(),phone=clean(b.phone,30),bankCode=clean(b.bankCode,12),accountNumber=String(b.accountNumber??"").trim();
+ const email=clean(b.email,254).toLowerCase(),bankCode=clean(b.bankCode,12),accountNumber=String(b.accountNumber??"").trim();
  const street=clean(b.street,180),city=clean(b.city,100),state=clean(b.state,100),startDate=clean(b.startDate,10);
  const weeks=[Number(b.firstMonthWeek),Number(b.secondMonthWeek),Number(b.thirdMonthWeek)];
- if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[+0-9 ()-]{7,24}$/.test(phone)||!/^[0-9]{10}$/.test(accountNumber)||!bankCode||street.length<3||city.length<2||state.length<2||!/^\d{4}-\d{2}-01$/.test(startDate)||!weeks.every(x=>Number.isInteger(x)&&x>=1&&x<=5)||b.consent!==true){
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!/^[0-9]{10}$/.test(accountNumber)||!bankCode||street.length<3||city.length<2||state.length<2||!/^\d{4}-\d{2}-01$/.test(startDate)||!weeks.every(x=>Number.isInteger(x)&&x>=1&&x<=5)||b.consent!==true){
   return json({error:"Complete the authorised account holder's contact, bank, account, address, start date, three collection weeks and explicit mandate consent."},400);
  }
  if(new Date(startDate+"T00:00:00Z")<new Date(new Date().toISOString().slice(0,10)+"T00:00:00Z"))return json({error:"Choose the first day of a future or current collection month."},400);
