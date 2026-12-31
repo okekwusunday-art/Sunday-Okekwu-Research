@@ -106,8 +106,17 @@ export async function onRequestGet({ params, env }) {
     }).filter(item => item.score >= 2).sort((a,b)=>b.score-a.score).slice(0,1).map(item=>item.book);
     const relatedBooksHtml = matchedBooks.length ? (() => {
       const book = matchedBooks[0];
-      const platform = book.selar ? {name:"Selar",url:book.selar} : book.sona ? {name:"Sọna",url:book.sona} : book.afrikdp ? {name:"AfriKDP",url:book.afrikdp} : book.leanpub ? {name:"Leanpub",url:book.leanpub} : null;
-      if (!platform) return "";
+      const platforms = [
+        {name:"Selar",url:book.selar},
+        {name:"Sọna",url:book.sona},
+        {name:"AfriKDP",url:book.afrikdp},
+        {name:"Leanpub",url:book.leanpub}
+      ].filter(item => typeof item.url === "string" && /^https:\/\//i.test(item.url));
+      if (!platforms.length) return "";
+      // Rotate the public platform link by article slug. Each article displays one link only;
+      // books use only platforms for which an individual public book URL is recorded.
+      const rotationSeed = Array.from(slug).reduce((sum, character) => (sum * 31 + character.charCodeAt(0)) >>> 0, 7);
+      const platform = platforms[rotationSeed % platforms.length];
       const introduction = bookIntroductions[book.title] || "This book develops the subject further and provides a connected reading for the questions examined in this research article.";
       return '<section class="related-books" aria-labelledby="related-books-heading"><p class="related-kicker">RELATED BOOK · FURTHER READING</p><h2 id="related-books-heading">Continue the Discussion</h2><div class="related-book-grid"><div class="related-book"><h3>' + escapeHtml(book.title) + '</h3><p class="related-book-intro">' + escapeHtml(introduction) + '</p><div class="book-platform-links"><a href="' + escapeHtml(platform.url) + '" target="_blank" rel="noopener noreferrer">View this book on ' + escapeHtml(platform.name) + ' →</a></div></div></div></section>';
     })() : "";
