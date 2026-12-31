@@ -82,14 +82,16 @@
   if(publicPath){
    const actions=document.createElement('div');actions.className='archive-publication-actions';
    const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':(a.sourcePlatform==='wordpress.com'&&isResearchPage?'Read GKE research page →':'Open original article →');
+   const absoluteUrl=new URL(publicPath,window.location.origin).href;
+   const shareLabel=document.createElement('label');shareLabel.className='archive-share-label';shareLabel.textContent='PUBLIC ARTICLE LINK — COPY AND SHARE';
+   const shareUrl=document.createElement('a');shareUrl.className='archive-share-url';shareUrl.href=absoluteUrl;shareUrl.textContent=absoluteUrl;shareUrl.target='_blank';shareUrl.rel='noopener noreferrer';shareUrl.setAttribute('aria-label','Open public article link');
    const copy=document.createElement('button');copy.type='button';copy.className='button button-outline archive-copy-link';copy.textContent='Copy article link';
    copy.addEventListener('click',async()=>{
-    const absoluteUrl=new URL(publicPath,window.location.origin).href;
     try{await navigator.clipboard.writeText(absoluteUrl);copy.textContent='Link copied';}
-    catch{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='absolute';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();copy.textContent=ok?'Link copied':'Copy unavailable';}
-    window.setTimeout(()=>{copy.textContent='Copy article link';},2200);
+    catch{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='absolute';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();copy.textContent=ok?'Link copied':'Select the URL above to copy';}
+    window.setTimeout(()=>{copy.textContent='Copy article link';},2500);
    });
-   actions.append(read,copy);article.append(actions);
+   actions.append(read,shareLabel,shareUrl,copy);article.append(actions);
   }
   return {element:article,dimensions:assigned};
  }
