@@ -30,6 +30,9 @@ export async function getFounder(ctx) {
   const founderEmail = String(env.GKE_FOUNDER_EMAIL || "okekwusunday@gmail.com")
     .trim().toLowerCase();
 
+  const sessionColumns = await env.GKE_DB.prepare("PRAGMA table_info(auth_sessions)").all();
+  if (!(sessionColumns.results || []).some(column => column.name === "auth_provider")) return null;
+
   const account = await env.GKE_DB.prepare(
     `SELECT a.id, a.email, a.display_name, a.auth_subject
        FROM auth_sessions s
