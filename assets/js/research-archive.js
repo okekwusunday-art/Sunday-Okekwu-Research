@@ -62,12 +62,13 @@
  }
  function card(a,index,total){
   const article=document.createElement('article');article.className='research-card';
+  const isResearchPage= !/(call[- ]for[- ]papers|call[- ]for[- ]proposals|aerc-industrial-policy-growth-africa-call|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening|sanctions circular|podcast episode)/i.test([a.slug||'',a.title||'',a.excerpt||''].join(' '));
   const stable=String(a.id||a.slug||index).replace(/[^a-zA-Z0-9_-]/g,'-');article.id='research-'+stable;
   const navigation=document.createElement('div');navigation.className='archive-reading-navigation';
   const back=document.createElement('a');back.href='research.html#published-archive';back.textContent='← Back to Research Library';navigation.append(back);
   article.append(navigation);
   const meta=document.createElement('small');meta.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
-  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(a.sourcePlatform==='wordpress.com'&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
+  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(a.sourcePlatform==='wordpress.com'&&a.slug&&isResearchPage?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
   const title=document.createElement('h3');
   if(publicPath){const titleLink=document.createElement('a');titleLink.href=publicPath;titleLink.textContent=a.title||'Untitled research';titleLink.className='archive-article-title';title.append(titleLink);}
   else title.textContent=a.title||'Untitled research';
@@ -80,7 +81,7 @@
   if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||a.summary||'';article.append(p);}else article.append(body);
   if(publicPath){
    const actions=document.createElement('div');actions.className='archive-publication-actions';
-   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':'Open original article →';
+   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':(a.sourcePlatform==='wordpress.com'&&isResearchPage?'Read GKE research page →':'Open original article →');
    const copy=document.createElement('button');copy.type='button';copy.className='button button-outline archive-copy-link';copy.textContent='Copy article link';
    copy.addEventListener('click',async()=>{
     const absoluteUrl=new URL(publicPath,window.location.origin).href;
