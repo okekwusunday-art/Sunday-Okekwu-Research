@@ -1,7 +1,9 @@
-const CACHE_NAME = "gke-shell-v4";
+const CACHE_NAME = "gke-shell-v5";
 const APP_SHELL = [
   "/",
   "/index.html",
+  "/research.html",
+  "/assets/js/research-archive.js",
   "/offline.html",
   "/schoolpay.html",
   "/schoolpay-parent.html",
@@ -13,7 +15,7 @@ const APP_SHELL = [
   "/assets/images/gke-app-icon.svg"
 ];
 const SAFE_NAVIGATION_PATHS = new Set([
-  "/", "/index.html", "/offline.html", "/schoolpay.html", "/schoolpay-parent.html"
+  "/", "/index.html", "/research.html", "/offline.html", "/schoolpay.html", "/schoolpay-parent.html"
 ]);
 const NEVER_CACHE_PREFIXES = [
   "/api/", "/admin", "/account", "/publisher", "/affiliate-access",
