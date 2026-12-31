@@ -83,7 +83,7 @@ export async function onRequestPost(ctx) {
   const id = crypto.randomUUID();
   const slug = slugify(title) + "-" + id.slice(0, 8);
   const values = [
-    id, slug, type, title, author, clean(body.summary, 3000), clean(body.body, 50000),
+    id, slug, type, title, author, clean(body.summary, 3000), clean(body.body, 1000000),
     coverUrl || "", priceText, currency,
     purchaseUrl || "", clean(body.format, 80), relatedTitle, clean(body.relatedBookAuthor, 120),
     clean(body.relatedBookNote, 1000), relatedCoverUrl || "", clean(body.relatedBookPrice, 40),
