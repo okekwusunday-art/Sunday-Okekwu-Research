@@ -4,12 +4,12 @@ This release checklist is a control document, not a declaration that the platfor
 
 ## Environment separation
 - [x] Cloudflare Pages preview uses a dedicated D1 database, separate from the production D1 database.
-- [x] Apply the repository migrations to the preview database only.
+- [ ] Apply and verify all release-candidate migrations against the isolated preview database only; no production migration is authorised.
 - [ ] Verify each new preview deployment is actually bound to the dedicated preview database.
 - [ ] Keep production D1 migrations and production payment activation behind a separate release approval.
 
 ## Build and deployment
-- [x] GitHub validation workflow passed for the SchoolPay dashboard commit.
+- [ ] Confirm the latest full GitHub validation workflow passes for the corrected release candidate.
 - [ ] Confirm the latest preview deployment completed and serves the expected pages and API routes.
 - [ ] Resolve and record any deployment or runtime errors before merge.
 
@@ -53,7 +53,11 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Implement and test an authorised plan-amendment/reconciliation path for partial manual remittances after a settlement plan has been approved. Current safe behaviour is to pause collection when the approved instalments no longer fit the outstanding term balance.
 - [ ] Define and test an operator-controlled recovery process for failed or uncertain debit attempts. No automatic retry is permitted.
 
-## Founder and school authentication assurance
+## Authentication workstream (separate; not included in this correction pass)
+- [ ] Keep Google sign-in and passkey browser verification as a separately tracked workstream.
+- [ ] Do not treat authentication as complete until first registration, subsequent sign-in, expired/replayed challenges, suspended-account rejection and second-device registration are browser-tested.
+
+## Founder and school authentication assurance (separate workstream)
 - [x] Founder Google identity alone creates only a pre-authentication session; it does not grant Founder Control Centre access.
 - [x] First-device passkey registration and subsequent passkey verification are bound to the same Google-authenticated Founder account and a five-minute, single-use challenge.
 - [x] Founder administration is unlocked only after a successful WebAuthn assertion; old Founder sessions are invalidated by migration 0029.
