@@ -50,6 +50,10 @@ assert.ok(collector.includes("schoolpay_debit_confirmed"));
 assert.ok(collector.includes("pending_i.instalment_status='processing'"), "Do not overlap a second debit while one instalment is pending");
 assert.ok(collector.includes("schoolpay_automatic_collection_paused"));
 assert.ok(collector.includes("schoolpay_debit_claim_blocked"));
+assert.ok(collector.includes("async function reconcileSuccess(env,row,attemptId,data,affiliateSubaccount=null)"), "Affiliate reconciliation must receive the verified subaccount explicitly");
+assert.ok(collector.includes("if(row.affiliate_account_id&&affiliateSubaccount)"), "A successful debit must reconcile the exact verified affiliate subaccount");
+assert.ok(collector.includes("row.affiliate_account_id,affiliateSubaccount,row.amount_minor"), "Affiliate split record must persist the verified subaccount used for the debit");
+assert.ok(collector.includes("verified.data||{},affiliateSubaccount"), "Collector must pass the verified subaccount into successful-debit reconciliation");
 assert.ok(!collector.includes("queue:true"));
 
 // School owner obligation calculation must avoid multiplication overflow and use Lagos dates.
