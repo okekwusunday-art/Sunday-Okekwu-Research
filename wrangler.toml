@@ -19,3 +19,9 @@ migrations_dir = "migrations"
 
 [env.preview.vars]
 GKE_PREVIEW_TEST_AUTH_HOST = "schoolpay-automated-settleme.sunday-okekwu-research.pages.dev"
+
+[ai]
+binding = "AI"
+
+[env.preview.ai]
+binding = "AI"
