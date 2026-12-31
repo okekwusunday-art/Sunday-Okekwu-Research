@@ -167,6 +167,8 @@ def main():
         "password-only Founder login blocked": "Founder access requires authorised Google sign-in" in auth_source,
         "Founder API middleware assurance": "founder_mfa_verified" in middleware_source and "auth_provider" in middleware_source,
         "admin endpoint assurance": "getFounder(ctx)" in founder_admin_source,
+        "Founder platform commission and audit are atomic": 'env.GKE_DB.batch([env.GKE_DB.prepare("INSERT INTO platform_settings' in founder_admin_source and "platform_commission_updated" in founder_admin_source and "affiliate_commission_updated" in founder_admin_source,
+        "Founder support-case status and audit are atomic": "support_ticket_status_updated" in founder_admin_source and 'env.GKE_DB.batch([env.GKE_DB.prepare("UPDATE support_tickets' in founder_admin_source,
         "sales endpoint assurance": "getFounder(ctx)" in sales_admin_source,
         "consolidated payments endpoint assurance": "getFounder(ctx)" in payments_admin_source,
         "browser Google Identity Services": "google.accounts.id.initialize" in founder_ui_source and "google.accounts.id.renderButton" in founder_ui_source,
