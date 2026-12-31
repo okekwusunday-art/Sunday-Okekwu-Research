@@ -1,6 +1,6 @@
 const headers={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers});
-import {getFounder,isSameOriginRequest} from "./_security.js";
+import {getFounder,isSameOriginRequest} from "../_security.js";
 const clean=(v,max)=>String(v??"").trim().slice(0,max);
 export async function onRequestPut(ctx){
  const {request,env}=ctx;
