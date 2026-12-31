@@ -68,7 +68,11 @@
   const back=document.createElement('a');back.href='research.html#published-archive';back.textContent='← Back to Research Library';navigation.append(back);
   article.append(navigation);
   const meta=document.createElement('small');meta.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
-  const publicPath=a.source==='publication'&&a.id?'/publication.html?id='+encodeURIComponent(a.id):(a.sourcePlatform==='wordpress.com'&&a.slug&&isResearchPage?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
+  const publicPath=a.source==='publication'&&a.id
+   ? '/publication.html?id='+encodeURIComponent(a.id)
+   : ((a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug
+      ? '/research-archive/'+encodeURIComponent(a.slug)
+      : (typeof a.url==='string'&&/^https?:\\/\\//i.test(a.url)?a.url:''));
   const title=document.createElement('h3');
   if(publicPath){const titleLink=document.createElement('a');titleLink.href=publicPath;titleLink.textContent=a.title||'Untitled research';titleLink.className='archive-article-title';title.append(titleLink);}
   else title.textContent=a.title||'Untitled research';
@@ -81,17 +85,19 @@
   if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||a.summary||'';article.append(p);}else article.append(body);
   if(publicPath){
    const actions=document.createElement('div');actions.className='archive-publication-actions';
-   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':(a.sourcePlatform==='wordpress.com'&&isResearchPage?'Read GKE research page →':'Open original article →');
+   const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':'Read full article →';
    const absoluteUrl=new URL(publicPath,window.location.origin).href;
-   const shareLabel=document.createElement('label');shareLabel.className='archive-share-label';shareLabel.textContent='PUBLIC ARTICLE LINK — COPY AND SHARE';
-   const shareUrl=document.createElement('a');shareUrl.className='archive-share-url';shareUrl.href=absoluteUrl;shareUrl.textContent=absoluteUrl;shareUrl.target='_blank';shareUrl.rel='noopener noreferrer';shareUrl.setAttribute('aria-label','Open public article link');
    const copy=document.createElement('button');copy.type='button';copy.className='button button-outline archive-copy-link';copy.textContent='Copy article link';
+   const status=document.createElement('span');status.className='form-help';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
    copy.addEventListener('click',async()=>{
-    try{await navigator.clipboard.writeText(absoluteUrl);copy.textContent='Link copied';}
-    catch{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='absolute';field.style.left='-9999px';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();copy.textContent=ok?'Link copied':'Select the URL above to copy';}
+    try{
+     if(navigator.clipboard&&window.isSecureContext)await navigator.clipboard.writeText(absoluteUrl);
+     else{const field=document.createElement('textarea');field.value=absoluteUrl;field.setAttribute('readonly','');field.style.position='fixed';field.style.opacity='0';document.body.append(field);field.select();const ok=document.execCommand('copy');field.remove();if(!ok)throw Error('copy_failed');}
+     copy.textContent='Link copied';status.textContent='Ready to paste and share.';
+    }catch{status.textContent='Copy was blocked. Open the article and copy its address from the browser.';}
     window.setTimeout(()=>{copy.textContent='Copy article link';},2500);
    });
-   actions.append(read,shareLabel,shareUrl,copy);article.append(actions);
+   actions.append(read,copy,status);article.append(actions);
   }
   return {element:article,dimensions:assigned};
  }
