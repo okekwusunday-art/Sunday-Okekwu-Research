@@ -111,7 +111,7 @@
   const old=root.querySelector('.archive-controls');
   if(old)old.remove();
   let data;
-  try{data=await getJson('/api/articles?page='+page+'&per_page=20');}
+  try{data=await getJson('/api/articles?page='+page+'&per_page=50');}
   catch(error){root.replaceChildren();const p=document.createElement('p');p.textContent=error.message;root.append(p);root.removeAttribute('aria-busy');return;}
   const articles=Array.isArray(data.articles)?data.articles:[];
   ensureFilters();
@@ -132,7 +132,7 @@
   const visibleItems=allItems.filter(item=>!knownDimension||articleDimensions(item).includes(knownDimension));
   visibleItems.forEach((item,index)=>{const built=card(item,index,visibleItems.length);const nav=built.element.querySelector('.archive-reading-navigation');if(nav){if(index>0){const prev=document.createElement('a');prev.href='#research-'+String(visibleItems[index-1].id||visibleItems[index-1].slug||index-1).replace(/[^a-zA-Z0-9_-]/g,'-');prev.textContent='← Previous article';nav.append(prev);}if(index<visibleItems.length-1){const next=document.createElement('a');next.href='#research-'+String(visibleItems[index+1].id||visibleItems[index+1].slug||index+1).replace(/[^a-zA-Z0-9_-]/g,'-');next.textContent='Next article →';nav.append(next);}}root.append(built.element);});
   if(!visibleItems.length){const p=document.createElement('p');p.textContent=knownDimension?'No articles in this archive page are classified under this dimension. Use the page controls to check other archive pages, or select All research.':'No articles are available on this page.';root.append(p);}
-  if(data.scope==='wordpress-public-fallback'&&data.totalPages>1){
+  if(Number(data.totalPages||1)>1){
    const controls=document.createElement('div');controls.className='archive-controls';
    const previous=document.createElement('button');previous.type='button';previous.className='button button-outline';previous.textContent='← Previous';previous.disabled=page<=1;previous.addEventListener('click',()=>loadPage(page-1));
    const next=document.createElement('button');next.type='button';next.className='button button-outline';next.textContent='Next →';next.disabled=page>=data.totalPages;next.addEventListener('click',()=>loadPage(page+1));
