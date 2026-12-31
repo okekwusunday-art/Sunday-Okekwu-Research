@@ -211,7 +211,8 @@ export async function onRequestPost(context) {
         { role: "user", content: "VISITOR QUESTION:\\n" + question + "\\n\\nRETRIEVED RESEARCH SOURCES:\\n" + sourceContext + "\\n\\nWrite a substantive answer. Use inline source identifiers [G1], [S1] where supported. End with a short section stating the evidence limitations." }
       ],
       max_tokens: 2400,
-      temperature: 0.2
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false }
     });
     const answer = typeof result === "string"
       ? result
