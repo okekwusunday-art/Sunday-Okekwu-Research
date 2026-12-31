@@ -76,13 +76,14 @@
   const title=document.createElement('h3');
   if(publicPath){const titleLink=document.createElement('a');titleLink.href=publicPath;titleLink.textContent=a.title||'Untitled research';titleLink.className='archive-article-title';title.append(titleLink);}
   else title.textContent=a.title||'Untitled research';
-  const body=document.createElement('div');body.className='published-article-content';
   const raw=new DOMParser().parseFromString(a.content||a.body||'','text/html');
-  [...raw.body.childNodes].forEach(n=>body.append(cleanNode(n)));
+  const excerptText=String(a.excerpt||a.summary||raw.body.textContent||'').replace(/\\s+/g,' ').trim();
+  const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';
+  excerpt.textContent=excerptText.length>420?excerptText.slice(0,417).trimEnd()+'…':excerptText;
   article.append(meta,title);
   const assigned=articleDimensions(a);
   if(assigned.length){const tags=document.createElement('div');tags.className='article-dimension-tags';assigned.forEach(id=>{const d=dimensions.find(x=>x.id===id);const link=document.createElement('a');link.href='research.html?dimension='+encodeURIComponent(id)+'#published-archive';link.textContent=d.label;tags.append(link);});article.append(tags);}
-  if(!body.textContent.trim()){const p=document.createElement('p');p.textContent=a.excerpt||a.summary||'';article.append(p);}else article.append(body);
+  if(excerptText)article.append(excerpt);
   if(publicPath){
    const actions=document.createElement('div');actions.className='archive-publication-actions';
    const read=document.createElement('a');read.className='text-link';read.href=publicPath;read.textContent=a.source==='publication'?'Read full publication →':'Read full article →';
