@@ -34,7 +34,7 @@
   article.append(nav);
   const date=document.createElement('small');date.textContent=[a.originalDate||a.publishedAt||a.createdAt,a.author].filter(Boolean).join(' · ');
   const title=document.createElement('h3');
-  const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'');
+  const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
   if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';title.append(link);}
   else title.textContent=a.title||'Untitled research';
   const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';excerpt.textContent=text(a.excerpt||a.summary||'');
@@ -57,17 +57,19 @@
    const first=await getPage(1);
    if(!Array.isArray(first.articles))throw new Error(first.error||'The archive returned an invalid response.');
    const articles=first.articles.slice();
-   const pages=Math.max(1,Number(first.totalPages||1));
+   const pageSize=Math.max(1,Number(first.perPage||100));
+   const pages=Math.max(1,Number(first.totalPages||Math.ceil(Number(first.total||first.articles.length)/pageSize)));
    for(let page=2;page<=pages;page++){
     const next=await getPage(page);
     if(!Array.isArray(next.articles))throw new Error('A page of the archive could not be read.');
     articles.push(...next.articles);
    }
    addFilters();
-   const visible=activeDimension?articles.filter(a=>articleDimensions(a).includes(activeDimension.id)):articles;
+   const uniqueArticles=[...new Map(articles.map((a,i)=>[String(a.id||a.slug||('row-'+i)),a])).values()];
+   const visible=activeDimension?uniqueArticles.filter(a=>articleDimensions(a).includes(activeDimension.id)):uniqueArticles;
    root.replaceChildren();
    const count=document.createElement('p');count.className='archive-result-count';
-   count.textContent='Displaying '+visible.length+' of '+articles.length+' published research articles. Each title opens its full, permanent article page.';
+   count.textContent='Displaying '+visible.length+' of '+uniqueArticles.length+' published research articles. Every article title links to its permanent GKE article page.';
    root.append(count);
    visible.forEach((a,i)=>root.append(card(a,i,visible.length)));
    if(!visible.length){const p=document.createElement('p');p.textContent='No published articles are currently classified under this subject. Select All research to view the full archive.';root.append(p);}
