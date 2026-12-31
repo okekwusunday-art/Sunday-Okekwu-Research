@@ -71,7 +71,8 @@ This release checklist is a control document, not a declaration that the platfor
 - [ ] Sensitive account and payment information is not exposed in logs or to unauthorised roles.
 - [ ] Error handling, monitoring and operational audit trails are verified.
 - [ ] Mobile and desktop workflows are tested on ordinary network conditions.
-- [ ] Backup, recovery and incident-response procedures are documented and a restore is rehearsed against an isolated database.
+- [x] Backup, recovery and payment-incident procedures are documented in `docs/gke-operations-runbook.md`.
+- [ ] Confirm the account's actual D1 Time Travel retention and complete a restore rehearsal in a separate empty D1 database.
 - [ ] Founder posted-ledger integrity reporting is tested against balanced and deliberately unbalanced transactions.
 
 ## Release decision
