@@ -1,11 +1,49 @@
 openapi: 3.1.0
 info:
   title: Global Knowledge Exchange Research Publishing and Editorial API
-  version: 1.2.0
+  version: 1.3.0
   description: Restricted API for ChatGPT to retrieve, create and make additive revisions to GKE research publications. Existing manuscript text is preserved verbatim; new material is appended. Draft is the default; publication is explicit. No delete operation is exposed.
 servers:
   - url: https://sunday-okekwu-research.pages.dev
 paths:
+  /api/research-data:
+    get:
+      operationId: retrieveExternalResearchData
+      summary: Retrieve source metadata and institutional research data
+      description: Public read-only connector to the Crossref REST API or World Bank Indicators API v2. Every response includes source attribution, retrieval timestamp and methodological cautions. This endpoint does not verify source accuracy or confer peer-review status.
+      parameters:
+        - in: query
+          name: provider
+          required: true
+          schema: {type: string, enum: [crossref, worldbank]}
+        - in: query
+          name: query
+          required: false
+          schema: {type: string, maxLength: 240, description: Crossref bibliographic search}
+        - in: query
+          name: doi
+          required: false
+          schema: {type: string, maxLength: 180, description: Exact Crossref DOI lookup}
+        - in: query
+          name: country
+          required: false
+          schema: {type: string, minLength: 2, maxLength: 3, default: NGA}
+        - in: query
+          name: indicator
+          required: false
+          schema: {type: string, maxLength: 40}
+        - in: query
+          name: from
+          required: false
+          schema: {type: string, pattern: "^[0-9]{4}$"}
+        - in: query
+          name: to
+          required: false
+          schema: {type: string, pattern: "^[0-9]{4}$"}
+      responses:
+        "200": {description: External source data with attribution and retrieval metadata}
+        "400": {description: Invalid query or unsupported provider}
+        "502": {description: Upstream data provider unavailable}
   /api/research-discovery:
     get:
       operationId: discoverPublicGkeResearch
