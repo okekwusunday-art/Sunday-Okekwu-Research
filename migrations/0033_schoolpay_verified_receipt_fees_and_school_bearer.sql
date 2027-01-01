@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS gke_school_service_charge_earnings (
   term_id TEXT NOT NULL REFERENCES gke_school_terms(id),
   payment_entry_id TEXT NOT NULL UNIQUE REFERENCES gke_student_ledger_entries(id),
   payment_order_id TEXT UNIQUE REFERENCES gke_school_payment_orders(id),
-  payment_source_reference TEXT NOT NULL UNIQUE,
+  payment_source_reference TEXT NOT NULL,
   payment_amount_minor INTEGER NOT NULL CHECK(payment_amount_minor>0),
   rate_basis_points INTEGER NOT NULL DEFAULT 200 CHECK(rate_basis_points=200),
   service_charge_minor INTEGER NOT NULL CHECK(service_charge_minor>=0),
@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS gke_school_service_charge_earnings (
   payment_channel TEXT NOT NULL,
   verification_source TEXT NOT NULL CHECK(verification_source IN ('school_confirmed','paystack_verified')),
   verified_by TEXT REFERENCES accounts(id),
-  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  UNIQUE(school_id,payment_source_reference)
 );
 CREATE INDEX IF NOT EXISTS idx_gke_school_service_charge_earnings_term
   ON gke_school_service_charge_earnings(school_id,term_id,currency,created_at DESC);
