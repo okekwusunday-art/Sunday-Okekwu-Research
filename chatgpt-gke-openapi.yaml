@@ -1,0 +1,40 @@
+openapi: 3.1.0
+info:
+  title: Global Knowledge Exchange Publishing API
+  version: 1.0.0
+  description: Restricted article publishing endpoint for the GKE research website. Draft is the default; publication is explicit.
+servers:
+  - url: https://sunday-okekwu-research.pages.dev
+paths:
+  /api/chatgpt-publish:
+    post:
+      operationId: createGkeResearchArticle
+      summary: Create a research article on GKE
+      description: Creates an article as a draft by default. Set status to published only when the user explicitly instructs publication.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, author, body]
+              properties:
+                title: {type: string, maxLength: 180}
+                author: {type: string, maxLength: 120}
+                summary: {type: string, maxLength: 3000}
+                body: {type: string, maxLength: 1000000}
+                status: {type: string, enum: [draft, published], default: draft}
+      responses:
+        '201': {description: Article created}
+        '401': {description: Missing, invalid or revoked credential}
+        '400': {description: Invalid article data}
+        '413': {description: Article exceeds the size limit}
+        '503': {description: Publishing database unavailable}
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: GKE publishing token
