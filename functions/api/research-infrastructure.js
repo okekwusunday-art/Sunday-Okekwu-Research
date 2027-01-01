@@ -30,9 +30,14 @@ export async function onRequestPost(ctx){
  if(JSON.stringify(metadata).length>20000)return reply({error:"Metadata exceeds the 20 KB limit."},413);
  if(type==="version"){
   if(!related)return reply({error:"Select the GKE publication whose complete current text must be preserved."},400);
-  const publication=await env.GKE_DB.prepare("SELECT id,slug,content_type,title,author,summary,body,publication_status,created_at,updated_at,published_at FROM site_publications WHERE id=? LIMIT 1").bind(related).first();
-  if(!publication)return reply({error:"The selected publication does not exist."},404);
-  metadata={...metadata,snapshot:{...publication},snapshot_captured_at:new Date().toISOString(),snapshot_note:"Complete publication snapshot captured before subsequent editing. This record does not modify the source publication."};
+  let publication=await env.GKE_DB.prepare("SELECT id,slug,content_type,title,author,summary,body,publication_status,created_at,updated_at,published_at FROM site_publications WHERE id=? LIMIT 1").bind(related).first();
+  let sourceTable="site_publications";
+  if(!publication){
+   const imported=await env.GKE_DB.prepare("SELECT id,slug,title,original_author,excerpt,content_html,publication_status,original_date,modified_date,source_name,source_platform,original_url,guid,categories_json,tags_json,metadata_json,imported_at,published_at FROM imported_articles WHERE id=? LIMIT 1").bind(related).first();
+   if(imported){sourceTable="imported_articles";publication={...imported,author:imported.original_author,summary:imported.excerpt,body:imported.content_html,content_type:"article",created_at:imported.imported_at,updated_at:imported.modified_date};}
+  }
+  if(!publication)return reply({error:"The selected GKE or imported publication does not exist."},404);
+  metadata={...metadata,snapshot:{...publication},source_table:sourceTable,snapshot_captured_at:new Date().toISOString(),snapshot_note:"Complete publication snapshot captured before subsequent editing. This record does not modify the source publication."};
  }
  if(related&&type!=="version"){
   const exists=await env.GKE_DB.prepare("SELECT id FROM site_publications WHERE id=? LIMIT 1").bind(related).first();
