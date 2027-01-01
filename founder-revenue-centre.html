@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#101d35">
+<title>Founder Revenue Control Centre | GKE</title>
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+.rc-wrap{max-width:1180px;margin:auto;padding:28px 20px 72px}.rc-hero{background:linear-gradient(125deg,#101d35,#203b58);color:#fff;border:1px solid #d7c49a;border-radius:16px;padding:clamp(22px,4vw,38px)}.rc-hero p{color:#dce3ec}.rc-hero .eyebrow{color:#d6bd82}.rc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;margin:18px 0}.rc-card{background:#fffefa;border:1px solid #e7e2d7;border-radius:12px;padding:18px;min-width:0}.rc-card h2,.rc-card h3{color:#172b49;margin-top:0}.rc-kpi-label{font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:#687386;font-weight:700}.rc-kpi-value{font-size:clamp(1.25rem,3vw,1.8rem);font-weight:800;color:#172b49;overflow-wrap:anywhere;margin:.45rem 0}.rc-note{font-size:.85rem;color:#687386;line-height:1.55}.rc-status{display:inline-block;border-radius:30px;padding:4px 9px;font-size:.75rem;font-weight:750;background:#eceff3;color:#354052}.rc-status.partial{background:#f6f0df;color:#72551c}.rc-status.ready{background:#e6f1e9;color:#275d39}.rc-status.off{background:#f0ece8;color:#65584e}.rc-table-wrap{overflow-x:auto}.rc-table{width:100%;border-collapse:collapse;min-width:700px}.rc-table th,.rc-table td{padding:11px 10px;border-bottom:1px solid #e7e2d7;text-align:left;vertical-align:top}.rc-table th{font-size:.78rem;color:#536071;text-transform:uppercase;letter-spacing:.04em}.rc-warning{border-left:4px solid #c7a45a;background:#f6f1e5;padding:14px 16px;border-radius:4px;margin:16px 0}.rc-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.rc-loading{color:#687386;padding:18px 0}.rc-list{display:grid;gap:10px}.rc-item{border:1px solid #e7e2d7;border-radius:9px;padding:12px}.rc-item p{margin:.35rem 0}.rc-error{border-left:4px solid #a33;background:#f8eeee;padding:14px}.rc-muted{color:#687386}.rc-currency-line{display:block;margin:.15rem 0}
+</style>
+</head>
+<body>
+<header class="site-header">
+<a class="brand" href="index.html"><span class="brand-mark">GKE</span><span><strong>GLOBAL KNOWLEDGE EXCHANGE</strong><small>Founder financial administration</small></span></a>
+<nav class="nav"><a href="admin.html">Founder Control Centre</a><a href="growth-centre.html">Growth & Promotion</a><a href="index.html">Public website</a></nav>
+</header>
+<main class="rc-wrap">
+<section class="rc-hero">
+<p class="eyebrow">FOUNDER ONLY · COMMERCIAL PERFORMANCE</p>
+<h1>Revenue Control Centre</h1>
+<p>One view of GKE's recorded commercial activity, verified SchoolPay service-charge remittances, marketplace allocations and affiliate obligations. Figures are drawn from the existing Founder payment records; this page does not create sample transactions or projected earnings.</p>
+<div class="rc-actions"><button class="button button-gold" id="rcRefresh" type="button">Refresh financial records</button><a class="button button-outline" href="admin.html#platformPaymentControl">Open full payment control</a></div>
+<p id="rcAsOf" class="rc-note" aria-live="polite">Checking secure Founder access…</p>
+</section>
+<div id="rcError" hidden class="rc-error" role="alert"></div>
+<section aria-label="Recorded revenue indicators">
+<div class="rc-grid" id="rcKpis"><article class="rc-card"><p class="rc-loading">Loading verified financial records…</p></article></div>
+</section>
+<div class="rc-warning"><strong>Accounting distinction:</strong> gross school fees collected for a school are not GKE revenue. Only the separately assessed GKE service charge, and only a remittance independently marked verified, is shown as received. Publication and marketplace fees are recorded allocations from paid orders; they are not proof of bank settlement or net profit. Amounts in different currencies are never combined.</div>
+<section class="rc-card">
+<h2>Revenue by operating stream</h2>
+<p class="rc-note">The status column describes the current technical capability evidenced by the platform. “Not connected” means the platform must not advertise the service as a live paid product yet.</p>
+<div class="rc-table-wrap"><table class="rc-table"><thead><tr><th>Income engine</th><th>Current capability</th><th>Revenue evidence</th><th>Next implementation requirement</th></tr></thead><tbody id="rcStreams"><tr><td colspan="4">Loading…</td></tr></tbody></table></div>
+</section>
+<div class="rc-grid">
+<section class="rc-card"><h2>SchoolPay service-charge receipts</h2><p class="rc-note">Only founder-verified receipts are treated as received GKE service-charge remittances. Pending submissions remain unrecognised.</p><div id="rcReceipts" class="rc-list"><p class="rc-loading">Loading…</p></div></section>
+<section class="rc-card"><h2>Affiliate obligations</h2><p class="rc-note">Commission is a liability, not GKE income. SchoolPay affiliate commission is calculated at the agreed 5% of GKE service-charge receipts actually received and verified, proportionally to verified instalments.</p><div id="rcAffiliate" class="rc-list"><p class="rc-loading">Loading…</p></div></section>
+</div>
+<section class="rc-card">
+<h2>Recent marketplace payment records</h2>
+<p class="rc-note">The existing marketplace payment endpoint returns a recent sample of up to 150 orders. It is not a complete lifetime total. Public seller listing and checkout remain separate implementation work.</p>
+<div id="rcMarketplace" class="rc-list"><p class="rc-loading">Loading…</p></div>
+</section>
+<section class="rc-card" style="margin-top:16px">
+<h2>School payment activity — excluded from GKE revenue</h2>
+<p class="rc-note">These amounts represent school payment orders and school settlement activity. They are displayed for operational oversight and must not be added to GKE revenue.</p>
+<div id="rcSchoolActivity" class="rc-list"><p class="rc-loading">Loading…</p></div>
+</section>
+<p class="rc-note" style="margin-top:18px">Financial information is available only to an authenticated Founder session. This dashboard is read-only. Payment-provider settlement, refunds, chargebacks, tax, operating costs and bank reconciliation must be assessed separately before calculating distributable profit.</p>
+</main>
+<footer class="site-footer"><p>Global Knowledge Exchange · Private Founder administration</p></footer>
+<script src="assets/js/founder-revenue-centre.js?v=20270101" defer></script>
+</body></html>
