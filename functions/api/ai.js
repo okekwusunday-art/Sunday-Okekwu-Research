@@ -244,12 +244,12 @@ async function generateWithProvider(provider, env, question, instructions, input
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instructions }] },
         contents: [{ role: "user", parts: [{ text: input }] }],
-        tools: [{ google_search: {} }],
+        tools: [{ googleSearch: {} }],
         generationConfig: { maxOutputTokens: 6000, temperature: 0.2 }
       })
     });
     const answer = (payload.candidates || []).flatMap(candidate => candidate.content?.parts || [])
-      .map(part => part.text || "").filter(Boolean).join("\\n\\n").trim();
+      .map(part => part.text || "").filter(Boolean).join("\n\n").trim();
     return { answer, citations: providerCitations("gemini", payload), model, provider: "Google Gemini" };
   }
 
@@ -363,9 +363,9 @@ export async function onRequestPost(context) {
   ].join(" ");
 
   const selected = selectModel(question);
-  const input = "VISITOR QUESTION:\\n" + question +
-    "\\n\\nGKE AND SCHOLARLY RETRIEVAL RECORDS (use only where relevant):\\n" + sourceContext +
-    "\\n\\nDeliver a substantive research-grade answer with clear headings, evidence-led reasoning and explicit limitations.";
+  const input = "VISITOR QUESTION:\n" + question +
+    "\n\nGKE AND SCHOLARLY RETRIEVAL RECORDS (use only where relevant):\n" + sourceContext +
+    "\n\nDeliver a substantive research-grade answer with clear headings, evidence-led reasoning and explicit limitations.";
 
   let generated = null;
   let lastProviderError = "";
@@ -388,32 +388,25 @@ export async function onRequestPost(context) {
     }, 502);
   }
 
-    const webCitations = generated.citations || [];
-    const archiveCitations = sources.filter(source => source.url).map(source => ({
-      title: source.id + " · " + source.title + (source.year ? " (" + source.year + ")" : ""),
-      url: source.url
-    }));
-    const citations = [...archiveCitations, ...webCitations];
-    const unique = [...new Map(citations.map(item => [item.url, item])).values()];
+  const webCitations = generated.citations || [];
+  const archiveCitations = sources.filter(source => source.url).map(source => ({
+    title: source.id + " · " + source.title + (source.year ? " (" + source.year + ")" : ""),
+    url: source.url
+  }));
+  const citations = [...archiveCitations, ...webCitations];
+  const unique = [...new Map(citations.map(item => [item.url, item])).values()];
 
-    return json({
-      answer: generated.answer,
-      citations: [...new Map([...unique, ...(generated.citations || [])].map(item => [item.url, item])).values()],
-      model: generated.model,
-      provider: generated.provider,
-      attemptedProviders,
-      archiveSourcesUsed: localResearch.length,
-      scholarlySourcesUsed: scholarlyResearch.length,
-      webSourcesUsed: webCitations.length,
-      researchCoverage: "GKE published archive + OpenAlex scholarly works + provider web search/grounding where supported."
-    });
-  } catch (error) {
-    return json({
-      error: error?.name === "AbortError"
-        ? "The research request exceeded the time limit. Try a narrower question or submit it as a staged research project."
-        : "The advanced research service is temporarily unavailable. Please try again."
-    }, 503);
-  }
+  return json({
+    answer: generated.answer,
+    citations: unique,
+    model: generated.model,
+    provider: generated.provider,
+    attemptedProviders,
+    archiveSourcesUsed: localResearch.length,
+    scholarlySourcesUsed: scholarlyResearch.length,
+    webSourcesUsed: webCitations.length,
+    researchCoverage: "GKE published archive + OpenAlex scholarly works + provider web search/grounding where supported."
+  });
 }
 
 export async function onRequest(context) {
