@@ -5,6 +5,7 @@ const HEADERS = {
 };
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: HEADERS });
 import { getFounder, isSameOriginRequest } from "./_security.js";
+import { notifyIndexNow } from "../_indexnow.js";
 const clean = (value, max = 30000) => String(value ?? "").trim().slice(0, max);
 const validUrl = value => {
   const input = clean(value, 2000);
@@ -97,6 +98,9 @@ export async function onRequestPost(ctx) {
        related_book_title,related_book_author,related_book_note,related_book_cover_url,related_book_price,
        related_book_currency,related_book_purchase_url,publication_status,published_at,owner_account_id)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(...values, owner?.account_id || null).run();
+    if (status === "published") {
+      try { await notifyIndexNow(["https://sunday-okekwu-research.pages.dev/publication.html?id=" + encodeURIComponent(id)]); } catch {}
+    }
     return reply({ ok: true, id, slug, status, url: "/publication.html?id=" + encodeURIComponent(id) }, 201);
   } catch (error) {
     return reply({ error: "Unable to save publication.", detail: String(error.message || error) }, 500);
