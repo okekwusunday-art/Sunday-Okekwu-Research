@@ -140,9 +140,9 @@ async function retrieveScholarlyResearch(question) {
 export async function onRequestGet(context) {
   const env = context.env || {};
   const availableProviders = [
-    env.OPENAI_API_KEY ? "OpenAI" : "",
-    env.GEMINI_API_KEY ? "Google Gemini" : "",
-    env.AI && typeof env.AI.run === "function" ? "Cloudflare Workers AI" : ""
+    env.AI && typeof env.AI.run === "function" ? "Cloudflare Workers AI" : "",
+    env.OPENAI_API_KEY ? "OpenAI (optional, not used by default)" : "",
+    env.GEMINI_API_KEY ? "Google Gemini (optional, not used by default)" : ""
   ].filter(Boolean);
   const turnstileRequired = Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY);
   return json({
@@ -152,9 +152,9 @@ export async function onRequestGet(context) {
     turnstileRequired,
     archiveRetrievalAvailable: Boolean(env.GKE_DB),
     scholarlySearchAvailable: true,
-    liveGeneralWebSearchAvailable: Boolean(env.OPENAI_API_KEY || env.GEMINI_API_KEY),
+    liveGeneralWebSearchAvailable: Boolean(env.GKE_AI_PROVIDER === "openai" && env.OPENAI_API_KEY || env.GKE_AI_PROVIDER === "gemini" && env.GEMINI_API_KEY),
     providers: availableProviders,
-    provider: availableProviders.length ? availableProviders.join(" + ") + " (automatic failover)" : "Unavailable"
+    provider: env.AI && typeof env.AI.run === "function" ? "Cloudflare Workers AI (default; external API providers are not used unless explicitly selected)" : availableProviders.length ? availableProviders.join(" + ") : "Unavailable"
   });
 }
 
@@ -202,13 +202,13 @@ function selectModel(question) {
 }
 
 function providerOrder(env) {
-  const configured = ["openai", "gemini"].filter(provider =>
-    provider === "openai" ? Boolean(env.OPENAI_API_KEY) : Boolean(env.GEMINI_API_KEY)
-  );
-  if (env.AI && typeof env.AI.run === "function") configured.push("workers_ai");
   const preferred = String(env.GKE_AI_PROVIDER || "").trim().toLowerCase();
-  if (configured.includes(preferred)) return [preferred, ...configured.filter(item => item !== preferred)];
-  return configured;
+  if (preferred === "openai" && env.OPENAI_API_KEY) return ["openai"];
+  if (preferred === "gemini" && env.GEMINI_API_KEY) return ["gemini"];
+  if (env.AI && typeof env.AI.run === "function") return ["workers_ai"];
+  if (env.OPENAI_API_KEY) return ["openai"];
+  if (env.GEMINI_API_KEY) return ["gemini"];
+  return [];
 }
 
 async function providerFetch(url, options, timeoutMs = 65000) {
