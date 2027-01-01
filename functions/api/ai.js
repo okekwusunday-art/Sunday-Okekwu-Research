@@ -100,17 +100,22 @@ async function retrieveScholarlyResearch(question) {
 
 export async function onRequestGet(context) {
   const env = context.env || {};
-  const openaiConfigured = Boolean(env.OPENAI_API_KEY);
+  const availableProviders = [
+    env.OPENAI_API_KEY ? "OpenAI" : "",
+    env.GEMINI_API_KEY ? "Google Gemini" : "",
+    env.ANTHROPIC_API_KEY ? "Anthropic Claude" : ""
+  ].filter(Boolean);
   const turnstileRequired = Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY);
   return json({
     turnstileSiteKey: turnstileRequired ? env.TURNSTILE_SITE_KEY : "",
-    aiConfigured: openaiConfigured,
+    aiConfigured: availableProviders.length > 0,
     securityConfigured: true,
     turnstileRequired,
     archiveRetrievalAvailable: Boolean(env.GKE_DB),
     scholarlySearchAvailable: true,
-    liveGeneralWebSearchAvailable: openaiConfigured,
-    provider: openaiConfigured ? "OpenAI Responses API" : "GKE archive search"
+    liveGeneralWebSearchAvailable: availableProviders.length > 0,
+    providers: availableProviders,
+    provider: availableProviders.length ? availableProviders.join(" + ") + " (automatic failover)" : "GKE archive search"
   });
 }
 
@@ -157,12 +162,129 @@ function selectModel(question) {
     : { model: "gpt-6.2-sol", effort: "medium" };
 }
 
+function providerOrder(env) {
+  const configured = ["openai", "gemini", "claude"].filter(provider =>
+    provider === "openai" ? Boolean(env.OPENAI_API_KEY) :
+    provider === "gemini" ? Boolean(env.GEMINI_API_KEY) : Boolean(env.ANTHROPIC_API_KEY)
+  );
+  const preferred = String(env.GKE_AI_PROVIDER || "").trim().toLowerCase();
+  if (configured.includes(preferred)) return [preferred, ...configured.filter(item => item !== preferred)];
+  return configured;
+}
+
+async function providerFetch(url, options, timeoutMs = 65000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = String(payload.error?.message || payload.message || "Provider request failed").slice(0, 300);
+      throw new Error("HTTP " + response.status + ": " + message);
+    }
+    return payload;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function providerCitations(provider, payload) {
+  const found = new Map();
+  const add = (title, url) => {
+    if (typeof url === "string" && /^https:\/\//i.test(url)) found.set(url, { title: cleanText(title || url), url });
+  };
+  if (provider === "openai") return collectWebCitations(payload);
+  if (provider === "gemini") {
+    for (const candidate of payload.candidates || []) {
+      const metadata = candidate.groundingMetadata || {};
+      for (const source of metadata.groundingChunks || []) {
+        const web = source.web || {};
+        add(web.title, web.uri);
+      }
+    }
+  }
+  if (provider === "claude") {
+    for (const block of payload.content || []) {
+      if (block.type === "web_search_tool_result") {
+        for (const result of block.content || []) add(result.title, result.url);
+      }
+      for (const citation of block.citations || []) add(citation.title, citation.url);
+    }
+  }
+  return [...found.values()];
+}
+
+async function generateWithProvider(provider, env, question, instructions, input, selected) {
+  if (provider === "openai") {
+    const apiKey = String(env.OPENAI_API_KEY || "").trim().replace(/^Bearer\\s+/i, "");
+    const payload = await providerFetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      headers: { "authorization": "Bearer " + apiKey, "content-type": "application/json", "accept": "application/json" },
+      body: JSON.stringify({
+        model: selected.model,
+        reasoning: { effort: selected.effort },
+        tools: [{ type: "web_search", search_context_size: "medium" }],
+        tool_choice: "auto",
+        include: ["web_search_call.action.sources"],
+        store: false,
+        max_output_tokens: 6000,
+        instructions,
+        input
+      })
+    });
+    return { answer: collectResponseText(payload), citations: providerCitations("openai", payload), model: selected.model, provider: "OpenAI" };
+  }
+
+  if (provider === "gemini") {
+    const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").trim();
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(String(env.GEMINI_API_KEY || "").trim());
+    const payload = await providerFetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "accept": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: instructions }] },
+        contents: [{ role: "user", parts: [{ text: input }] }],
+        tools: [{ google_search: {} }],
+        generationConfig: { maxOutputTokens: 6000, temperature: 0.2 }
+      })
+    });
+    const answer = (payload.candidates || []).flatMap(candidate => candidate.content?.parts || [])
+      .map(part => part.text || "").filter(Boolean).join("\\n\\n").trim();
+    return { answer, citations: providerCitations("gemini", payload), model, provider: "Google Gemini" };
+  }
+
+  const model = String(env.CLAUDE_MODEL || "claude-sonnet-4-5").trim();
+  const payload = await providerFetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": String(env.ANTHROPIC_API_KEY || "").trim(),
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+      "accept": "application/json"
+    },
+    body: JSON.stringify({
+      model,
+      max_tokens: 6000,
+      system: instructions,
+      messages: [{ role: "user", content: input }],
+      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }]
+    })
+  });
+  const answer = (payload.content || []).filter(block => block.type === "text")
+    .map(block => block.text || "").join("\\n\\n").trim();
+  return { answer, citations: providerCitations("claude", payload), model, provider: "Anthropic Claude" };
+}
+
 export async function onRequestPost(context) {
   const request = context.request;
   const env = context.env || {};
   if (!isSameOriginRequest(request)) return json({ error: "This request origin is not permitted." }, 403);
-  if (!env.OPENAI_API_KEY) {
-    return json({ error: "The advanced research service is not configured. The administrator must add the OPENAI_API_KEY secret in Cloudflare Pages Production." }, 503);
+  const configuredProviders = ["openai", "gemini", "claude"].filter(provider =>
+    provider === "openai" ? Boolean(env.OPENAI_API_KEY) :
+    provider === "gemini" ? Boolean(env.GEMINI_API_KEY) : Boolean(env.ANTHROPIC_API_KEY)
+  );
+  if (!configuredProviders.length) {
+    return json({ error: "The advanced research service is not configured. Add at least one provider secret in Cloudflare Pages Production: OPENAI_API_KEY, GEMINI_API_KEY or ANTHROPIC_API_KEY." }, 503);
   }
 
   let body;
@@ -241,63 +363,32 @@ export async function onRequestPost(context) {
   ].join(" ");
 
   const selected = selectModel(question);
-  // Normalise a pasted Cloudflare secret without changing the underlying credential.
-  // This handles accidental surrounding whitespace or a duplicated "Bearer " prefix.
-  const apiKey = String(env.OPENAI_API_KEY || "").trim().replace(/^Bearer\\s+/i, "");
-  const input = "VISITOR QUESTION:\n" + question +
-    "\n\nGKE AND SCHOLARLY RETRIEVAL RECORDS (use only where relevant):\n" + sourceContext +
-    "\n\nDeliver a substantive research-grade answer with clear headings, evidence-led reasoning and explicit limitations.";
+  const input = "VISITOR QUESTION:\\n" + question +
+    "\\n\\nGKE AND SCHOLARLY RETRIEVAL RECORDS (use only where relevant):\\n" + sourceContext +
+    "\\n\\nDeliver a substantive research-grade answer with clear headings, evidence-led reasoning and explicit limitations.";
 
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 65000);
-    let response;
+  let generated = null;
+  let lastProviderError = "";
+  const attemptedProviders = [];
+  for (const provider of providerOrder(env)) {
+    attemptedProviders.push(provider);
     try {
-      response = await fetch("https://api.openai.com/v1/responses", {
-        method: "POST",
-        headers: {
-          "authorization": "Bearer " + apiKey,
-          "content-type": "application/json",
-          "accept": "application/json"
-        },
-        body: JSON.stringify({
-          model: selected.model,
-          reasoning: { effort: selected.effort },
-          tools: [{ type: "web_search", search_context_size: "medium" }],
-          tool_choice: "auto",
-          include: ["web_search_call.action.sources"],
-          store: false,
-          max_output_tokens: 6000,
-          instructions,
-          input
-        }),
-        signal: controller.signal
-      });
-    } finally {
-      clearTimeout(timer);
+      generated = await generateWithProvider(provider, env, question, instructions, input, selected);
+      if (generated.answer) break;
+      throw new Error("The provider returned no readable answer.");
+    } catch (error) {
+      lastProviderError = String(error?.message || "Provider request failed").slice(0, 300);
+      console.error("GKE AI provider failed", { provider, message: lastProviderError });
     }
+  }
 
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const detail = String(payload.error?.message || "The OpenAI research service returned an error.").slice(0, 350);
-      const providerCode = payload.error?.code || payload.error?.type || "unknown";
-      console.error("GKE OpenAI request failed", {
-        status: response.status,
-        code: providerCode,
-        message: detail,
-        requestId: response.headers.get("x-request-id") || ""
-      });
-      return json({
-        error: response.status === 429
-          ? "The OpenAI API quota or rate limit has been reached. Check API billing and limits."
-          : "OpenAI request failed (" + response.status + ", " + providerCode + "): " + detail
-      }, 502);
-    }
+  if (!generated || !generated.answer) {
+    return json({
+      error: "All configured AI providers were unable to complete this request. Check the provider API keys, account access and usage limits. " + (lastProviderError || "")
+    }, 502);
+  }
 
-    const answer = collectResponseText(payload);
-    if (!answer) return json({ error: "The research model returned no readable answer. Please try again." }, 502);
-
-    const webCitations = collectWebCitations(payload);
+    const webCitations = generated.citations || [];
     const archiveCitations = sources.filter(source => source.url).map(source => ({
       title: source.id + " · " + source.title + (source.year ? " (" + source.year + ")" : ""),
       url: source.url
@@ -306,13 +397,15 @@ export async function onRequestPost(context) {
     const unique = [...new Map(citations.map(item => [item.url, item])).values()];
 
     return json({
-      answer,
-      citations: unique,
-      model: selected.model,
+      answer: generated.answer,
+      citations: [...new Map([...unique, ...(generated.citations || [])].map(item => [item.url, item])).values()],
+      model: generated.model,
+      provider: generated.provider,
+      attemptedProviders,
       archiveSourcesUsed: localResearch.length,
       scholarlySourcesUsed: scholarlyResearch.length,
       webSourcesUsed: webCitations.length,
-      researchCoverage: "GKE published archive + OpenAlex scholarly works + live web search via OpenAI Responses API."
+      researchCoverage: "GKE published archive + OpenAlex scholarly works + provider web search/grounding where supported."
     });
   } catch (error) {
     return json({
