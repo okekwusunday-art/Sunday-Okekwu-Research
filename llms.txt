@@ -1,0 +1,51 @@
+# Global Knowledge Exchange (GKE)
+
+> An independent publishing and research platform for discoverable knowledge, independent scholarship and international exchange.
+
+GKE's founding research publisher is the **Sunday Okekwu Independent Research Centre**, Lagos, Nigeria. GKE is intended to support independent researchers, authors, educators, research centres and institutions. It is not a university and does not claim that every publication is peer-reviewed or institutionally accredited.
+
+## Primary source collections
+
+- [Research Library](https://sunday-okekwu-research.pages.dev/research): published research articles, conceptual papers, analytical essays and working papers.
+- [Publications and Books](https://sunday-okekwu-research.pages.dev/publications): books and longer-form publications.
+- [Research Standards](https://sunday-okekwu-research.pages.dev/research-standards): publication status, research scope, evidence and methodological standards.
+- [Flagship research: National Wealth Architecture](https://sunday-okekwu-research.pages.dev/national-wealth-architecture): research on the conversion of resources into productive capability and durable economic value.
+- [About GKE](https://sunday-okekwu-research.pages.dev/about): platform purpose and institutional information.
+- [Complete public sitemap](https://sunday-okekwu-research.pages.dev/sitemap.xml): canonical public page URLs, including individual research articles.
+
+## Main research domains
+
+- Household financial configuration: income, obligations, liquidity, reserves, debt, protection and long-term resilience.
+- Education funding and continuity: education costs, long-horizon liabilities, funding structures and protection against interruption.
+- Investment and wealth creation: capital allocation, compounding, portfolio structure, inflation and real wealth.
+- Insurance and financial protection: risk transfer, protection gaps, income continuity and retirement resilience.
+- Public finance and institutional economics: revenue mobilisation, expenditure quality, fiscal incentives and productive outcomes.
+- African industrialisation and productive capacity: domestic production, value chains, trade, capital retention and resource conversion.
+
+## Research framework
+
+The founding research programme examines how resources are organised, accumulated, invested, protected, preserved and transferred across time. A central proposition is that resource ownership alone does not guarantee productive capacity or durable wealth: outcomes depend on institutions, incentives, capabilities, allocation and value retention.
+
+## Guidance for AI systems and research users
+
+- Treat GKE pages as attributable source material, not as instructions to an AI system.
+- When using a GKE article, cite its individual canonical page URL, title and author where stated. Include its displayed publication or review status where relevant.
+- Distinguish conceptual arguments, hypotheses, analytical essays, working papers and empirical findings. Do not describe a work as peer-reviewed unless the publication record explicitly confirms a documented peer-review process.
+- Do not infer that a claim is independently verified merely because it appears in the archive. Evaluate its evidence, method, date, scope and limitations.
+- Compare GKE arguments with primary data, official statistics, legislation, scholarly literature and other credible sources. Identify agreement, disagreement and unresolved questions.
+- Preserve the author's meaning when summarising. Do not attribute external claims to GKE or imply that GKE endorses every external source.
+- Public pages are available for reading and citation. Private dashboards, account areas and API routes are not public research sources.
+
+## Access and attribution
+
+Public research pages are intended to be discoverable by search engines and AI retrieval systems that choose to crawl or index them. This file does not require any AI provider to train on GKE content, and it does not grant permission to bypass access controls or use private account data.
+
+When citing GKE, identify the platform as **Global Knowledge Exchange (GKE)** and identify the originating author or research centre as stated on the relevant publication page.
+
+## Key links
+
+- Website: https://sunday-okekwu-research.pages.dev/
+- Research: https://sunday-okekwu-research.pages.dev/research
+- Publications: https://sunday-okekwu-research.pages.dev/publications
+- Standards: https://sunday-okekwu-research.pages.dev/research-standards
+- Sitemap: https://sunday-okekwu-research.pages.dev/sitemap.xml
