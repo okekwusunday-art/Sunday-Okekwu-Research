@@ -18,6 +18,9 @@ document.addEventListener('DOMContentLoaded', () => {
     .gke-research-workspace p{max-width:760px;color:#d2d9e3;font-size:14px;line-height:1.7}
     .gke-research-workspace .gke-workspace-action{display:inline-flex;align-items:center;gap:10px;margin-top:12px;padding:13px 19px;border:1px solid #d8b96e;border-radius:5px;background:#d8b96e;color:#101d35;font-size:13px;font-weight:700;text-decoration:none}
     .gke-research-workspace .gke-workspace-action:hover{background:#ead39d}
+    .gke-research-workspace .gke-copy-context{display:inline-flex;align-items:center;margin:12px 10px 0 0;padding:13px 19px;border:1px solid #d8b96e;border-radius:5px;background:transparent;color:#f0dfb8;font-size:13px;font-weight:700;cursor:pointer}
+    .gke-research-workspace .gke-copy-context:hover{background:#243858}
+    .gke-research-workspace .gke-copy-status{display:block;min-height:16px;margin-top:8px;color:#d9bd7c;font-size:11px}
     .gke-research-workspace .gke-workspace-disclosure{margin:16px 0 0;color:#aeb9c8;font-size:11px}
     #gke-ai-root{position:fixed;z-index:10000;right:22px;bottom:22px;font-family:Arial,sans-serif}
     .gke-ai-launcher{display:flex;align-items:center;gap:9px;padding:13px 19px;border:1px solid #d3b36e;border-radius:999px;background:#101d35;color:#fff;box-shadow:0 10px 32px #09132645;font-size:13px;font-weight:700;text-decoration:none}
@@ -36,13 +39,33 @@ document.addEventListener('DOMContentLoaded', () => {
       <p class="gke-workspace-kicker">RESEARCH AND KNOWLEDGE DISCOVERY</p>
       <h2 id="gke-research-workspace-title">Take a research question further.</h2>
       <p>Use an established external AI research workspace to explore a question, test an argument or develop a research outline. You can then consult GKE publications and primary sources to verify the evidence.</p>
+      <button class="gke-copy-context" type="button" id="gke-copy-context">Copy GKE knowledge brief</button>
       <a class="gke-workspace-action" href="${researchUrl}" target="_blank" rel="noopener noreferrer">Continue with ChatGPT <span aria-hidden="true">↗</span></a>
+      <span class="gke-copy-status" id="gke-copy-status" role="status" aria-live="polite"></span>
       <p class="gke-workspace-disclosure">ChatGPT is an independent external service, not a GKE-operated system. Its availability, account requirements, responses and data handling are governed by OpenAI. Verify important claims against original and authoritative sources.</p>
     `;
     const hero = main.querySelector('.hero');
     if (hero) hero.insertAdjacentElement('afterend', section);
     else main.insertBefore(section, main.firstChild);
   }
+
+  const copyButton = document.getElementById('gke-copy-context');
+  if (copyButton) copyButton.addEventListener('click', async () => {
+    const status = document.getElementById('gke-copy-status');
+    copyButton.disabled = true;
+    if (status) status.textContent = 'Preparing the GKE knowledge brief…';
+    try {
+      const response = await fetch('/knowledge/gke-core-knowledge-brief.md', { cache: 'no-store' });
+      if (!response.ok) throw new Error('Knowledge brief could not be loaded.');
+      const brief = await response.text();
+      await navigator.clipboard.writeText(brief);
+      if (status) status.textContent = 'Copied. Open ChatGPT and paste the brief into a new conversation.';
+    } catch (error) {
+      if (status) status.textContent = 'Copy was unavailable. Open the knowledge brief from the repository and copy its text manually.';
+    } finally {
+      copyButton.disabled = false;
+    }
+  });
 
   const root = document.createElement('div');
   root.id = 'gke-ai-root';
