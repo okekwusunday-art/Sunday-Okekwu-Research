@@ -35,6 +35,33 @@ export async function onRequest({request,env}){
     return json({provider:"U.S. SEC EDGAR company directory",retrievedAt:new Date().toISOString(),query,count:matches.length,matches,coverageNote:"This live machine-readable connector currently covers SEC registrants, not every private or public company worldwide."});
    }catch{return json({error:"SEC EDGAR could not be reached. Try again later or open the SEC company search directly."},502);}
   }
+  if(provider==="gleif"){
+   const lei=clean(u.searchParams.get("lei"),20).toUpperCase();
+   const query=clean(u.searchParams.get("q"),160);
+   if(!lei&&query.length<2)return json({error:"Enter at least two characters of a legal company name, or provide a 20-character LEI."},400);
+   if(lei&&!/^[A-Z0-9]{20}$/.test(lei))return json({error:"The LEI must contain exactly 20 letters or numbers."},400);
+   try{
+    const endpoint=lei
+     ?"https://api.gleif.org/api/v1/lei-records/"+encodeURIComponent(lei)
+     :"https://api.gleif.org/api/v1/lei-records?"+new URLSearchParams({"filter[entity.legalName]":query,"page[size]":"15","page[number]":"1","sort":"-registration.lastUpdateDate"}).toString();
+    const response=await fetch(endpoint,{headers:{accept:"application/vnd.api+json"}});
+    if(response.status===404)return json({error:"No GLEIF legal-entity record was found for that LEI."},404);
+    if(!response.ok)return json({error:"GLEIF returned HTTP "+response.status+". Retry later or use the official GLEIF search."},502);
+    const payload=await response.json(),items=Array.isArray(payload.data)?payload.data:(payload.data?[payload.data]:[]);
+    const records=items.map(item=>{
+     const a=item.attributes||{},e=a.entity||{},r=a.registration||{},address=e.legalAddress||{},name=e.legalName||{};
+     return {
+      lei:a.lei||item.id||"",legalName:name.name||"",otherNames:(e.otherNames||[]).map(x=>x.name).filter(Boolean).slice(0,5),
+      entityStatus:e.status||"Not stated",entityCategory:e.category||"Not stated",legalForm:e.legalForm?.id||e.legalForm?.other||"Not stated",
+      country:address.country||"",region:address.region||"",city:address.city||"",addressLines:address.addressLines||[],
+      postalCode:address.postalCode||"",registrationStatus:r.status||"Not stated",initialRegistrationDate:r.initialRegistrationDate||null,
+      lastUpdateDate:r.lastUpdateDate||null,nextRenewalDate:r.nextRenewalDate||null,managingLou:r.managingLou||"",
+      sourceUrl:"https://search.gleif.org/#/record/"+encodeURIComponent(a.lei||item.id||"")
+     };
+    });
+    return json({provider:"Global Legal Entity Identifier Foundation (GLEIF) LEI Data",retrievedAt:new Date().toISOString(),query,lei,count:records.length,records,pagination:payload.meta?.pagination||null,sourceUrl:"https://www.gleif.org/en/lei-data/gleif-api",methodNote:"GLEIF provides legal-entity identification and reference data based on LEI records. An issued or active LEI is evidence about the identifier record, not proof that a company is financially healthy, solvent, operating, audited or free of legal claims. Confirm important legal status and financial facts with the relevant company registry, regulator, exchange and original filings."});
+   }catch{return json({error:"GLEIF could not be reached or returned an unreadable response. Retry later."},502);}
+  }
   if(provider==="companies-house"){
    const key=env.COMPANIES_HOUSE_API_KEY;
    if(!key)return json({error:"The UK Companies House connector is installed but not activated. Add the Companies House API key as a Cloudflare Pages Production secret named COMPANIES_HOUSE_API_KEY."},503);
