@@ -72,9 +72,9 @@ async function retrieveGkeResearch(env, question, requestUrl) {
     const response = await fetch(featuredUrl, { headers: { accept: "text/html" } });
     if (response.ok) {
       const html = await response.text();
-      const mainMatch = html.match(/<main\\b[^>]*>([\\s\\S]*?)<\\/main>/i);
-      const titleMatch = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
-      const descriptionMatch = html.match(/<meta\\s+name=["']description["']\\s+content=["']([^"']*)["']/i);
+      const mainMatch = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/i);
+      const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+      const descriptionMatch = html.match(/<meta\s+name=["']description["']\s+content=["']([^"']*)["']/i);
       const mainText = cleanText(mainMatch ? mainMatch[1] : html).slice(0, 2600);
       const searchable = ((titleMatch && titleMatch[1]) || "") + " " + mainText;
       if (terms.some(term => searchable.toLowerCase().includes(term))) {
@@ -342,10 +342,8 @@ export async function onRequestPost(context) {
     }
   }
 
-  const [localResearch, scholarlyResearch] = await Promise.all([
-    retrieveGkeResearch(env, question, request.url),
-    retrieveScholarlyResearch(question)
-  ]);
+  const localResearch = await retrieveGkeResearch(env, question, request.url);
+  const scholarlyResearch = await retrieveScholarlyResearch(question);
 
   const sources = [];
   localResearch.forEach((item, index) => {
