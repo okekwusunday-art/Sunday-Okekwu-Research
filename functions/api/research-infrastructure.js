@@ -10,6 +10,13 @@ export async function onRequestGet(ctx){
  const founder=await getFounder(ctx);if(!founder)return reply({error:"Verified Founder access is required."},401);
  const {env}=ctx;if(!env.GKE_DB)return reply({error:"Research database unavailable."},503);
  try{
+  const requestedId=clean(new URL(ctx.request.url).searchParams.get("id"),100);
+  if(requestedId){
+   const record=await env.GKE_DB.prepare("SELECT id,record_type,title,description,reference_url,citation,related_publication_id,status,metadata_json,created_at,updated_at FROM research_infrastructure_records WHERE id=? LIMIT 1").bind(requestedId).first();
+   if(!record)return reply({error:"Research record not found."},404);
+   let metadata={};try{metadata=JSON.parse(record.metadata_json||"{}")}catch{}
+   return reply({record:{...record,metadata},snapshot:metadata.snapshot||null});
+  }
   const rows=await env.GKE_DB.prepare("SELECT id,record_type,title,description,reference_url,citation,related_publication_id,status,CASE WHEN record_type='version' THEN json_extract(metadata_json,'$.snapshot_captured_at') ELSE NULL END AS snapshot_captured_at,created_at,updated_at FROM research_infrastructure_records ORDER BY created_at DESC LIMIT 250").all();
   const counts=await env.GKE_DB.prepare("SELECT record_type,COUNT(*) AS total FROM research_infrastructure_records GROUP BY record_type").all();
   const pubs=await env.GKE_DB.prepare("SELECT COUNT(*) AS total FROM site_publications WHERE publication_status='published'").first();
