@@ -21,7 +21,11 @@ export async function onRequestGet(ctx){
  const {request,env}=ctx;
  if(!env.GKE_DB)return reply({error:"Publishing database unavailable."},503);
  const auth=await authenticate(request,env);
- if(auth.error)return reply({service:"GKE ChatGPT Publishing API",status:"available",scope:"publications:write",endpoint:"GET, POST, PATCH /api/chatgpt-publish"},200);
+  if(auth.error){
+   const supplied=Boolean((request.headers.get("Authorization")||"").trim());
+   if(supplied)return auth.error;
+   return reply({service:"GKE ChatGPT Publishing API",status:"available",authentication:"Bearer token required for publication access",scope:"publications:write",endpoint:"GET, POST, PATCH /api/chatgpt-publish"},200);
+  }
  const url=new URL(request.url),id=clean(url.searchParams.get("id"),100);
  try{
   const row=id
