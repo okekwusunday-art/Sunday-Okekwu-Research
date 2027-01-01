@@ -39,7 +39,7 @@ document.addEventListener('DOMContentLoaded', () => {
       <p class="gke-workspace-kicker">RESEARCH AND KNOWLEDGE DISCOVERY</p>
       <h2 id="gke-research-workspace-title">Take a research question further.</h2>
       <p>Use an established external AI research workspace to explore a question, test an argument or develop a research outline. You can then consult GKE publications and primary sources to verify the evidence.</p>
-      <button class="gke-copy-context" type="button" id="gke-copy-context">Copy GKE knowledge brief</button>
+      <button class="gke-copy-context" type="button" id="gke-copy-context">Copy GKE research instructions</button>
       <a class="gke-workspace-action" href="${researchUrl}" target="_blank" rel="noopener noreferrer">Continue with ChatGPT <span aria-hidden="true">↗</span></a>
       <span class="gke-copy-status" id="gke-copy-status" role="status" aria-live="polite"></span>
       <p class="gke-workspace-disclosure">ChatGPT is an independent external service, not a GKE-operated system. Its availability, account requirements, responses and data handling are governed by OpenAI. Verify important claims against original and authoritative sources.</p>
@@ -59,9 +59,9 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) throw new Error('Knowledge brief could not be loaded.');
       const brief = await response.text();
       await navigator.clipboard.writeText(brief);
-      if (status) status.textContent = 'Copied. Open ChatGPT and paste the brief into a new conversation.';
+      if (status) status.textContent = 'Copied. Open ChatGPT, paste these instructions, then ask your research question. The assistant is directed to consult the GKE website first.';
     } catch (error) {
-      if (status) status.textContent = 'Copy was unavailable. Open the knowledge brief from the repository and copy its text manually.';
+      if (status) status.textContent = 'Copy was unavailable. Open the GKE research instructions in the repository and copy their text manually.';
     } finally {
       copyButton.disabled = false;
     }
