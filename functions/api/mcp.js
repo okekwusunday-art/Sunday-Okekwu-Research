@@ -204,3 +204,17 @@ export async function onRequestPost({ request, env }) {
     return response(rpc(message.id ?? null, textResult({ error: "GKE research operation failed. No unrestricted database operation is available." }, true)), 500);
   }
 }
+
+export async function onRequestGet() {
+  return new Response(JSON.stringify({
+    error: "The GKE MCP endpoint accepts authenticated JSON-RPC POST requests only."
+  }), {
+    status: 405,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "allow": "POST",
+      "x-content-type-options": "nosniff"
+    }
+  });
+}
