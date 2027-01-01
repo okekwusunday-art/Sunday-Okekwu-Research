@@ -1,11 +1,32 @@
 openapi: 3.1.0
 info:
   title: Global Knowledge Exchange Research Publishing and Editorial API
-  version: 1.1.0
-  description: Restricted API for ChatGPT to retrieve, create and edit GKE research publications. Draft is the default; publication is explicit. No delete operation is exposed.
+  version: 1.2.0
+  description: Restricted API for ChatGPT to retrieve, create and make additive revisions to GKE research publications. Existing manuscript text is preserved verbatim; new material is appended. Draft is the default; publication is explicit. No delete operation is exposed.
 servers:
   - url: https://sunday-okekwu-research.pages.dev
 paths:
+  /api/research-discovery:
+    get:
+      operationId: discoverPublicGkeResearch
+      summary: Search the public GKE research catalogue
+      description: Returns published GKE research and books with citation fields and Schema.org metadata. No authentication is required. Publication status does not imply peer review.
+      parameters:
+        - in: query
+          name: q
+          required: false
+          schema: {type: string, maxLength: 120}
+        - in: query
+          name: limit
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100, default: 50}
+        - in: query
+          name: offset
+          required: false
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200': {description: Paginated public research catalogue}
+        '503': {description: Research discovery service unavailable}
   /api/chatgpt-publish:
     get:
       operationId: listOrGetGkeResearchPublications
@@ -50,7 +71,7 @@ paths:
     patch:
       operationId: editGkeResearchPublication
       summary: Edit an existing GKE publication
-      description: Updates the supplied fields only. Requires an explicit publication id. No delete operation is available.
+      description: Updates metadata fields and permits additive appendix text only. The existing manuscript body cannot be replaced or shortened. A complete pre-edit snapshot is created automatically. Requires an explicit publication id. No delete operation is available.
       security:
         - bearerAuth: []
       requestBody:
@@ -65,7 +86,8 @@ paths:
                 title: {type: string, maxLength: 180}
                 author: {type: string, maxLength: 120}
                 summary: {type: string, maxLength: 3000}
-                body: {type: string, maxLength: 1000000}
+                body: {type: string, maxLength: 1000000, description: Must match the existing stored manuscript exactly; full-body replacement is disabled.}
+                appendix: {type: string, maxLength: 1000000, description: New material appended after the original manuscript without deleting or rewriting it.}
                 status: {type: string, enum: [draft, published, unpublished]}
       responses:
         '200': {description: Publication updated}
@@ -73,6 +95,7 @@ paths:
         '401': {description: Missing, invalid or revoked credential}
         '404': {description: Publication not found}
         '413': {description: Article exceeds the size limit}
+        '409': {description: Full manuscript replacement is blocked by the preservation policy}
 components:
   securitySchemes:
     bearerAuth:
