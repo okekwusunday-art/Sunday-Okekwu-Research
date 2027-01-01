@@ -20,7 +20,7 @@ export async function onRequestPut(ctx){
  try{
   const original=await env.GKE_DB.prepare("SELECT * FROM imported_articles WHERE id=? LIMIT 1").bind(id).first();
   if(!original)return reply({error:"Article record not found."},404);
-  if(Object.hasOwn(body,"content")&&body.content.length<String(original.content_html||"").length)return reply({error:"GKE preservation policy: article content cannot be shortened through this editor. Retain the full original text and add material instead. No changes were made."},409);
+  if(Object.hasOwn(body,"content")){const originalContent=String(original.content_html||"");if(body.content.length<originalContent.length||!body.content.includes(originalContent))return reply({error:"GKE preservation policy: the complete original article text must remain intact. This editor accepts additive material only; it cannot replace, rewrite or shorten the existing manuscript. No changes were made."},409);}
   const capturedAt=new Date().toISOString(),versionId=crypto.randomUUID();
   const snapshot={...original};
   const metadata=JSON.stringify({source_table:"imported_articles",snapshot_captured_at:capturedAt,snapshot_note:"Automatic complete pre-edit snapshot. The original imported article is preserved before this edit.",snapshot});
