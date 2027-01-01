@@ -247,14 +247,15 @@ function providerCitations(provider, payload) {
 
 async function generateWithProvider(provider, env, question, instructions, input, selected) {
   if (provider === "workers_ai") {
-    const model = String(env.GKE_AI_MODEL || "@cf/zai-org/glm-4.7-flash").trim();
+    const model = String(env.GKE_AI_MODEL || "@cf/google/gemma-4-26b-a4b-it").trim();
     const payload = await env.AI.run(model, {
       messages: [
         { role: "system", content: instructions },
         { role: "user", content: input }
       ],
       max_tokens: 1800,
-      temperature: 0.2
+      temperature: 0.2,
+      chat_template_kwargs: { enable_thinking: false }
     });
     const answer = String(
       payload?.response ||
