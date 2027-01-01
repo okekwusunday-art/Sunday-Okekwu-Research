@@ -60,7 +60,7 @@ export async function onRequest({request,env}){
    try{
     if(kind==="compliance"){
      const target="https://ngxgroup.com/exchange/trade/investor-protection-education/x-compliance-report/";
-     const response=await fetch(target,{headers:{"accept":"text/html"}});if(!response.ok)return json({error:"NGX X-Compliance page returned HTTP "+response.status+"."},502);
+     const response=await fetch(target,{headers:{"accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","user-agent":"Mozilla/5.0 (compatible; GKEResearchBot/1.0; +https://sunday-okekwu-research.pages.dev/)","referer":"https://ngxgroup.com/"}});if(!response.ok)return json({error:"NGX X-Compliance page returned HTTP "+response.status+"."},502);
      const html=await response.text(),links=[];const re=/<a\b[^>]*href=["']([^"']+\.pdf(?:\?[^"']*)?)["'][^>]*>([\s\S]*?)<\/a>/gi;let m;
      while((m=re.exec(html))!==null){const href=m[1].startsWith("http")?m[1]:new URL(m[1],target).toString(),title=m[2].replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&#8217;|&#x2019;/g,"’").replace(/\s+/g," ").trim();if(/ngxgroup\.com|doclib\.ngxgroup\.com/i.test(href))links.push({title:title||"NGX X-Compliance document",url:href,sourceType:"stock_exchange"});}
      return json({provider:"Nigerian Exchange (NGX) X-Compliance",retrievedAt:new Date().toISOString(),sourceUrl:target,count:links.length,documents:links,methodNote:"Official NGX compliance publication. The Exchange states that it does not guarantee accuracy or completeness. Preserve the original PDF and publication date; treat filing status and enforcement entries as exchange-reported information, not GKE's independent legal conclusion."});
@@ -68,7 +68,7 @@ export async function onRequest({request,env}){
     const query=clean(u.searchParams.get("q"),160).toLowerCase();
     if(query.length<2)return json({error:"Enter at least two characters of an NGX-listed company or disclosure title."},400);
     const target="https://ngxgroup.com/exchange/data/corporate-disclosures/";
-    const response=await fetch(target,{headers:{"accept":"text/html"}});if(!response.ok)return json({error:"NGX corporate disclosures returned HTTP "+response.status+"."},502);
+    const response=await fetch(target,{headers:{"accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","user-agent":"Mozilla/5.0 (compatible; GKEResearchBot/1.0; +https://sunday-okekwu-research.pages.dev/)","referer":"https://ngxgroup.com/"}});if(!response.ok)return json({error:"NGX corporate disclosures returned HTTP "+response.status+"."},502);
     const html=await response.text(),rows=[],tr=/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;let m;
     const decode=s=>s.replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&#8217;|&#x2019;/g,"’").replace(/&nbsp;/g," ").replace(/&#\d+;/g," ").replace(/\s+/g," ").trim();
     while((m=tr.exec(html))!==null){
