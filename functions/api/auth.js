@@ -171,7 +171,7 @@ if(action==="google-credential"){
  if(Number(passkeyCount?.n||0)<1)return json({error:"No Founder passkey is registered. Google-only Founder access is disabled; secure passkey recovery is required."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  if(!await consumePasskeyVerification(ctx,account.id))return json({error:"Verify the registered Founder passkey before continuing with Google sign-in. The passkey check expires after five minutes."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  const token=await createSession(ctx,account.id,true);
- return json({ok:true,message:"Authorised Google identity verified. Founder session created."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",cookie(token)]});
+ return json({ok:true,message:"Authorised Google identity verified. Founder session created."},200,{"set-cookie":["gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0",clearFlowCookie,cookie(token)]});
 }
 if(action==="phone-send-otp"){
  const phone=String(b.phoneE164||"").trim();
