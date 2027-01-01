@@ -59,8 +59,16 @@ export async function onRequestPatch(ctx){
  if(next.body.length>1000000)return reply({error:"Article body exceeds the 1 MB limit."},413);
  const now=new Date().toISOString(),publishedAt=next.status==="published"?(current.publication_status==="published"&&current.published_at?current.published_at:now):null;
  try{
-  await env.GKE_DB.prepare("UPDATE site_publications SET title=?,slug=?,author=?,summary=?,body=?,publication_status=?,published_at=?,updated_at=? WHERE id=?").bind(next.title,slugify(next.title)+"-"+id.slice(0,8),next.author,next.summary,next.body,next.status,publishedAt,now,id).run();
-  await audit(env,auth.credential,"gke_ai_publication_updated",id,{fields:supplied,status:next.status});await touch(env,auth.credential);
-  return reply({ok:true,id,status:next.status,url:"https://sunday-okekwu-research.pages.dev/publication.html?id="+encodeURIComponent(id)});
- }catch{return reply({error:"Publication could not be updated."},500);}
+  const snapshotId=crypto.randomUUID(),capturedAt=now;
+  const snapshot=JSON.stringify({source_table:"site_publications",snapshot_captured_at:capturedAt,snapshot_note:"Automatic complete pre-edit snapshot captured before AI Operator revision.",snapshot:current});
+  if(snapshot.length>1900000)return reply({error:"The publication is too large for a safe automatic version snapshot. No changes were made."},413);
+  const preserve=env.GKE_DB.prepare("INSERT INTO research_infrastructure_records(id,record_type,title,description,related_publication_id,status,metadata_json,created_at,updated_at) VALUES(?,'version',?,?,?,'recorded',?,?,?)")
+   .bind(snapshotId,"Pre-edit snapshot: "+current.title,"Automatic complete snapshot before AI Operator revision.",id,snapshot,capturedAt,capturedAt);
+  const preserveAudit=env.GKE_DB.prepare("INSERT INTO audit_events(id,actor_account_id,event_type,entity_type,entity_id,event_metadata) VALUES(?,NULL,'gke_ai_pre_edit_snapshot_created','publication',?,?)")
+   .bind(crypto.randomUUID(),id,JSON.stringify({snapshot_id:snapshotId,credential_id:auth.credential.id,captured_at:capturedAt,actor_type:"gke_ai_operator"}));
+  const update=env.GKE_DB.prepare("UPDATE site_publications SET title=?,slug=?,author=?,summary=?,body=?,publication_status=?,published_at=?,updated_at=? WHERE id=?").bind(next.title,slugify(next.title)+"-"+id.slice(0,8),next.author,next.summary,next.body,next.status,publishedAt,now,id);
+  await env.GKE_DB.batch([preserve,preserveAudit,update]);
+  await audit(env,auth.credential,"gke_ai_publication_updated",id,{fields:supplied,status:next.status,snapshot_id:snapshotId});await touch(env,auth.credential);
+  return reply({ok:true,id,status:next.status,snapshotId,snapshotCaptured:true,url:"https://sunday-okekwu-research.pages.dev/publication.html?id="+encodeURIComponent(id)});
+ }catch{return reply({error:"The edit was stopped because the original publication could not be safely preserved. No publication update was applied."},503);}
 }
