@@ -14,10 +14,10 @@ export async function onRequest({request,env}){
    const actor=await getFounder({request,env});if(!actor)return json({error:"Verified Founder sign-in required."},401);
    const [companies,sources,reports]=await Promise.all([
     env.GKE_DB.prepare("SELECT * FROM gke_business_entities ORDER BY created_at DESC LIMIT 300").all(),
-    env.GKE_DB.prepare("SELECT s.*,e.legal_name FROM gke_business_sources s JOIN gke_business_entities e ON e.id=s.entity_id WHERE s.verification_status='pending' ORDER BY s.created_at ASC LIMIT 200").all(),
+    env.GKE_DB.prepare("SELECT s.*,e.legal_name FROM gke_business_sources s JOIN gke_business_entities e ON e.id=s.entity_id ORDER BY s.created_at DESC LIMIT 300").all(),
     env.GKE_DB.prepare("SELECT r.*,e.legal_name,s.publisher_name,s.document_title,s.source_url,s.verification_status FROM gke_business_financial_reports r JOIN gke_business_entities e ON e.id=r.entity_id JOIN gke_business_sources s ON s.id=r.source_id WHERE r.report_status='pending_review' ORDER BY r.created_at ASC LIMIT 200").all()
    ]);
-   return json({companies:companies.results||[],pendingSources:sources.results||[],pendingReports:reports.results||[],asOf:new Date().toISOString()});
+   return json({companies:companies.results||[],pendingSources:(sources.results||[]).filter(x=>x.verification_status==='pending'),verifiedSources:(sources.results||[]).filter(x=>x.verification_status==='verified'),pendingReports:reports.results||[],asOf:new Date().toISOString()});
   }
   const clauses=["r.report_status='published'","s.verification_status='verified'"],args=[];
   if(q){clauses.push("(lower(e.legal_name) LIKE ? OR lower(e.trading_name) LIKE ? OR lower(r.metric_label) LIKE ? OR lower(s.document_title) LIKE ?)");args.push("%"+q+"%","%"+q+"%","%"+q+"%","%"+q+"%");}
