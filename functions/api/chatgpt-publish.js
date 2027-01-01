@@ -55,7 +55,7 @@ export async function onRequestPatch(ctx){
  const next={title:Object.prototype.hasOwnProperty.call(body,"title")?clean(body.title,180):current.title,author:Object.prototype.hasOwnProperty.call(body,"author")?clean(body.author,120):current.author,summary:Object.prototype.hasOwnProperty.call(body,"summary")?clean(body.summary,3000):current.summary,body:Object.prototype.hasOwnProperty.call(body,"body")?String(body.body??"").trim():current.body,status:Object.prototype.hasOwnProperty.call(body,"status")?body.status:current.publication_status};
  if(!next.title||!next.author)return reply({error:"Title and author cannot be empty."},400);
  if(!["draft","published","unpublished"].includes(next.status))return reply({error:"Status must be draft, published or unpublished."},400);
- if(next.status==="published"&&current.publication_status!=="published"&&!auth.permissions?.includes("publication:publish"))return reply({error:"Publishing requires explicit publication permission.",required_permission:"publication:publish"},403);
+ if((current.publication_status==="published"||next.status!==current.publication_status)&&!auth.permissions?.includes("publication:publish"))return reply({error:"Changing a live publication or its visibility requires explicit publication permission.",required_permission:"publication:publish"},403);
  if(next.body.length>1000000)return reply({error:"Article body exceeds the 1 MB limit."},413);
  const now=new Date().toISOString(),publishedAt=next.status==="published"?(current.publication_status==="published"&&current.published_at?current.published_at:now):null;
  try{
