@@ -1,12 +1,27 @@
 openapi: 3.1.0
 info:
-  title: Global Knowledge Exchange Publishing API
-  version: 1.0.0
-  description: Restricted article publishing endpoint for the GKE research website. Draft is the default; publication is explicit.
+  title: Global Knowledge Exchange Research Publishing and Editorial API
+  version: 1.1.0
+  description: Restricted API for ChatGPT to retrieve, create and edit GKE research publications. Draft is the default; publication is explicit. No delete operation is exposed.
 servers:
   - url: https://sunday-okekwu-research.pages.dev
 paths:
   /api/chatgpt-publish:
+    get:
+      operationId: listOrGetGkeResearchPublications
+      summary: Retrieve GKE research publications
+      description: Requires the GKE integration bearer credential. Omit id to list publications, or supply id to retrieve the complete publication.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: id
+          required: false
+          schema: {type: string}
+      responses:
+        '200': {description: Publication list or full publication}
+        '401': {description: Missing, invalid or revoked credential}
+        '404': {description: Publication not found}
     post:
       operationId: createGkeResearchArticle
       summary: Create a research article on GKE
@@ -28,10 +43,36 @@ paths:
                 status: {type: string, enum: [draft, published], default: draft}
       responses:
         '201': {description: Article created}
-        '401': {description: Missing, invalid or revoked credential}
         '400': {description: Invalid article data}
+        '401': {description: Missing, invalid or revoked credential}
         '413': {description: Article exceeds the size limit}
         '503': {description: Publishing database unavailable}
+    patch:
+      operationId: editGkeResearchPublication
+      summary: Edit an existing GKE publication
+      description: Updates the supplied fields only. Requires an explicit publication id. No delete operation is available.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: {type: string}
+                title: {type: string, maxLength: 180}
+                author: {type: string, maxLength: 120}
+                summary: {type: string, maxLength: 3000}
+                body: {type: string, maxLength: 1000000}
+                status: {type: string, enum: [draft, published, unpublished]}
+      responses:
+        '200': {description: Publication updated}
+        '400': {description: Invalid update}
+        '401': {description: Missing, invalid or revoked credential}
+        '404': {description: Publication not found}
+        '413': {description: Article exceeds the size limit}
 components:
   securitySchemes:
     bearerAuth:
