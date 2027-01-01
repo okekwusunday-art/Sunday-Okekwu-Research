@@ -14,11 +14,11 @@ The initial market may be Nigeria, but the product must support other African an
 2. The school submits a collection bank account held in the school's legal or approved business name. GKE verifies the account through an approved payment provider or regulated financial partner. A bank account number alone is not proof of school ownership.
 3. The school creates academic years, terms, fee categories, class levels and student records.
 4. Each student receives a unique, non-sequential Student Payment Code. The code identifies the student account for payment allocation; it is not a password and must not by itself reveal private records or authorise account changes.
-5. The parent/guardian accesses a secure portal using the Student Payment Code plus a verified phone/email one-time code or another approved authentication method.
+5. The parent/guardian accesses a secure portal through an active GKE account whose verified email address or telephone number matches the school's separately verified guardian record; the Student Payment Code identifies the student but is not authentication by itself.
 6. The parent sees the child's approved fee statement, fees assessed, payments received, receipts, credits and current balance.
-7. The parent chooses a fee item or amount payable and pays through an approved payment provider using supported payment methods.
+7. The parent chooses the academic term and an amount no greater than that term's outstanding student balance, then pays through the school's approved Paystack subaccount route. The checkout amount is exactly the selected student payment; neither Paystack's processing fee nor GKE's 2% is added to it.
 8. The provider confirms payment by a verified server-to-server webhook. GKE matches the transaction to the student account and posts it once only.
-9. The school dashboard updates the student's ledger and the school's reconciliation report. The school receives settlement to its verified collection account according to the provider's settlement rules.
+9. The school dashboard updates the student's ledger and the school's reconciliation report. Paystack routes the payment to the school's verified subaccount and deducts its actual processing fee from the school's settlement. GKE does not receive or hold the school's student-fee principal.
 10. Parent and school can download or print receipts and account statements. Corrections, reversals and refunds are recorded as auditable entries, not silent edits.
 
 ## 3. Student portal and school dashboard
@@ -59,7 +59,7 @@ The initial market may be Nigeria, but the product must support other African an
 - GKE should integrate with licensed/approved payment providers for the relevant country and payment method.
 - The school is the identified merchant/beneficiary for school fees. The payment provider collects and settles funds to the verified school account under its contract and applicable rules.
 - GKE must not hold pooled school funds, operate an unlicensed wallet or promise instant settlement. Display provider-confirmed settlement status and timing.
-- Payment initiation must show the school, child/student code, fee purpose, amount, currency, provider fee (if any) and total before the payer confirms.
+- Payment initiation must show the school, student account, academic term, fee purpose, exact amount and currency. The parent is told that the school bears Paystack's actual processing fee; that fee is not added to the parent's checkout amount.
 - A verified webhook and provider-side verification—not the browser redirect—must determine whether a payment succeeded.
 - Use idempotency keys and unique provider references to prevent duplicate posting. Handle delayed webhooks, retries, reversals, chargebacks and refunds.
 - Maintain a double-entry or equivalently controlled financial ledger, daily reconciliation, exception queue and immutable audit events.
@@ -80,12 +80,22 @@ Changes to the collection bank account require renewed verification, dual approv
 
 ## 7. Fees and GKE commercial model
 
-- The controlled SchoolPay sample test uses a **2% service charge added on top of the school fee**, paid by the parent and separately disclosed before confirmation. Example: ₦100 school fee + ₦2 service charge = **₦102 total payable**.
-- This 2% test rule is not permission to activate live collection. Online collection remains disabled until a separate school-specific merchant/settlement arrangement, provider approval, legal review and production configuration are completed.
-- The 2% charge must be calculated from the school-fee amount in minor currency units using integer arithmetic, rounded to the nearest minor unit under a documented rounding rule, and stored separately from the school-fee principal. For NGN: ₦100.00 = 10,000 kobo; 2% = 200 kobo; total = 10,200 kobo.
-- The parent checkout must show the school-fee principal, 2% service charge, and total payable as three separate values before payment confirmation. The student ledger must credit only the school-fee principal; the service charge must be separately accounted for and must not inflate the school's fee balance or school settlement entitlement.
-- The service charge must be configurable, versioned by effective date and disclosed in the applicable school/parent terms. No silent deductions are permitted. Any payment-provider processing charge, FX charge, refund fee or tax must be separately identified and accounted for.
-- The existing research-centre Paystack account must never be used as the school-fee collection account. Use a separate, approved school-specific provider route and verified settlement beneficiary.
+- **GKE service charge — school obligation, not parent surcharge**
+- GKE earns a separate **2% service charge on each actual payment received and verified** against a student's consolidated account. This includes tuition, books, uniforms, examination fees and other assessed items. The charge is earned per instalment, not on unpaid assessments.
+- The 2% is calculated in minor currency units using integer arithmetic and rounded to the nearest minor unit. For NGN: a verified receipt of ₦30,000 produces a GKE charge of ₦600. A later ₦20,000 receipt produces a separate ₦400 charge. No charge is earned on an unpaid balance.
+- The school is responsible for paying GKE's 2% separately. The charge is not added to the student ledger, parent invoice, checkout amount or school-fee principal.
+- GKE's affiliate share is **5% of GKE service-charge amounts actually received and verified from the school**. It is not 5% of the student's payment or the school's assessed balance. The commission is accrued proportionally as GKE receives school remittances.
+
+**Paystack processing fee — school is the bearer**
+- Each school must expressly authorise settlement onboarding within its authenticated GKE SchoolPay account. GKE provisions a Paystack subaccount only after the school itself has passed GKE verification and the submitted settlement account is reviewed.
+- The Paystack transaction is initialized with the school's subaccount and `bearer: subaccount`. The subaccount is configured with `percentage_charge: 0`, so the school receives the full gross student payment before Paystack deducts its actual processing fee; GKE does not take a percentage split from the student payment.
+- The parent pays exactly the amount selected for the student account. The school bears the actual Paystack fee from its settlement. The GKE 2% is a separate school obligation and is never added to checkout.
+- The actual Paystack fee is recorded from provider-verified transaction data. If Paystack does not return fee data in a verification response, the transaction is marked for settlement reconciliation; GKE must not estimate or invent the fee.
+- The existing research-centre Paystack account must never be used as the school's settlement beneficiary. Live checkout remains gated by Paystack approval, production secrets, Nigeria checkout approval and verified school subaccounts.
+
+**Receipt and historical accounting controls**
+- A school-confirmed offline receipt or Paystack-verified payment creates one student ledger credit and one 2% GKE service-charge earning. Unique receipt/provider references and database constraints prevent duplicate credits or charges.
+- Historical assessment-based service-charge obligations and remittances are retained as legacy records. They are not reinterpreted as new receipt-based earnings and are excluded from new receipt-based remittance calculations. No historical financial record is silently deleted.
 - The existing 10% GKE book marketplace commission does not automatically apply to school fees. SchoolPay has a separate fee policy.
 
 ## 8. Country and international readiness
@@ -149,7 +159,7 @@ All school-owned data must be tenant-scoped. Enforce access controls in server-s
 6. School totals reconcile to provider transactions and settlements, including fees.
 7. Bank-account changes trigger renewed verification and an audit trail.
 8. Staff permissions prevent unauthorised fee edits, payment reallocations and refunds.
-9. The service charge remains zero until separately approved and explicitly activated.
+9. GKE's 2% service charge is calculated only on actual verified student receipts and remains separate from the parent checkout; no charge is earned on unpaid assessments.
 10. Parent and school can retrieve matching receipts and statements.
 
 ## 11. Product boundary
@@ -291,7 +301,7 @@ The current SchoolPay development branch contains the following implementation c
 - Encrypted school collection-account submission using AES-GCM, with only a masked account number displayed in the school workspace. The encryption key must be configured as a Cloudflare secret before the form can accept account details.
 - School-recorded offline payment entries, clearly distinguished from provider-confirmed online payments and protected by role checks and audit events.
 
-**Not yet enabled:** online payment initiation, provider-side school merchant/subaccount onboarding, signed SchoolPay payment webhooks, provider verification, automatic receipts, refunds/reversals, and settlement reconciliation. School collection-account submissions remain pending manual verification. No school-fee payment is accepted by this branch.
+**Implemented in the current development branch, but not yet production-verified:** school-owner Paystack settlement authorisation, founder-controlled subaccount provisioning, guardian-authenticated parent checkout, provider verification/webhook posting, school-borne processing fees, and receipt-based 2% GKE earnings. The route remains inactive until the school is GKE-verified, Paystack marks its subaccount verified, the production provider configuration is approved and the full deployment acceptance tests pass. The current code must not be described as accepting live school-fee payments until those gates are confirmed.
 
 The parent statement and school workspace are development work, not evidence of production deployment, regulatory approval, or successful end-to-end testing. The database migrations must be applied and the required Cloudflare secrets configured before these workflows can operate in a deployed environment.
 
