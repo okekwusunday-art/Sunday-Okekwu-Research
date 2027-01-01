@@ -77,5 +77,23 @@ async function load(){
  }finally{button.disabled=false;button.textContent="Refresh financial records";}
 }
 $("rcRefresh").addEventListener("click",load);
+const indexNowButton=$("rcIndexNow");
+if(indexNowButton) indexNowButton.addEventListener("click",async()=>{
+ indexNowButton.disabled=true;
+ const original=indexNowButton.textContent;
+ indexNowButton.textContent="Submitting URLs…";
+ $("rcAsOf").textContent="Submitting the public GKE pages and published research URLs to IndexNow…";
+ try{
+  const response=await fetch("/api/indexnow",{method:"POST",credentials:"same-origin",cache:"no-store",headers:{"content-type":"application/json","accept":"application/json"},body:"{}"});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok)throw Error(data.error||"IndexNow did not accept the URL submission.");
+  $("rcAsOf").textContent="IndexNow accepted "+number(data.submitted)+" GKE URLs for participating search engines. This is a crawl notification, not a guarantee of indexing. Google still requires sitemap discovery and Search Console.";
+ }catch(error){
+  $("rcAsOf").textContent="IndexNow submission was not completed: "+error.message;
+ }finally{
+  indexNowButton.disabled=false;
+  indexNowButton.textContent=original;
+ }
+});
 load();
 })();
