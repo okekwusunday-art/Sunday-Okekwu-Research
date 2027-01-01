@@ -60,7 +60,7 @@ function render(data){
  const settlementHtml=settlements.map(x=>'<div class="rc-item"><strong>School settlement · '+esc(x.settlement_status||"unknown")+' · '+esc(x.currency||"")+'</strong><p>'+number(x.settlements)+' records · '+money(x.gross_minor,x.currency)+' gross · '+money(x.net_minor,x.currency)+' net</p></div>');
  $("rcSchoolActivity").innerHTML=schoolHtml.concat(settlementHtml).join("")||'<p class="rc-muted">No school payment orders or settlement records are recorded.</p>';
  const rejectedCount=number((receiptSummary.find(r=>r.receipt_status==="rejected")||{}).receipts);
- $("rcAsOf").textContent="Updated "+(data.asOf?new Date(data.asOf).toLocaleString("en-NG"):"time unavailable")+" · "+number(p.total)+" publication orders · "+number(p.successful)+" successful · "+receipts.length+" returned GKE remittance records · "+rejectedCount+" rejected.";
+ $("rcAsOf").textContent="Updated "+(data.asOf?new Date(data.asOf).toLocaleString("en-NG"):"time unavailable")+" · "+number(p.total)+" publication orders · "+number(p.successful)+" successful · "+receiptRecords.length+" returned GKE remittance records · "+rejectedCount+" rejected.";
  $("rcError").hidden=true;
 }
 async function load(){
