@@ -6,7 +6,7 @@ async function digest(v){const b=await crypto.subtle.digest("SHA-256",new TextEn
 async function authenticate(request,env){
  if(!env.GKE_DB)return {error:reply({error:"Publishing database unavailable."},503)};
  const auth=request.headers.get("Authorization")||"";
- const match=auth.match(/^Bearer\\s+([A-Za-z0-9_-]{32,160})$/);
+ const match=auth.match(/^Bearer\s+([A-Za-z0-9_-]{32,160})$/);
  if(!match)return {error:reply({error:"Valid bearer credential required."},401)};
  const tokenHash=await digest(match[1]);
  const credential=await env.GKE_DB.prepare("SELECT id FROM integration_tokens WHERE token_hash=? AND scope='publications:write' AND active=1 AND revoked_at IS NULL LIMIT 1").bind(tokenHash).first();
