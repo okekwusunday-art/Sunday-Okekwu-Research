@@ -124,6 +124,7 @@ export async function onRequestGet({ env }) {
         transactionalEmailProvider: emailProviderStatus,
         transactionalEmailSender: emailSenderConfigured ? "sender_address_present_domain_not_verified" : "missing",
         phoneVerificationProvider: env.TERMII_API_KEY && env.TERMII_BASE_URL && env.TERMII_SENDER_ID ? "termii_configured_not_delivery_tested" : "termii_missing",
+        schoolPayEncryptionKey: env.GKE_SCHOOLPAY_ENCRYPTION_KEY ? "configured" : "missing",
         paystackSecretKey: env.PAYSTACK_SECRET_KEY ? "configured" : "missing",
         paystackWebhookSigningSecret: env.PAYSTACK_WEBHOOK_SECRET ? "configured" : "missing",
         paystackProviderStatus: paystackProvider ? paystackProvider.provider_status : "not_registered",
