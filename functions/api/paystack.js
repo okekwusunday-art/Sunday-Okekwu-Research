@@ -7,7 +7,7 @@ const enc=new TextEncoder();
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
 async function hmac(secret,data){const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-512"},false,["sign"]);return hex(await crypto.subtle.sign("HMAC",key,data));}
 
-const digest=async value=>{const data=await crypto.subtle.digest("SHA-256",enc.encode(value));return btoa(String.fromCharCode(...new Uint8Array(data))).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");};
+const digest=async value=>{const data=await crypto.subtle.digest("SHA-256",enc.encode(value));return btoa(String.fromCharCode(...new Uint8Array(data))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
 const cookie=request=>(request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
 async function schoolPayAccount(request,env){
  const token=cookie(request);if(!token)return null;const hash=await digest(token);
@@ -17,8 +17,8 @@ async function initialiseSchoolPay(env,request,url,secret,body){
  const payer=await schoolPayAccount(request,env);if(!payer)return json({error:"Sign in to your verified GKE parent account before paying school fees."},401);
  const email=String(payer.email||"").trim().toLowerCase(),verifiedEmail=payer.email_verified_at?email:"",verifiedPhone=payer.phone_verified_at?String(payer.phone_e164||""):"";
  if(!verifiedEmail&&!verifiedPhone)return json({error:"Verify the email address or phone number on your GKE account before making a student payment."},403);
- if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return json({error:"A valid email address is required for the Paystack payment receipt."},400);
- const code=clean(body.studentPaymentCode,32).replace(/\\s+/g,"").toUpperCase(),termId=clean(body.termId,80),amount=Number(body.amountMinor),currency=clean(body.currency||"NGN",3).toUpperCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return json({error:"A valid email address is required for the Paystack payment receipt."},400);
+ const code=clean(body.studentPaymentCode,32).replace(/\s+/g,"").toUpperCase(),termId=clean(body.termId,80),amount=Number(body.amountMinor),currency=clean(body.currency||"NGN",3).toUpperCase();
  if(!/^[A-HJ-NP-Z2-9]{12}$/.test(code)||!termId||!Number.isSafeInteger(amount)||amount<1||currency!=="NGN")return json({error:"Enter the student code, academic term and a valid payment amount in NGN."},400);
  const codeHash=await digest(code);
  const access=await env.GKE_DB.prepare("SELECT st.id AS student_id,st.school_id,s.display_name,s.verification_status AS school_verification_status,s.operating_status,ba.provider_recipient_code,ba.provider_subaccount_id FROM gke_student_access_codes ac JOIN gke_students st ON st.id=ac.student_id AND st.school_id=ac.school_id JOIN gke_schools s ON s.id=st.school_id JOIN gke_school_bank_accounts ba ON ba.school_id=s.id AND ba.provider_name='paystack' AND ba.is_active=1 AND ba.verification_status='verified' AND ba.paystack_subaccount_status='verified' AND ba.provider_recipient_code IS NOT NULL JOIN gke_student_guardians g ON g.student_id=st.id AND g.school_id=st.school_id WHERE ac.code_hash=? AND ac.code_status='active' AND ((?<>'' AND lower(COALESCE(g.guardian_email,''))=?) OR (?<>'' AND COALESCE(g.guardian_phone,'')=?)) AND g.verification_status='verified' LIMIT 1").bind(codeHash,verifiedEmail,verifiedEmail,verifiedPhone,verifiedPhone).first();
