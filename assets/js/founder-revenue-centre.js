@@ -10,6 +10,7 @@ async function api(url){const response=await fetch(url,{credentials:"same-origin
 function card(label,value,note){return '<article class="rc-card"><p class="rc-kpi-label">'+esc(label)+'</p><div class="rc-kpi-value">'+value+'</div><p class="rc-note">'+esc(note)+'</p></article>';}
 function render(data){
  const p=data.publicationSummary||{};
+ const activity=data.activitySummary||{};
  const receiptSummary=data.receiptSummary||[];
  const receiptRecords=data.receipts||[];
  const verified=group(receiptSummary,"amount_minor","currency",r=>r.receipt_status==="verified");
@@ -30,7 +31,11 @@ function render(data){
   card("Marketplace GKE fees",currencyLines(marketFees),"Calculated from paid/processing/fulfilled orders in the latest returned sample of up to 150."),
   card("Publication gross sales",money(pubGross,"NGN"),"Gross value of paid publication orders; most of this is allocated to publishers and affiliates, not GKE."),
   card("Publication affiliate allocation",money(pubAffiliate,"NGN"),"Recorded affiliate payable from paid publication orders; this is an obligation, not revenue."),
-  card("Pending SchoolPay remittances",currencyLines(pending),"School-submitted receipts awaiting independent Founder verification.")
+  card("Pending SchoolPay remittances",currencyLines(pending),"School-submitted receipts awaiting independent Founder verification."),
+  card("Registered schools",number(activity.schools),"School accounts currently registered in the live GKE database."),
+  card("Marketplace sellers",number(activity.seller_profiles),"Seller profiles in the live database; product listings are counted separately."),
+  card("Affiliate accounts",number(activity.affiliate_accounts),"Affiliate accounts with generated referral codes."),
+  card("Business Intelligence records",number(activity.registered_businesses),"Companies registered in the GKE disclosure register; external search results are not counted as reviewed GKE records.")
  ].join("");
  const receiptRows=receiptRecords.map(r=>'<div class="rc-item"><strong>'+esc(r.receipt_status||"unknown").toUpperCase()+' · '+esc(r.school_name||"School")+'</strong><p>'+money(r.amount_minor,r.currency)+' · '+esc(r.payment_channel||"channel not recorded")+'</p><p class="rc-note">Submitted: '+esc(r.created_at||"—")+' · School reference: '+esc(r.payer_reference||"—")+' · GKE bank reference: '+esc(r.gke_bank_reference||"Not recorded")+'</p></div>');
  $("rcReceipts").innerHTML=receiptRows.join("")||'<p class="rc-muted">No SchoolPay GKE service-charge receipts have been submitted.</p>';
@@ -42,11 +47,11 @@ function render(data){
  ];
  $("rcAffiliate").innerHTML=affiliateHtml.join("");
  const streams=[
-  ["Digital publishing and books","Ledger available","Paid publication orders and GKE platform-fee allocation are recorded.","Complete product catalogue, verify live Paystack credentials and bank settlement; expand publication discovery." ,"ready"],
-  ["SchoolPay","Financial ledger available","School fee orders are tracked separately; GKE service-charge remittances have pending/verified/rejected states.","Run a controlled school pilot and reconcile every verified receipt against the GKE bank statement.","ready"],
-  ["Multi-vendor marketplace","Partially connected","Marketplace order and fee fields exist; public marketplace page still identifies seller checkout as not connected.","Complete seller listings, checkout, order fulfilment, refunds, moderation and payout controls before launch.","partial"],
-  ["Affiliate network","Partially connected","Publication affiliate allocations and SchoolPay referral commissions are recorded in existing ledgers.","Complete general referral attribution, fraud review, affiliate terms and payout reconciliation.","partial"],
-  ["Research intelligence reports","Publication route available","Research reports can be sold as publications where a verified product and checkout are configured; no separate institutional report billing is evidenced.","Add report product types, institutional licensing, access control and invoicing.","partial"],
+  ["Digital publishing and books","Checkout ledger installed · "+number(activity.publication_orders)+" orders",number(activity.published_publications)+" GKE publications currently published; "+number(p.total)+" payment orders recorded, with "+number(p.successful)+" successful.","Activate the existing Paystack account, verify merchant settlement, publish the paid catalogue and complete a controlled live purchase test.",number(p.successful)>0?"ready":"partial"],
+  ["SchoolPay","Backend installed · "+number(activity.schools)+" schools",number(activity.students)+" students, "+number(activity.school_payment_orders)+" school payment orders and "+number(activity.school_service_charge_receipts)+" GKE service-charge receipts currently recorded.","Onboard a pilot school, activate its approved collection method, then reconcile the 50/30/20 remittance schedule and 5% affiliate liability against actual receipts.","partial"],
+  ["Multi-vendor marketplace","Preview · "+number(activity.seller_profiles)+" sellers",number(activity.published_products)+" published products and "+number(activity.marketplace_orders)+" marketplace orders recorded; public checkout is not live.","Complete seller onboarding, moderation, checkout, fulfilment, refunds and controlled payout tests before public launch.","off"],
+  ["Affiliate network","Referral backend · "+number(activity.affiliate_accounts)+" accounts",number(activity.affiliate_clicks)+" referral clicks recorded; commissions remain zero until a qualifying verified sale or SchoolPay receipt exists.","Complete approved partner terms, referral attribution, fraud controls, payout verification and actual conversion tests.","partial"],
+  ["Research intelligence reports","Live source search · "+number(activity.registered_businesses)+" reviewed-register companies",number(activity.registered_business_sources)+" original sources and "+number(activity.registered_financial_reports)+" financial reports currently recorded in GKE; external SEC/GLEIF searches are separate.","Build reviewed company dossiers from original filings, add institutional licensing and access control, and verify a paid report purchase.","partial"],
   ["Institutional advertising and sponsorship","Not connected","No verified sponsorship billing or paid-placement ledger is currently exposed by the payment endpoint.","Build labelled placement inventory, contracts, billing, campaign dates and proof-of-delivery records.","off"],
   ["Professional learning and training","Not connected","No course enrolment, training checkout or attendance-to-payment ledger is currently exposed.","Build course catalogue, enrolment, delivery records, certificates and payment reconciliation.","off"],
   ["Artisan services and premium listings","Not connected","GKE Local public interface exists, but this payment endpoint does not expose live artisan registration or premium-listing receipts.","Connect artisan onboarding, one-time registration billing, optional recurring promotion and booking records.","off"]
