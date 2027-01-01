@@ -102,8 +102,7 @@ export async function onRequestGet(context) {
   const env = context.env || {};
   const availableProviders = [
     env.OPENAI_API_KEY ? "OpenAI" : "",
-    env.GEMINI_API_KEY ? "Google Gemini" : "",
-    env.ANTHROPIC_API_KEY ? "Anthropic Claude" : ""
+    env.GEMINI_API_KEY ? "Google Gemini" : ""
   ].filter(Boolean);
   const turnstileRequired = Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY);
   return json({
@@ -163,9 +162,8 @@ function selectModel(question) {
 }
 
 function providerOrder(env) {
-  const configured = ["openai", "gemini", "claude"].filter(provider =>
-    provider === "openai" ? Boolean(env.OPENAI_API_KEY) :
-    provider === "gemini" ? Boolean(env.GEMINI_API_KEY) : Boolean(env.ANTHROPIC_API_KEY)
+  const configured = ["openai", "gemini"].filter(provider =>
+    provider === "openai" ? Boolean(env.OPENAI_API_KEY) : Boolean(env.GEMINI_API_KEY)
   );
   const preferred = String(env.GKE_AI_PROVIDER || "").trim().toLowerCase();
   if (configured.includes(preferred)) return [preferred, ...configured.filter(item => item !== preferred)];
@@ -201,14 +199,6 @@ function providerCitations(provider, payload) {
         const web = source.web || {};
         add(web.title, web.uri);
       }
-    }
-  }
-  if (provider === "claude") {
-    for (const block of payload.content || []) {
-      if (block.type === "web_search_tool_result") {
-        for (const result of block.content || []) add(result.title, result.url);
-      }
-      for (const citation of block.citations || []) add(citation.title, citation.url);
     }
   }
   return [...found.values()];
@@ -252,39 +242,17 @@ async function generateWithProvider(provider, env, question, instructions, input
       .map(part => part.text || "").filter(Boolean).join("\n\n").trim();
     return { answer, citations: providerCitations("gemini", payload), model, provider: "Google Gemini" };
   }
-
-  const model = String(env.CLAUDE_MODEL || "claude-sonnet-4-5").trim();
-  const payload = await providerFetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "x-api-key": String(env.ANTHROPIC_API_KEY || "").trim(),
-      "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
-      "accept": "application/json"
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 6000,
-      system: instructions,
-      messages: [{ role: "user", content: input }],
-      tools: [{ type: "web_search_20250305", name: "web_search", max_uses: 5 }]
-    })
-  });
-  const answer = (payload.content || []).filter(block => block.type === "text")
-    .map(block => block.text || "").join("\n\n").trim();
-  return { answer, citations: providerCitations("claude", payload), model, provider: "Anthropic Claude" };
 }
 
 export async function onRequestPost(context) {
   const request = context.request;
   const env = context.env || {};
   if (!isSameOriginRequest(request)) return json({ error: "This request origin is not permitted." }, 403);
-  const configuredProviders = ["openai", "gemini", "claude"].filter(provider =>
-    provider === "openai" ? Boolean(env.OPENAI_API_KEY) :
-    provider === "gemini" ? Boolean(env.GEMINI_API_KEY) : Boolean(env.ANTHROPIC_API_KEY)
+  const configuredProviders = ["openai", "gemini"].filter(provider =>
+    provider === "openai" ? Boolean(env.OPENAI_API_KEY) : Boolean(env.GEMINI_API_KEY)
   );
   if (!configuredProviders.length) {
-    return json({ error: "The advanced research service is not configured. Add at least one provider secret in Cloudflare Pages Production: OPENAI_API_KEY, GEMINI_API_KEY or ANTHROPIC_API_KEY." }, 503);
+    return json({ error: "The advanced research service is not configured. Add at least one provider secret in Cloudflare Pages Production: OPENAI_API_KEY or GEMINI_API_KEY." }, 503);
   }
 
   let body;
