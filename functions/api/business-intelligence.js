@@ -35,6 +35,39 @@ export async function onRequest({request,env}){
     return json({provider:"U.S. SEC EDGAR company directory",retrievedAt:new Date().toISOString(),query,count:matches.length,matches,coverageNote:"This live machine-readable connector currently covers SEC registrants, not every private or public company worldwide."});
    }catch{return json({error:"SEC EDGAR could not be reached. Try again later or open the SEC company search directly."},502);}
   }
+  if(provider==="companies-house"){
+   const key=env.COMPANIES_HOUSE_API_KEY;
+   if(!key)return json({error:"The UK Companies House connector is installed but not activated. Add the Companies House API key as a Cloudflare Pages Production secret named COMPANIES_HOUSE_API_KEY."},503);
+   const companyNumber=clean(u.searchParams.get("company_number"),16).replace(/[^A-Za-z0-9]/g,"");
+   const query=clean(u.searchParams.get("q"),100);
+   if(!companyNumber&&query.length<2)return json({error:"Enter a UK company name or company number."},400);
+   try{
+    const auth="Basic "+btoa(key+":");
+    const endpoint=companyNumber?"https://api.company-information.service.gov.uk/company/"+encodeURIComponent(companyNumber):"https://api.company-information.service.gov.uk/search/companies?q="+encodeURIComponent(query)+"&items_per_page=15";
+    const response=await fetch(endpoint,{headers:{authorization:auth,accept:"application/json"}});
+    if(!response.ok)return json({error:"Companies House returned HTTP "+response.status+". Check the API key and try again."},response.status===404?404:502);
+    const data=await response.json();
+    if(companyNumber){
+     const filingResponse=await fetch("https://api.company-information.service.gov.uk/company/"+encodeURIComponent(companyNumber)+"/filing-history?items_per_page=12",{headers:{authorization:auth,accept:"application/json"}});
+     const filings=filingResponse.ok?await filingResponse.json():null;
+     return json({provider:"UK Companies House official company register",retrievedAt:new Date().toISOString(),company:data,filings:filings?.items||[],sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+encodeURIComponent(companyNumber),methodNote:"Official UK registry data. Filing history and company status are not an independent audit or a real-time assessment of solvency. Open each original filing and inspect the accounts and filing type."});
+    }
+    return json({provider:"UK Companies House official company register",retrievedAt:new Date().toISOString(),query,count:data.items?.length||0,matches:(data.items||[]).map(x=>({name:x.title,companyNumber:x.company_number,status:x.company_status,companyType:x.company_type,incorporatedOn:x.date_of_creation,registeredOffice:x.address_snippet,companyUrl:"/api/business-intelligence?provider=companies-house&company_number="+encodeURIComponent(x.company_number),sourceUrl:"https://find-and-update.company-information.service.gov.uk/company/"+encodeURIComponent(x.company_number)}))});
+   }catch{return json({error:"Companies House could not be reached. Retry later."},502);}
+  }
+  if(provider==="gdelt"){
+   const query=clean(u.searchParams.get("q"),180),timespan=clean(u.searchParams.get("timespan"),8);
+   if(query.length<2)return json({error:"Enter a company, industry, country or business development to search."},400);
+   if(!["1d","7d","30d","3m"].includes(timespan))return json({error:"Choose a supported period: 1d, 7d, 30d or 3m."},400);
+   try{
+    const target=new URL("https://api.gdeltproject.org/api/v2/doc/doc");
+    target.searchParams.set("query",query);target.searchParams.set("mode","ArtList");target.searchParams.set("format","json");target.searchParams.set("maxrecords","30");target.searchParams.set("timespan",timespan);target.searchParams.set("sort","DateDesc");
+    const response=await fetch(target.toString(),{headers:{accept:"application/json"}});
+    if(!response.ok)return json({error:"Global news index returned HTTP "+response.status+"."},502);
+    const data=await response.json(),articles=(data.articles||[]).filter(x=>x.url&&/^https?:\/\//i.test(x.url)).map(x=>({title:clean(x.title,500),url:x.url,domain:clean(x.domain,160),publishedAt:x.seendate||null,language:clean(x.language,20),sourceCountry:clean(x.sourcecountry,80),sourceType:"secondary_media"}));
+    return json({provider:"GDELT Project DOC 2.0 global news monitoring",retrievedAt:new Date().toISOString(),query,timespan,count:articles.length,articles,methodNote:"These are secondary media articles indexed by GDELT, not verified company disclosures. GDELT coverage is broad but not exhaustive, and article inclusion is not proof that a reported event or financial allegation is true. Verify material claims against the named company, exchange, regulator or court source before publication."});
+   }catch{return json({error:"The global news index could not be reached. Retry later."},502);}
+  }
   const scope=u.searchParams.get("scope")==="admin"?"admin":"public",q=clean(u.searchParams.get("q"),100).toLowerCase(),country=clean(u.searchParams.get("country"),3).toUpperCase(),sector=clean(u.searchParams.get("sector"),100);
   if(scope==="admin"){
    const actor=await getFounder({request,env});if(!actor)return json({error:"Verified Founder sign-in required."},401);
