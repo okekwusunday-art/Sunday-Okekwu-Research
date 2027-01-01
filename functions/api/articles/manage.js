@@ -4,7 +4,8 @@ import {getFounder,isSameOriginRequest} from "../_security.js";
 const clean=(v,max)=>String(v??"").trim().slice(0,max);
 export async function onRequestPut(ctx){
  const {request,env}=ctx;
- const founder=await getFounder(ctx);\n if(!founder)return reply({error:"Verified Founder Google sign-in is required."},401);
+ const founder=await getFounder(ctx);
+ if(!founder)return reply({error:"Verified Founder Google sign-in is required."},401);
  if(!isSameOriginRequest(request))return reply({error:"Request origin rejected."},403);
  if(!env.GKE_DB)return reply({error:"Database is not configured."},503);
  let body;try{body=await request.json()}catch{return reply({error:"Invalid JSON."},400)}
