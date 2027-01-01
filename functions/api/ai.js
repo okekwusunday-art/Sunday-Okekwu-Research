@@ -253,7 +253,7 @@ async function generateWithProvider(provider, env, question, instructions, input
         { role: "system", content: instructions },
         { role: "user", content: input }
       ],
-      max_tokens: 5000,
+      max_tokens: 1800,
       temperature: 0.2
     });
     const answer = String(
