@@ -145,7 +145,7 @@ def main():
         "consolidated payments endpoint assurance": "getFounder(ctx)" in payments_admin_source,
         "browser Google Identity Services": "google.accounts.id.initialize" in founder_ui_source and "google.accounts.id.renderButton" in founder_ui_source,
         "Founder passkey ceremony required before Google sign-in": "navigator.credentials.get({publicKey:preparePublicKey(setup.options,false)})" in founder_ui_source and "founderPasskeyButton" in founder_ui_source and "if(!status.registered)" in founder_ui_source,
-        "Backup passkey registration supported": "navigator.credentials.create({publicKey:preparePublicKey(setup.options,true)})" in founder_ui_source and "founderPasskey-register-verify" not in founder_ui_source,
+        "Backup passkey registration supported": "navigator.credentials.create({publicKey:preparePublicKey(setup.options,true)})" in founder_ui_source and "founder-passkey-register-verify" in founder_ui_source,
     }
     failed_security = [name for name, passed in security_requirements.items() if not passed]
     if failed_security:
