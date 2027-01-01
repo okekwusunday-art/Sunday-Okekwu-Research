@@ -6,6 +6,25 @@ info:
 servers:
   - url: https://sunday-okekwu-research.pages.dev
 paths:
+  /api/orcid:
+    get:
+      operationId: retrieveOrcidResearcherRecord
+      summary: Retrieve ORCID researcher identity and public works metadata
+      description: Read-only ORCID v3.0 connector. Production access requires eligible ORCID Member API credentials because GKE is intended to support revenue-generating publishing and research services. Individual Public API credentials are not enabled by this integration unless ORCID confirms the intended use complies with its non-commercial terms. ORCID record visibility is controlled by each researcher.
+      parameters:
+        - in: query
+          name: orcid
+          required: false
+          schema: {type: string, pattern: "^[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9X]$"}
+        - in: query
+          name: q
+          required: false
+          schema: {type: string, maxLength: 180}
+      responses:
+        "200": {description: ORCID researcher record or search results}
+        "400": {description: Invalid ORCID iD or missing query}
+        "502": {description: ORCID upstream service error}
+        "503": {description: Eligible ORCID Member API credentials are not configured}
   /api/research-data:
     get:
       operationId: retrieveExternalResearchData
