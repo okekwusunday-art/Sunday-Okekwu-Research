@@ -241,6 +241,9 @@ export async function onRequestPost(context) {
   ].join(" ");
 
   const selected = selectModel(question);
+  // Normalise a pasted Cloudflare secret without changing the underlying credential.
+  // This handles accidental surrounding whitespace or a duplicated "Bearer " prefix.
+  const apiKey = String(env.OPENAI_API_KEY || "").trim().replace(/^Bearer\\s+/i, "");
   const input = "VISITOR QUESTION:\n" + question +
     "\n\nGKE AND SCHOLARLY RETRIEVAL RECORDS (use only where relevant):\n" + sourceContext +
     "\n\nDeliver a substantive research-grade answer with clear headings, evidence-led reasoning and explicit limitations.";
@@ -253,7 +256,7 @@ export async function onRequestPost(context) {
       response = await fetch("https://api.openai.com/v1/responses", {
         method: "POST",
         headers: {
-          "authorization": "Bearer " + env.OPENAI_API_KEY,
+          "authorization": "Bearer " + apiKey,
           "content-type": "application/json",
           "accept": "application/json"
         },
@@ -276,10 +279,19 @@ export async function onRequestPost(context) {
 
     const payload = await response.json().catch(() => ({}));
     if (!response.ok) {
-      const detail = payload.error?.message || "The OpenAI research service returned an error.";
-      return json({ error: response.status === 401 ? "The OpenAI API key was rejected. Check the OPENAI_API_KEY secret." :
-        response.status === 429 ? "The OpenAI API quota or rate limit has been reached. Check API billing and limits." :
-        "Research service error: " + detail.slice(0, 350) }, 502);
+      const detail = String(payload.error?.message || "The OpenAI research service returned an error.").slice(0, 350);
+      const providerCode = payload.error?.code || payload.error?.type || "unknown";
+      console.error("GKE OpenAI request failed", {
+        status: response.status,
+        code: providerCode,
+        message: detail,
+        requestId: response.headers.get("x-request-id") || ""
+      });
+      return json({
+        error: response.status === 429
+          ? "The OpenAI API quota or rate limit has been reached. Check API billing and limits."
+          : "OpenAI request failed (" + response.status + ", " + providerCode + "): " + detail
+      }, 502);
     }
 
     const answer = collectResponseText(payload);
