@@ -116,6 +116,7 @@ export async function onRequestGet({ env }) {
       founderEmailAuthentication: founderEmailConfigured ? "designated_email_configured" : "not_configured",
       runtimeConfiguration: {
         founderEmail: founderEmailConfigured ? "available" : "missing",
+        googleIdentityServices: env.GOOGLE_CLIENT_ID ? "configured" : "missing",
         googleOAuth: env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET ? "configured" : "missing",
         openAiApiKey: env.OPENAI_API_KEY ? "available" : "missing",
         turnstileSiteKey: env.TURNSTILE_SITE_KEY ? "available" : "missing",
@@ -133,7 +134,7 @@ export async function onRequestGet({ env }) {
         branch: env.CF_PAGES_BRANCH || "unknown",
         commit: env.CF_PAGES_COMMIT_SHA || "unknown"
       },
-      note: "This diagnostic checks D1 access, required tables and presence of runtime configuration. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
+      note: "This diagnostic checks D1 access, required tables and runtime configuration. The Founder Login uses Google Identity Services credential verification and requires GOOGLE_CLIENT_ID; the optional OAuth authorization-code flow additionally requires GOOGLE_CLIENT_SECRET. Email provider presence does not prove sender-domain authorisation or successful delivery. No secret values are returned and no email or SMS is sent by this diagnostic."
     }, ready ? 200 : 503);
   } catch (error) {
     const errorName = error && typeof error.name === "string"
