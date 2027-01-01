@@ -44,7 +44,7 @@
   const parsedDate=rawDate?new Date(rawDate):null;
   date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
   const title=document.createElement('h3');
-  const publicPath=(a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:''));
+  const publicPath=a.source==='publication'?'/publication.html?id='+encodeURIComponent(a.id):((a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'')));
   if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';link.setAttribute('aria-label','Read full article: '+(a.title||'Untitled research'));title.append(link);}
   else title.textContent=a.title||'Untitled research';
   const excerpt=document.createElement('p');excerpt.className='archive-article-excerpt';excerpt.textContent=text(a.excerpt||a.summary||'');
@@ -112,7 +112,17 @@
     const remaining=await Promise.all(Array.from({length:pages-1},(_,i)=>getPage(i+2)));
     for(const next of remaining){if(!Array.isArray(next.articles))throw new Error('A page of the archive could not be read.');articles.push(...next.articles);}
    }
-   allArticles=[...new Map(articles.map((a,i)=>[String(a.id||a.slug||('row-'+i)),a])).values()];
+   let gkeCreatedArticles=[];
+   try{
+    const response=await fetch('/api/publications',{headers:{accept:'application/json'},cache:'no-store'});
+    if(response.ok){
+     const data=await response.json();
+     gkeCreatedArticles=(Array.isArray(data.publications)?data.publications:[])
+      .filter(p=>p.type==='article'&&p.status==='published')
+      .map(p=>({id:p.id,slug:p.slug,title:p.title,author:p.author,excerpt:p.summary||'',summary:p.summary||'',content:p.body||'',originalDate:p.publishedAt||p.createdAt||'',publishedAt:p.publishedAt||'',status:p.status,source:'publication',sourcePlatform:'gke'}));
+    }
+   }catch(error){console.warn('GKE-created publication list could not be loaded.',error);}
+   allArticles=[...new Map([...articles,...gkeCreatedArticles].map((a,i)=>[String(a.source==='publication'?'publication-'+a.id:(a.id||a.slug||('row-'+i)),a])).values())];
    addFilters();render();root.removeAttribute('aria-busy');
   }catch(error){
    root.replaceChildren();const message=document.createElement('p');message.className='archive-load-error';message.textContent='The research archive could not be displayed. '+error.message+' Please refresh the page.';
