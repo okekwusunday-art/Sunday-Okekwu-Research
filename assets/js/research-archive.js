@@ -122,7 +122,7 @@
       .map(p=>({id:p.id,slug:p.slug,title:p.title,author:p.author,excerpt:p.summary||'',summary:p.summary||'',content:p.body||'',originalDate:p.publishedAt||p.createdAt||'',publishedAt:p.publishedAt||'',status:p.status,source:'publication',sourcePlatform:'gke'}));
     }
    }catch(error){console.warn('GKE-created publication list could not be loaded.',error);}
-   allArticles=[...new Map([...articles,...gkeCreatedArticles].map((a,i)=>[String(a.source==='publication'?'publication-'+a.id:(a.id||a.slug||('row-'+i)),a])).values())];
+   allArticles=[...new Map([...articles,...gkeCreatedArticles].map((a,i)=>[String(a.source==='publication'?'publication-'+a.id:(a.id||a.slug||('row-'+i))),a])).values()];
    addFilters();render();root.removeAttribute('aria-busy');
   }catch(error){
    root.replaceChildren();const message=document.createElement('p');message.className='archive-load-error';message.textContent='The research archive could not be displayed. '+error.message+' Please refresh the page.';
