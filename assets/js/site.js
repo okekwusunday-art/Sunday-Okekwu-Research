@@ -104,7 +104,8 @@ document.addEventListener('DOMContentLoaded', () => {
         loadTurnstile(data.turnstileSiteKey);
       } else {
         submit.disabled = false;
-        status.textContent = 'Advanced Research AI is ready. Responses combine GKE publications, scholarly records and live web research.';
+        const providers = Array.isArray(data.providers) && data.providers.length ? data.providers.join(' + ') : 'Configured AI provider';
+        status.textContent = 'Advanced Research AI is ready. Available: ' + providers + '. Responses combine GKE publications, scholarly records and provider web research.';
       }
     })
     .catch(() => {
@@ -114,7 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderAnswer(data) {
     answer.replaceChildren();
-    const label = document.createElement('div'); label.className = 'gke-answer-label'; label.textContent = 'RESEARCH ASSISTANT RESPONSE';
+    const label = document.createElement('div'); label.className = 'gke-answer-label'; label.textContent = 'RESEARCH ASSISTANT RESPONSE' + (data.provider ? ' · ' + data.provider : '');
     const body = document.createElement('div'); body.className = 'gke-answer-text'; body.textContent = data.answer || 'No answer was returned.';
     answer.append(label, body);
     if (Array.isArray(data.citations) && data.citations.length) {
