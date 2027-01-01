@@ -43,21 +43,21 @@ export async function onRequest({request,env}){
       pairs.sort((x,y)=>(y.a.filed||"").localeCompare(x.a.filed||""));
       return pairs[0]||null;
      };
-     const ratio=(label,numerator,denominator,kind,formula)=>{
-      const pair=matched(numerator,denominator,kind==="instant");
+     const ratio=(label,numerator,denominator,periodKind,displayKind,formula)=>{
+      const pair=matched(numerator,denominator,periodKind==="instant");
       if(!pair)return null;
-      const raw=Number(pair.a.value)/Number(pair.b.value),value=kind==="percent"?raw*100:raw;
+      const raw=Number(pair.a.value)/Number(pair.b.value),value=displayKind==="percent"?raw*100:raw;
       if(!Number.isFinite(value))return null;
-      return {label,value,unit:kind==="percent"?"%":"x",periodStart:pair.a.periodStart,periodEnd:pair.a.periodEnd,filed:pair.a.filed,form:pair.a.form,accession:pair.a.accession,formula,numeratorLabel:numerator,denominatorLabel:denominator};
+      return {label,value,unit:displayKind==="percent"?"%":"x",periodStart:pair.a.periodStart,periodEnd:pair.a.periodEnd,filed:pair.a.filed,form:pair.a.form,accession:pair.a.accession,formula,numeratorLabel:numerator,denominatorLabel:denominator};
      };
      const analysis=[
-      ratio("Net profit margin","Net income / loss","Revenue","percent","Net income ÷ revenue × 100"),
-      ratio("Operating margin","Operating income","Revenue","percent","Operating income ÷ revenue × 100"),
-      ratio("Operating cash flow to net income","Operating cash flow","Net income / loss","multiple","Operating cash flow ÷ net income"),
-      ratio("Liabilities to assets","Total liabilities","Total assets","percent","Total liabilities ÷ total assets × 100","instant"),
-      ratio("Current ratio","Current assets","Current liabilities","instant","Current assets ÷ current liabilities"),
-      ratio("Cash ratio","Cash and cash equivalents","Current liabilities","instant","Cash and cash equivalents ÷ current liabilities"),
-      ratio("Equity to assets","Stockholders equity","Total assets","instant","Stockholders equity ÷ total assets × 100")
+      ratio("Net profit margin","Net income / loss","Revenue","duration","percent","Net income ÷ revenue × 100"),
+      ratio("Operating margin","Operating income","Revenue","duration","percent","Operating income ÷ revenue × 100"),
+      ratio("Operating cash flow to net income","Operating cash flow","Net income / loss","duration","multiple","Operating cash flow ÷ net income"),
+      ratio("Liabilities to assets","Total liabilities","Total assets","instant","percent","Total liabilities ÷ total assets × 100"),
+      ratio("Current ratio","Current assets","Current liabilities","instant","multiple","Current assets ÷ current liabilities"),
+      ratio("Cash ratio","Cash and cash equivalents","Current liabilities","instant","multiple","Cash and cash equivalents ÷ current liabilities"),
+      ratio("Equity to assets","Stockholders equity","Total assets","instant","percent","Stockholders equity ÷ total assets × 100")
      ].filter(Boolean);
      return json({provider:"U.S. Securities and Exchange Commission EDGAR Company Facts",company:facts.entityName,cik:facts.cik,taxonomies:Object.keys(facts.facts||{}),retrievedAt:new Date().toISOString(),sourceUrl:target,filingSearchUrl:"https://www.sec.gov/edgar/search/",metrics,analysis,methodNote:"Primary-source XBRL facts submitted to the SEC by the registrant. GKE's computed indicators match source observations from the same SEC accession, reporting period and unit; duration ratios require the same period start and end, while balance-sheet ratios use same-date instant facts. Missing inputs are not estimated. Values may be amended or restated. The API does not establish that a filing is audited unless the underlying filing says so. Check the form, accession number, period, units and original filing before interpretation. These indicators are not a credit rating, audit, solvency opinion or investment recommendation."});
     }
