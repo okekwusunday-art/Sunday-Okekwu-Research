@@ -49,12 +49,47 @@ async function initializeGoogle(){
   catch(error){if(message)message.textContent=error.message;}
  }});
  const opts={theme:"outline",size:"large",shape:"rectangular",text:"continue_with",width:320};
- if(bootstrapTarget)google.accounts.id.renderButton(bootstrapTarget,opts);
- if(loginTarget)google.accounts.id.renderButton(loginTarget,opts);
+ if(bootstrapTarget&&!$("bootstrapPanel").hidden)google.accounts.id.renderButton(bootstrapTarget,opts);
+ if(loginTarget&&!loginTarget.hidden)google.accounts.id.renderButton(loginTarget,opts);
  if(!bootstrapTarget&&!loginTarget)throw Error("The Google sign-in area is missing from the Founder page. Please refresh and try again.");
 }
+async function beginFounderPasskey(){
+ const button=$("founderPasskeyButton"),message=$("passkeyMessage");button.disabled=true;message.textContent="Preparing your registered Founder passkey…";
+ try{
+  if(!window.PublicKeyCredential||!navigator.credentials?.get)throw Error("This browser does not support passkey sign-in. Open GKE in an up-to-date Chrome browser on your registered device.");
+  const setup=await api("/api/auth?action=founder-passkey-options");
+  const credential=await navigator.credentials.get({publicKey:preparePublicKey(setup.options,false)});
+  if(!credential)throw Error("Passkey verification was cancelled. Try again.");
+  const result=await api("/api/auth?action=founder-passkey-verify","POST",{credential:serializeCredential(credential)});
+  message.textContent=result.message||"Passkey verified. Continue with Google.";
+  button.hidden=true;$("passkeyInstruction").textContent="Step 1 complete. Now verify your identity with the authorised Founder Google account.";
+  $("googleLoginButton").hidden=false;
+  await initializeGoogle();
+ }catch(error){message.textContent=error.message;}
+ finally{button.disabled=false;}
+}
+$("founderPasskeyButton").addEventListener("click",beginFounderPasskey);
+$("addFounderPasskeyButton").addEventListener("click",async()=>{
+ const button=$("addFounderPasskeyButton"),message=$("passkeyManagementMessage");button.disabled=true;message.textContent="Preparing a backup passkey registration…";
+ try{
+  if(!window.PublicKeyCredential||!navigator.credentials?.create)throw Error("This browser does not support passkey registration. Use an up-to-date Chrome browser with Windows Hello or a platform authenticator.");
+  const setup=await api("/api/auth?action=founder-passkey-add-options");
+  const credential=await navigator.credentials.create({publicKey:preparePublicKey(setup.options,true)});
+  if(!credential)throw Error("Passkey registration was cancelled. Try again.");
+  const result=await api("/api/auth?action=founder-passkey-register-verify","POST",{credential:serializeCredential(credential)});
+  message.textContent=result.message||"Backup passkey registered successfully.";
+ }catch(error){message.textContent=error.message;}
+ finally{button.disabled=false;}
+});
 
 $("forgotPasswordLink").addEventListener("click",async e=>{e.preventDefault();const email=$("loginForm").elements.email.value.trim();if(!email){$("loginMessage").textContent="Enter your account email first.";return;}const link=e.currentTarget;link.textContent="Sending…";link.setAttribute("aria-disabled","true");try{const result=await api("/api/auth?action=request-password-reset","POST",{email});$("loginMessage").textContent=result.message||"If an eligible account uses that email, reset instructions will be sent shortly.";}catch(error){$("loginMessage").textContent=error.message;}finally{link.textContent="Forgot password?";link.removeAttribute("aria-disabled");}});
 $("loginForm").addEventListener("submit",async e=>{e.preventDefault();const button=$("adminLoginButton"),message=$("loginMessage"),data=Object.fromEntries(new FormData(e.currentTarget));button.disabled=true;message.textContent="Signing in…";try{await api("/api/auth?action=login","POST",data);location.reload();}catch(error){message.textContent=error.message;button.disabled=false;}});
 document.querySelectorAll("[data-toggle-password]").forEach(b=>b.addEventListener("click",()=>{const input=$(b.dataset.togglePassword);if(!input)return;const visible=input.type==="password";input.type=visible?"text":"password";b.textContent=visible?"Hide password":"Show password";b.setAttribute("aria-pressed",String(visible));}));
-$("logoutButton").addEventListener("click",async()=>{await api("/api/auth?action=logout","POST",{});location.reload();});show().then(initializeGoogle).catch(e=>{const login=$("loginMessage"),bootstrap=$("bootstrapMessage");if(login)login.textContent=e.message;if(bootstrap)bootstrap.textContent=e.message;});})();
+$("logoutButton").addEventListener("click",async()=>{await api("/api/auth?action=logout","POST",{});location.reload();});show().then(async()=>{
+ if(!$("bootstrapPanel").hidden){await initializeGoogle();return;}
+ if(!$("loginPanel").hidden){
+  const status=await api("/api/auth?action=founder-passkey-status");
+  if(!status.registered){$("passkeyMessage").textContent="No Founder passkey is registered. Google-only Founder access is disabled; secure recovery is required.";return;}
+  $("founderPasskeyButton").hidden=false;
+ }
+}).catch(e=>{const login=$("loginMessage"),bootstrap=$("bootstrapMessage");if(login)login.textContent=e.message;if(bootstrap)bootstrap.textContent=e.message;});})();
