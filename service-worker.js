@@ -19,7 +19,7 @@ const SAFE_NAVIGATION_PATHS = new Set([
 ]);
 const NEVER_CACHE_PREFIXES = [
   "/api/", "/admin", "/account", "/publisher", "/affiliate-access",
-  "/forgot-password", "/reset-password"
+  "/forgot-password", "/reset-password", "/business-intelligence-admin"
 ];
 
 self.addEventListener("install", event => {
