@@ -1,7 +1,7 @@
 import { getFounder, isSameOriginRequest } from "./_security.js";
 const H={"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff"};
 const reply=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:H});
-const allowed=new Set(["site:read","site:write","research:read","research:write","development:read","development:write","deployment:request","audit:read","publication:publish"]);
+const allowed=new Set(["research:read","research:write","publication:publish"]);
 const id=()=>crypto.randomUUID();
 const randomToken=()=>{const b=new Uint8Array(32);crypto.getRandomValues(b);return "gke_ai_"+btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");};
 const digest=async value=>{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));return Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");};
