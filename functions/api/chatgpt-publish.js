@@ -49,7 +49,7 @@ export async function onRequestPatch(ctx){
  let body;try{body=await request.json();}catch{return reply({error:"Request must contain valid JSON."},400);}
  const id=clean(body.id,100);if(!id)return reply({error:"Publication id is required."},400);
  const allowed=["title","author","summary","body","appendix","status"],supplied=allowed.filter(k=>Object.prototype.hasOwnProperty.call(body,k));
- if(!supplied.length)return reply({error:"Supply at least one editable field: title, author, summary, body or status."},400);
+ if(!supplied.length)return reply({error:"Supply at least one editable field: title, author, summary, appendix or status."},400);
  const current=await env.GKE_DB.prepare("SELECT id,title,author,summary,body,publication_status,published_at FROM site_publications WHERE id=? LIMIT 1").bind(id).first();
  if(!current)return reply({error:"Publication not found."},404);
  const appendix=Object.prototype.hasOwnProperty.call(body,"appendix")?String(body.appendix??"").trim():"";
