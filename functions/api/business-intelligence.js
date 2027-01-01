@@ -29,7 +29,7 @@ export async function onRequest({request,env}){
       ["Current liabilities",["LiabilitiesCurrent"]],
       ["Stockholders equity",["StockholdersEquity","StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]]
      ];
-     const metrics=definitions.map(([label,tags])=>{for(const tag of tags){const fact=taxonomy[tag];if(!fact)continue;const units=fact.units||{},unitKey=Object.keys(units).find(k=>k==="USD")||Object.keys(units)[0];if(!unitKey)continue;const observations=(units[unitKey]||[]).filter(x=>["10-K","10-Q","20-F","40-F","6-K"].includes(x.form)).sort((a,b)=>(b.filed||"").localeCompare(a.filed||"")).slice(0,8).map(x=>({value:x.val,unit:unitKey,periodEnd:x.end,periodStart:x.start||null,filed:x.filed,form:x.form,fiscalYear:x.fy,fiscalPeriod:x.fp,accession:x.accn,frame:x.frame||null}));return {label,tag,unit:unitKey,observations};}return {label,tag:null,observations:[]};});
+     const metrics=definitions.map(([label,tags])=>{for(const tag of tags){const fact=taxonomy[tag];if(!fact)continue;const units=fact.units||{},unitKey=Object.keys(units).find(k=>k==="USD")||Object.keys(units)[0];if(!unitKey)continue;const observations=(units[unitKey]||[]).filter(x=>["10-K","10-Q","20-F","40-F","6-K"].includes(x.form)).sort((a,b)=>(b.end||"").localeCompare(a.end||"")||(b.filed||"").localeCompare(a.filed||"")).slice(0,8).map(x=>({value:x.val,unit:unitKey,periodEnd:x.end,periodStart:x.start||null,filed:x.filed,form:x.form,fiscalYear:x.fy,fiscalPeriod:x.fp,accession:x.accn,frame:x.frame||null}));return {label,tag,unit:unitKey,observations};}return {label,tag:null,observations:[]};});
      const matched=(leftLabel,rightLabel,instant=false)=>{
       const left=metrics.find(x=>x.label===leftLabel),right=metrics.find(x=>x.label===rightLabel);
       if(!left||!right||!left.unit||left.unit!==right.unit)return null;
@@ -40,7 +40,7 @@ export async function onRequest({request,env}){
        if(!Number.isFinite(Number(a.value))||!Number.isFinite(Number(b.value))||Number(b.value)===0)continue;
        pairs.push({a,b});
       }
-      pairs.sort((x,y)=>(y.a.filed||"").localeCompare(x.a.filed||""));
+      pairs.sort((x,y)=>(y.a.periodEnd||"").localeCompare(x.a.periodEnd||"")||(y.a.filed||"").localeCompare(x.a.filed||""));
       return pairs[0]||null;
      };
      const ratio=(label,numerator,denominator,periodKind,displayKind,formula)=>{
