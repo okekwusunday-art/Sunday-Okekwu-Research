@@ -10,10 +10,11 @@ async function api(url){const response=await fetch(url,{credentials:"same-origin
 function card(label,value,note){return '<article class="rc-card"><p class="rc-kpi-label">'+esc(label)+'</p><div class="rc-kpi-value">'+value+'</div><p class="rc-note">'+esc(note)+'</p></article>';}
 function render(data){
  const p=data.publicationSummary||{};
- const receipts=data.receiptSummary||[];
- const verified=group(receipts,"amount_minor","currency",r=>r.receipt_status==="verified");
- const pending=group(receipts,"amount_minor","currency",r=>r.receipt_status==="pending");
- const rejected=group(receipts,"amount_minor","currency",r=>r.receipt_status==="rejected");
+ const receiptSummary=data.receiptSummary||[];
+ const receiptRecords=data.receipts||[];
+ const verified=group(receiptSummary,"amount_minor","currency",r=>r.receipt_status==="verified");
+ const pending=group(receiptSummary,"amount_minor","currency",r=>r.receipt_status==="pending");
+ const rejected=group(receiptSummary,"amount_minor","currency",r=>r.receipt_status==="rejected");
  const market=(data.marketplaceOrders||[]);
  const paidMarket=market.filter(o=>["paid","processing","fulfilled"].includes(String(o.order_status||"").toLowerCase()));
  const marketFees=group(paidMarket,"platform_fee_minor");
@@ -31,7 +32,7 @@ function render(data){
   card("Publication affiliate allocation",money(pubAffiliate,"NGN"),"Recorded affiliate payable from paid publication orders; this is an obligation, not revenue."),
   card("Pending SchoolPay remittances",currencyLines(pending),"School-submitted receipts awaiting independent Founder verification.")
  ].join("");
- const receiptRows=receipts.map(r=>'<div class="rc-item"><strong>'+esc(r.receipt_status||"unknown").toUpperCase()+' · '+esc(r.school_name||"School")+'</strong><p>'+money(r.amount_minor,r.currency)+' · '+esc(r.payment_channel||"channel not recorded")+'</p><p class="rc-note">Submitted: '+esc(r.created_at||"—")+' · School reference: '+esc(r.payer_reference||"—")+' · GKE bank reference: '+esc(r.gke_bank_reference||"Not recorded")+'</p></div>');
+ const receiptRows=receiptRecords.map(r=>'<div class="rc-item"><strong>'+esc(r.receipt_status||"unknown").toUpperCase()+' · '+esc(r.school_name||"School")+'</strong><p>'+money(r.amount_minor,r.currency)+' · '+esc(r.payment_channel||"channel not recorded")+'</p><p class="rc-note">Submitted: '+esc(r.created_at||"—")+' · School reference: '+esc(r.payer_reference||"—")+' · GKE bank reference: '+esc(r.gke_bank_reference||"Not recorded")+'</p></div>');
  $("rcReceipts").innerHTML=receiptRows.join("")||'<p class="rc-muted">No SchoolPay GKE service-charge receipts have been submitted.</p>';
  const affiliateHtml=[
   '<div class="rc-item"><strong>SchoolPay affiliate commissions payable</strong><p>'+currencyLines(payableSchool)+'</p><p class="rc-note">Latest returned commission records; payable status only.</p></div>',
@@ -58,7 +59,7 @@ function render(data){
  const settlements=data.settlementSummary||[];
  const settlementHtml=settlements.map(x=>'<div class="rc-item"><strong>School settlement · '+esc(x.settlement_status||"unknown")+' · '+esc(x.currency||"")+'</strong><p>'+number(x.settlements)+' records · '+money(x.gross_minor,x.currency)+' gross · '+money(x.net_minor,x.currency)+' net</p></div>');
  $("rcSchoolActivity").innerHTML=schoolHtml.concat(settlementHtml).join("")||'<p class="rc-muted">No school payment orders or settlement records are recorded.</p>';
- const rejectedCount=receipts.filter(r=>r.receipt_status==="rejected").length;
+ const rejectedCount=number((receiptSummary.find(r=>r.receipt_status==="rejected")||{}).receipts);
  $("rcAsOf").textContent="Updated "+(data.asOf?new Date(data.asOf).toLocaleString("en-NG"):"time unavailable")+" · "+number(p.total)+" publication orders · "+number(p.successful)+" successful · "+receipts.length+" returned GKE remittance records · "+rejectedCount+" rejected.";
  $("rcError").hidden=true;
 }
