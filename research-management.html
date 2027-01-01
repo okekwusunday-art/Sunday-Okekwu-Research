@@ -8,7 +8,20 @@
 <label class="manager-field">Article title<input id="newArticleTitle" maxlength="180" required placeholder="Enter the full research title"></label>
 <label class="manager-field">Author<input id="newArticleAuthor" maxlength="120" required value="Sunday Okekwu"></label>
 <label class="manager-field">Abstract / executive summary<textarea id="newArticleSummary" rows="4" maxlength="3000" required placeholder="State the research problem, purpose, approach and principal contribution."></textarea></label>
-<label class="manager-field">Full research manuscript<textarea id="newArticleBody" class="manager-edit" rows="18" maxlength="1000000" required placeholder="Paste the complete manuscript here. Use a blank line between paragraphs and # / ## / ### for section headings."></textarea></label>
+<label class="manager-field">Full research manuscript
+<div class="manager-editor-tools" role="toolbar" aria-label="Manuscript structure tools" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">
+<button class="button button-outline" type="button" data-insert="# ">Main section</button>
+<button class="button button-outline" type="button" data-insert="## ">Chapter / section</button>
+<button class="button button-outline" type="button" data-insert="### ">Subsection</button>
+<button class="button button-outline" type="button" data-insert="> ">Research quotation</button>
+<button class="button button-outline" type="button" data-insert="- ">Bullet point</button>
+<button class="button button-outline" type="button" data-insert="1. ">Numbered point</button>
+<button class="button button-outline" type="button" data-insert="\n---\n">Section divider</button>
+</div>
+<textarea id="newArticleBody" class="manager-edit" rows="22" maxlength="1000000" required placeholder="Write or paste the complete manuscript here. Use the structure buttons to organise chapters and sections. Your full manuscript is saved as entered; do not shorten it."></textarea>
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:8px"><span id="manuscriptWordCount" class="manager-status">0 words</span><span id="manuscriptCharacterCount" class="manager-status">0 characters</span></div>
+<p class="form-help">The editor uses simple writing controls, not HTML or programming. Headings and chapter structure are preserved in the public article. Use one heading per chapter and keep the complete manuscript in this field.</p>
+</label>
 <label class="manager-field">Publication decision<select id="newArticleStatus"><option value="published">Publish publicly on GKE</option><option value="draft">Save as private draft</option></select></label>
 <div class="hero-actions"><button class="button button-gold" id="publishNewArticle" type="submit">Publish article to GKE</button><button class="button button-outline" id="clearNewArticle" type="button">Clear form</button></div>
 <p id="newArticleResult" class="manager-message" role="status" aria-live="polite"></p>
