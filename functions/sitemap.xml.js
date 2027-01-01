@@ -3,7 +3,7 @@ const STATIC_PATHS = [
   "/", "/research", "/research-standards", "/publications",
   "/national-wealth-architecture", "/marketplace", "/platform",
   "/about", "/contact", "/schoolpay-promotion", "/affiliate-promotion",
-  "/business-intelligence", "/affiliate", "/gke-local"
+  "/business-intelligence", "/affiliate", "/gke-local", "/international-business"
 ];
 const EXCLUDED = /(call[- ]for[- ]papers|call[- ]for[- ]proposals|aerc-industrial-policy-growth-africa-call|open research calls|conference|summit|event notice|registration deadline|training for|grant competition|public notice|public warning|regulatory notice|scheduled for|date passed|dates elapsed|webinar|seminar|invitation|vacancy|job opening|sanctions circular|podcast episode)/i;
 const xmlEscape = value => String(value ?? "").replace(/[<>&"']/g, ch => ({
