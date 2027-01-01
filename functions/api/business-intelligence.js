@@ -24,10 +24,42 @@ export async function onRequest({request,env}){
       ["Total assets",["Assets"]],
       ["Total liabilities",["Liabilities"]],
       ["Cash and cash equivalents",["CashAndCashEquivalentsAtCarryingValue"]],
-      ["Operating cash flow",["NetCashProvidedByUsedInOperatingActivities"]]
+      ["Operating cash flow",["NetCashProvidedByUsedInOperatingActivities"]],
+      ["Current assets",["AssetsCurrent"]],
+      ["Current liabilities",["LiabilitiesCurrent"]],
+      ["Stockholders equity",["StockholdersEquity","StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"]]
      ];
      const metrics=definitions.map(([label,tags])=>{for(const tag of tags){const fact=taxonomy[tag];if(!fact)continue;const units=fact.units||{},unitKey=Object.keys(units).find(k=>k==="USD")||Object.keys(units)[0];if(!unitKey)continue;const observations=(units[unitKey]||[]).filter(x=>["10-K","10-Q","20-F","40-F","6-K"].includes(x.form)).sort((a,b)=>(b.filed||"").localeCompare(a.filed||"")).slice(0,8).map(x=>({value:x.val,unit:unitKey,periodEnd:x.end,periodStart:x.start||null,filed:x.filed,form:x.form,fiscalYear:x.fy,fiscalPeriod:x.fp,accession:x.accn,frame:x.frame||null}));return {label,tag,unit:unitKey,observations};}return {label,tag:null,observations:[]};});
-     return json({provider:"U.S. Securities and Exchange Commission EDGAR Company Facts",company:facts.entityName,cik:facts.cik,taxonomies:Object.keys(facts.facts||{}),retrievedAt:new Date().toISOString(),sourceUrl:target,filingSearchUrl:"https://www.sec.gov/edgar/search/",metrics,methodNote:"Primary-source XBRL facts submitted to the SEC by the registrant. Values may be amended or restated. The API does not establish that a filing is audited unless the underlying filing says so. Check the form, accession number, period, units and original filing before interpretation."});
+     const matched=(leftLabel,rightLabel,instant=false)=>{
+      const left=metrics.find(x=>x.label===leftLabel),right=metrics.find(x=>x.label===rightLabel);
+      if(!left||!right||!left.unit||left.unit!==right.unit)return null;
+      const pairs=[];
+      for(const a of left.observations)for(const b of right.observations){
+       if(a.accession!==b.accession||a.periodEnd!==b.periodEnd||(a.periodStart||null)!==(b.periodStart||null))continue;
+       if(instant?(a.periodStart!==null||b.periodStart!==null):(!a.periodStart||!b.periodStart))continue;
+       if(!Number.isFinite(Number(a.value))||!Number.isFinite(Number(b.value))||Number(b.value)===0)continue;
+       pairs.push({a,b});
+      }
+      pairs.sort((x,y)=>(y.a.filed||"").localeCompare(x.a.filed||""));
+      return pairs[0]||null;
+     };
+     const ratio=(label,numerator,denominator,kind,formula)=>{
+      const pair=matched(numerator,denominator,kind==="instant");
+      if(!pair)return null;
+      const raw=Number(pair.a.value)/Number(pair.b.value),value=kind==="percent"?raw*100:raw;
+      if(!Number.isFinite(value))return null;
+      return {label,value,unit:kind==="percent"?"%":"x",periodStart:pair.a.periodStart,periodEnd:pair.a.periodEnd,filed:pair.a.filed,form:pair.a.form,accession:pair.a.accession,formula,numeratorLabel:numerator,denominatorLabel:denominator};
+     };
+     const analysis=[
+      ratio("Net profit margin","Net income / loss","Revenue","percent","Net income ÷ revenue × 100"),
+      ratio("Operating margin","Operating income","Revenue","percent","Operating income ÷ revenue × 100"),
+      ratio("Operating cash flow to net income","Operating cash flow","Net income / loss","multiple","Operating cash flow ÷ net income"),
+      ratio("Liabilities to assets","Total liabilities","Total assets","percent","Total liabilities ÷ total assets × 100","instant"),
+      ratio("Current ratio","Current assets","Current liabilities","instant","Current assets ÷ current liabilities"),
+      ratio("Cash ratio","Cash and cash equivalents","Current liabilities","instant","Cash and cash equivalents ÷ current liabilities"),
+      ratio("Equity to assets","Stockholders equity","Total assets","instant","Stockholders equity ÷ total assets × 100")
+     ].filter(Boolean);
+     return json({provider:"U.S. Securities and Exchange Commission EDGAR Company Facts",company:facts.entityName,cik:facts.cik,taxonomies:Object.keys(facts.facts||{}),retrievedAt:new Date().toISOString(),sourceUrl:target,filingSearchUrl:"https://www.sec.gov/edgar/search/",metrics,analysis,methodNote:"Primary-source XBRL facts submitted to the SEC by the registrant. GKE's computed indicators match source observations from the same SEC accession, reporting period and unit; duration ratios require the same period start and end, while balance-sheet ratios use same-date instant facts. Missing inputs are not estimated. Values may be amended or restated. The API does not establish that a filing is audited unless the underlying filing says so. Check the form, accession number, period, units and original filing before interpretation. These indicators are not a credit rating, audit, solvency opinion or investment recommendation."});
     }
     if(query.length<2)return json({error:"Enter at least two characters of a U.S. company name or ticker."},400);
     const upstream=await fetch("https://www.sec.gov/files/company_tickers.json",{headers});if(!upstream.ok)return json({error:"SEC company directory returned HTTP "+upstream.status+"."},502);
