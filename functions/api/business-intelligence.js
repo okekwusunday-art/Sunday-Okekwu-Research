@@ -9,7 +9,33 @@ const audit=async(env,actor,action,type,entity,details={})=>env.GKE_DB.prepare("
 export async function onRequest({request,env}){
  if(!env.GKE_DB)return json({error:"Business intelligence database is not available."},503);
  if(request.method==="GET"){
-  const u=new URL(request.url),scope=u.searchParams.get("scope")==="admin"?"admin":"public",q=clean(u.searchParams.get("q"),100).toLowerCase(),country=clean(u.searchParams.get("country"),3).toUpperCase(),sector=clean(u.searchParams.get("sector"),100);
+  const u=new URL(request.url),provider=clean(u.searchParams.get("provider"),20).toLowerCase();
+  if(provider==="sec"){
+   const query=clean(u.searchParams.get("q"),100),cik=clean(u.searchParams.get("cik"),10).replace(/\\D/g,"").padStart(10,"0");
+   try{
+    const headers={"accept":"application/json","user-agent":"GKE Knowledge and Innovation Limited (https://sunday-okekwu-research.pages.dev/contact.html)"};
+    if(cik&&cik!=="0000000000"){
+     const target="https://data.sec.gov/api/xbrl/companyfacts/CIK"+cik+".json";
+     const upstream=await fetch(target,{headers});if(!upstream.ok)return json({error:"SEC company facts returned HTTP "+upstream.status+"."},502);
+     const facts=await upstream.json(),taxonomy=facts.facts?.["us-gaap"]||{},definitions=[
+      ["Revenue",["RevenueFromContractWithCustomerExcludingAssessedTax","Revenues","SalesRevenueNet"]],
+      ["Operating income",["OperatingIncomeLoss"]],
+      ["Net income / loss",["NetIncomeLoss","ProfitLoss"]],
+      ["Total assets",["Assets"]],
+      ["Total liabilities",["Liabilities"]],
+      ["Cash and cash equivalents",["CashAndCashEquivalentsAtCarryingValue"]],
+      ["Operating cash flow",["NetCashProvidedByUsedInOperatingActivities"]]
+     ];
+     const metrics=definitions.map(([label,tags])=>{for(const tag of tags){const fact=taxonomy[tag];if(!fact)continue;const units=fact.units||{},unitKey=Object.keys(units).find(k=>k==="USD")||Object.keys(units)[0];if(!unitKey)continue;const observations=(units[unitKey]||[]).filter(x=>["10-K","10-Q","20-F","40-F","6-K"].includes(x.form)).sort((a,b)=>(b.filed||"").localeCompare(a.filed||"")).slice(0,8).map(x=>({value:x.val,unit:unitKey,periodEnd:x.end,periodStart:x.start||null,filed:x.filed,form:x.form,fiscalYear:x.fy,fiscalPeriod:x.fp,accession:x.accn,frame:x.frame||null}));return {label,tag,unit:unitKey,observations};}return {label,tag:null,observations:[]};});
+     return json({provider:"U.S. Securities and Exchange Commission EDGAR Company Facts",company:facts.entityName,cik:facts.cik,taxonomies:Object.keys(facts.facts||{}),retrievedAt:new Date().toISOString(),sourceUrl:target,filingSearchUrl:"https://www.sec.gov/edgar/search/",metrics,methodNote:"Primary-source XBRL facts submitted to the SEC by the registrant. Values may be amended or restated. The API does not establish that a filing is audited unless the underlying filing says so. Check the form, accession number, period, units and original filing before interpretation."});
+    }
+    if(query.length<2)return json({error:"Enter at least two characters of a U.S. company name or ticker."},400);
+    const upstream=await fetch("https://www.sec.gov/files/company_tickers.json",{headers});if(!upstream.ok)return json({error:"SEC company directory returned HTTP "+upstream.status+"."},502);
+    const directory=await upstream.json(),needle=query.toLowerCase(),matches=Object.values(directory).filter(x=>String(x.title||"").toLowerCase().includes(needle)||String(x.ticker||"").toLowerCase()===needle).slice(0,20).map(x=>({name:x.title,ticker:x.ticker,cik:String(x.cik_str).padStart(10,"0"),companyFactsUrl:"/api/business-intelligence?provider=sec&cik="+String(x.cik_str).padStart(10,"0"),secSearchUrl:"https://www.sec.gov/edgar/search/#/q="+encodeURIComponent(x.title)}));
+    return json({provider:"U.S. SEC EDGAR company directory",retrievedAt:new Date().toISOString(),query,count:matches.length,matches,coverageNote:"This live machine-readable connector currently covers SEC registrants, not every private or public company worldwide."});
+   }catch{return json({error:"SEC EDGAR could not be reached. Try again later or open the SEC company search directly."},502);}
+  }
+  const scope=u.searchParams.get("scope")==="admin"?"admin":"public",q=clean(u.searchParams.get("q"),100).toLowerCase(),country=clean(u.searchParams.get("country"),3).toUpperCase(),sector=clean(u.searchParams.get("sector"),100);
   if(scope==="admin"){
    const actor=await getFounder({request,env});if(!actor)return json({error:"Verified Founder sign-in required."},401);
    const [companies,sources,reports]=await Promise.all([
