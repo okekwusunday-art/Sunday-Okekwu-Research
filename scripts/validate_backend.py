@@ -37,6 +37,7 @@ MIGRATIONS = [
     ROOT / "migrations/0030_research_infrastructure.sql",
     ROOT / "migrations/0031_research_review_assignments.sql",
     ROOT / "migrations/0032_global_business_intelligence.sql",
+    ROOT / "migrations/0033_schoolpay_verified_receipt_fees_and_school_bearer.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -59,6 +60,7 @@ REQUIRED_TABLES = {
     "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
     "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
+    "gke_school_service_charge_earnings",
     "gke_business_entities", "gke_business_sources", "gke_business_financial_reports", "gke_business_intelligence_audit",
 }
 
@@ -106,12 +108,13 @@ def main():
         "gke_school_terms": {"school_id", "academic_session", "term_name", "starts_on", "ends_on", "resumes_on"},
         "gke_students": {"school_id", "first_name", "last_name", "student_status"},
         "gke_student_access_codes": {"student_id", "code_hash", "code_hint", "code_status"},
-        "gke_school_payment_orders": {"school_id", "student_id", "provider_reference", "idempotency_key", "order_status"},
+        "gke_school_payment_orders": {"school_id", "student_id", "provider_reference", "idempotency_key", "order_status", "provider_fee_status", "provider_channel", "fee_bearer", "payer_account_id", "term_id", "provider_payload"},
         "gke_student_ledger_entries": {"student_id", "source_type", "debit_minor", "credit_minor", "currency"},
-        "gke_school_bank_accounts": {"school_id", "provider_recipient_code", "verification_status", "is_active"},
+        "gke_school_bank_accounts": {"school_id", "provider_recipient_code", "verification_status", "is_active", "settlement_bank_code", "owner_authorized_at", "owner_authorized_by", "provider_subaccount_id", "paystack_subaccount_status"},
         "gke_schoolpay_parent_access_limits": {"ip_hash", "failed_attempts", "window_started_at", "blocked_until"},
         "gke_school_service_charge_obligations": {"school_id", "student_id", "term_id", "assessed_base_minor", "rate_basis_points", "obligation_minor"},
-        "gke_school_service_charge_receipts": {"school_id", "term_id", "amount_minor", "payer_reference", "receipt_status", "reviewed_by"},
+        "gke_school_service_charge_receipts": {"school_id", "term_id", "amount_minor", "payer_reference", "receipt_status", "reviewed_by", "charge_basis"},
+        "gke_school_service_charge_earnings": {"school_id", "student_id", "term_id", "payment_entry_id", "payment_order_id", "payment_source_reference", "payment_amount_minor", "rate_basis_points", "service_charge_minor", "currency", "verification_source"},
         "gke_affiliate_commissions": {"affiliate_account_id", "school_id", "receipt_id", "commission_rate_basis_points", "commission_base_minor", "commission_minor", "commission_status"},
         "gke_school_service_charge_schedules": {"school_id", "term_id", "first_month_week", "second_month_week", "third_month_week", "created_by", "updated_at"},
         "gke_school_settlements": {"school_id", "gross_amount_minor", "net_amount_minor", "settlement_status"},
@@ -171,6 +174,24 @@ def main():
     remittance_policy = db.execute("SELECT commission_percent,policy_status FROM gke_commission_policies WHERE id='gke-personal-transfer-proposed'").fetchone()
     if not remittance_policy or remittance_policy[0] != "0" or remittance_policy[1] != "draft":
         raise SystemExit("Personal-transfer commission must remain inactive until founder and legal approval")
+    # SchoolPay financial rules: GKE earns 2% only on verified receipts; school bears Paystack fees.
+    schoolpay_api = (ROOT / "functions/api/schoolpay.js").read_text(encoding="utf-8")
+    paystack_api = (ROOT / "functions/api/paystack.js").read_text(encoding="utf-8")
+    parent_api = (ROOT / "functions/api/schoolpay-parent.js").read_text(encoding="utf-8")
+    parent_ui = (ROOT / "assets/js/schoolpay-parent.js").read_text(encoding="utf-8")
+    school_ui = (ROOT / "schoolpay.html").read_text(encoding="utf-8")
+    if "refreshServiceChargeObligation" in schoolpay_api:
+        raise SystemExit("SchoolPay must not calculate GKE's 2% from fee assessments")
+    if "gke_school_service_charge_earnings" not in schoolpay_api or "gke_school_service_charge_earnings" not in paystack_api:
+        raise SystemExit("SchoolPay receipt-based GKE service-charge ledger is missing")
+    if 'bearer:"subaccount"' not in paystack_api or "subaccount:access.provider_recipient_code" not in paystack_api:
+        raise SystemExit("Paystack school-subaccount fee bearer is missing")
+    if "fee_bearer" not in paystack_api or "percentage_charge:0" not in schoolpay_api:
+        raise SystemExit("School settlement must receive 100% of the gross payment before its Paystack processing fee")
+    if "paystackAuthorisation" not in school_ui or "owner_authorized_at" not in schoolpay_api:
+        raise SystemExit("School owner Paystack settlement authorisation is missing")
+    if "collectionStatus:activePaystackRoute" not in parent_api or "type:\"schoolpay\"" not in parent_ui:
+        raise SystemExit("Guardian-authenticated parent checkout is missing")
     # SchoolPay must not contain a payment deadline or automated late-payment enforcement field.
     schoolpay_tables = [name for name in tables if name.startswith("gke_school") or name.startswith("gke_student")]
     for table in schoolpay_tables:
