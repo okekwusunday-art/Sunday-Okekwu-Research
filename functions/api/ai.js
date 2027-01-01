@@ -32,7 +32,7 @@ function reconstructAbstract(index) {
   return words.filter(Boolean).join(" ");
 }
 
-async function retrieveGkeResearch(env, question) {
+async function retrieveGkeResearch(env, question, requestUrl) {
   if (!env.GKE_DB) return [];
   const stop = new Set(["about","after","also","among","been","being","between","could","does","from","have","into","more","most","other","should","some","than","that","their","them","there","these","they","this","those","through","under","using","what","when","where","which","while","with","would","your","explain","please","research","article","articles"]);
   const terms = [...new Set((question.toLowerCase().match(/[a-z0-9]{4,}/g) || []).filter(term => !stop.has(term)))].slice(0, 8);
@@ -40,25 +40,64 @@ async function retrieveGkeResearch(env, question) {
   const clauses = terms.map(() => "(lower(title) LIKE ? OR lower(coalesce(excerpt,'')) LIKE ? OR lower(coalesce(content_html,'')) LIKE ?)");
   const bindings = [];
   for (const term of terms) bindings.push("%" + term + "%", "%" + term + "%", "%" + term + "%");
-  try {
-    const result = await env.GKE_DB.prepare(
-      "SELECT title, excerpt, content_html, slug, original_date, source_platform FROM imported_articles WHERE publication_status = 'published' AND (" +
-      clauses.join(" OR ") +
-      ") ORDER BY CASE WHEN " + terms.map(() => "lower(title) LIKE ?").join(" OR ") +
-      " THEN 0 ELSE 1 END, COALESCE(original_date, published_at) DESC LIMIT 5"
-    ).bind(...bindings, ...terms.map(term => "%" + term + "%")).all();
-    return (result.results || []).map(row => ({
-      title: String(row.title || "Untitled GKE publication"),
-      date: String(row.original_date || ""),
-      slug: String(row.slug || ""),
-      excerpt: cleanText(row.excerpt || ""),
-      content: cleanText(row.content_html || "").slice(0, 2200)
-    })).filter(row => row.title && (row.excerpt || row.content));
-  } catch {
-    return [];
-  }
-}
+  const titleOrder = terms.map(() => "lower(title) LIKE ?").join(" OR ");
+  const importedSql = "SELECT id, title, excerpt, content_html, slug, original_date, 'archive' AS record_source FROM imported_articles WHERE publication_status = 'published' AND (" +
+    clauses.join(" OR ") + ") ORDER BY CASE WHEN " + titleOrder + " THEN 0 ELSE 1 END, COALESCE(original_date, published_at) DESC LIMIT 6";
+  const ownerClauses = terms.map(() => "(lower(title) LIKE ? OR lower(coalesce(summary,'')) LIKE ? OR lower(coalesce(body,'')) LIKE ?)");
+  const ownerSql = "SELECT id, title, summary AS excerpt, body AS content_html, slug, published_at AS original_date, 'centre' AS record_source FROM site_publications WHERE content_type = 'article' AND publication_status = 'published' AND (" +
+    ownerClauses.join(" OR ") + ") ORDER BY CASE WHEN " + terms.map(() => "lower(title) LIKE ?").join(" OR ") + " THEN 0 ELSE 1 END, published_at DESC LIMIT 6";
+  const [importedResult, centreResult] = await Promise.all([
+    env.GKE_DB.prepare(importedSql).bind(...bindings, ...terms.map(term => "%" + term + "%")).all().catch(() => ({ results: [] })),
+    env.GKE_DB.prepare(ownerSql).bind(...bindings, ...terms.map(term => "%" + term + "%")).all().catch(() => ({ results: [] }))
+  ]);
+  const rows = [
+    ...(importedResult.results || []),
+    ...(centreResult.results || [])
+  ].map(row => ({
+    id: String(row.id || ""),
+    title: String(row.title || "Untitled GKE publication"),
+    date: String(row.original_date || ""),
+    slug: String(row.slug || ""),
+    source: row.record_source,
+    url: row.record_source === "centre"
+      ? new URL("/publication.html?id=" + encodeURIComponent(String(row.id || "")), requestUrl).toString()
+      : row.slug ? new URL("/research-archive/" + encodeURIComponent(String(row.slug)), requestUrl).toString() : new URL("/research.html", requestUrl).toString(),
+    excerpt: cleanText(row.excerpt || ""),
+    content: cleanText(row.content_html || "").slice(0, 2400)
+  })).filter(row => row.title && (row.excerpt || row.content));
 
+  // Include the Centre's featured static research paper where the question matches it.
+  try {
+    const featuredUrl = new URL("/national-wealth-architecture.html", requestUrl);
+    const response = await fetch(featuredUrl, { headers: { accept: "text/html" } });
+    if (response.ok) {
+      const html = await response.text();
+      const mainMatch = html.match(/<main\\b[^>]*>([\\s\\S]*?)<\\/main>/i);
+      const titleMatch = html.match(/<title[^>]*>([\\s\\S]*?)<\\/title>/i);
+      const descriptionMatch = html.match(/<meta\\s+name=["']description["']\\s+content=["']([^"']*)["']/i);
+      const mainText = cleanText(mainMatch ? mainMatch[1] : html).slice(0, 2600);
+      const searchable = ((titleMatch && titleMatch[1]) || "") + " " + mainText;
+      if (terms.some(term => searchable.toLowerCase().includes(term))) {
+        rows.push({
+          id: "featured-national-wealth",
+          title: cleanText(titleMatch ? titleMatch[1] : "The Architecture of National Wealth"),
+          date: "2026-12-23",
+          slug: "national-wealth-architecture",
+          source: "featured",
+          url: featuredUrl.toString(),
+          excerpt: cleanText(descriptionMatch ? descriptionMatch[1] : ""),
+          content: mainText
+        });
+      }
+    }
+  } catch {
+    // The database-backed archive remains available if the static featured page cannot be fetched.
+  }
+
+  return [...new Map(rows.map(row => [row.url || row.title, row])).values()]
+    .sort((a, b) => Number(b.title.toLowerCase().includes(terms[0])) - Number(a.title.toLowerCase().includes(terms[0])))
+    .slice(0, 8);
+}
 // OpenAlex provides a public scholarly-works search endpoint. It is not a general
 // web search engine; results are academic metadata and abstracts where available.
 async function retrieveScholarlyResearch(question) {
@@ -304,7 +343,7 @@ export async function onRequestPost(context) {
   }
 
   const [localResearch, scholarlyResearch] = await Promise.all([
-    retrieveGkeResearch(env, question),
+    retrieveGkeResearch(env, question, request.url),
     retrieveScholarlyResearch(question)
   ]);
 
@@ -312,7 +351,7 @@ export async function onRequestPost(context) {
   localResearch.forEach((item, index) => {
     sources.push({
       id: "G" + (index + 1), kind: "GKE publication", title: item.title, year: item.date || "",
-      url: item.slug ? new URL("/research-archive/" + encodeURIComponent(item.slug), request.url).toString() : "",
+      url: item.url || "",
       text: (item.excerpt ? "Summary: " + item.excerpt + "\n" : "") + "Publication extract: " + item.content
     });
   });
@@ -370,7 +409,7 @@ export async function onRequestPost(context) {
 
   if (!generated || !generated.answer) {
     return json({
-      error: "All configured AI providers were unable to complete this request. Check the provider API keys, account access and usage limits. " + (lastProviderError || "")
+      error: "The research assistant could not complete this request. The AI service may be temporarily unavailable or its daily usage allocation may have been reached. " + (lastProviderError || "")
     }, 502);
   }
 
