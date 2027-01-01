@@ -237,10 +237,10 @@ async function generateWithProvider(provider, env, question, instructions, input
 
   if (provider === "gemini") {
     const model = String(env.GEMINI_MODEL || "gemini-3.8-flash").trim();
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(String(env.GEMINI_API_KEY || "").trim());
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent";
     const payload = await providerFetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json", "accept": "application/json" },
+      headers: { "content-type": "application/json", "accept": "application/json", "x-goog-api-key": String(env.GEMINI_API_KEY || "").trim() },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: instructions }] },
         contents: [{ role: "user", parts: [{ text: input }] }],
