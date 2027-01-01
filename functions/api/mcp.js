@@ -22,7 +22,7 @@ const digest = async value => {
 };
 async function authenticate(request, env, permission) {
   if (!env.GKE_DB) return { status: 503, message: "GKE research database unavailable." };
-  const match = (request.headers.get("Authorization") || "").match(/^Bearer\\s+(gke_ai_[A-Za-z0-9_-]{32,100})$/);
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer\s+(gke_ai_[A-Za-z0-9_-]{32,100})$/);
   if (!match) return { status: 401, message: "A valid GKE AI Operator bearer credential is required." };
   const tokenHash = await digest(match[1]);
   const token = await env.GKE_DB.prepare(
@@ -134,7 +134,7 @@ async function callTool(name, args, env, token) {
     ).bind(id).first();
     if (!current) return { toolError: "Publication not found." };
     if (current.publication_status !== "draft") return { toolError: "Only drafts can be revised through the AI Operator. A live or unpublished article requires Founder review." };
-    const combined = String(current.body || "") + "\\n\\n" + appendix;
+    const combined = String(current.body || "") + "\n\n" + appendix;
     if (combined.length > 1000000) return { toolError: "The revised draft would exceed the 1 MB limit." };
     const now = new Date().toISOString(), snapshotId = crypto.randomUUID();
     const snapshot = JSON.stringify({
