@@ -5,7 +5,7 @@
 ## 1. Purpose
 GKE must operate one unified payment, accounting, reconciliation and settlement architecture across four operational domains: Founder administration, SchoolPay, Artisan Services and Marketplace. These are not four independent payment systems. They are role-specific interfaces over shared payment records, provider integrations, a double-entry financial ledger and controlled settlement workflows.
 
-The architecture must support multiple payment channels offered by an approved payment provider, while keeping the provider integration replaceable. Paystack is the currently selected provider for the first integration. No live collection is enabled until production credentials, provider approval, webhook verification and end-to-end tests are complete.
+The architecture must support multiple payment channels offered by an approved payment provider, while keeping the provider integration replaceable. Paystack is the currently selected provider for the first integration. For SchoolPay, each school must expressly authorise its settlement account inside GKE; GKE provisions a Paystack subaccount only after school verification. Transactions use `subaccount` with `bearer: subaccount` and a 0% GKE split, so the school bears Paystack's actual processing fee and receives settlement net of that fee. No live collection is enabled until production credentials, provider approval, webhook verification and end-to-end tests are complete.
 
 ## 2. Role-specific payment views
 
@@ -25,7 +25,7 @@ Each school owner can access only their own school's records:
 - Student-level charges and receipts for tuition, examination fees, uniforms, books and other configured school items.
 - Online payment status and verified offline entries (cash, POS and bank transfer), clearly distinguished by source.
 - Student, class, term and fee-category reconciliation.
-- GKE service charge assessment, amounts received by GKE, outstanding remittances and instalment history.
+- GKE's 2% service charge earned on actual verified student receipts, amounts received by GKE, outstanding remittances and instalment history. Paystack processing fees are borne by the school and are not added to parent checkout.
 - Downloadable receipts and school-level financial reports.
 
 Offline entries must be recorded as manually reported/verified receipts, not falsely labelled as provider-confirmed online transactions. School owners must not see another school's students or accounts.
@@ -65,7 +65,7 @@ Use one auditable state model:
 - disputed
 - dispute won or lost
 
-A provider callback or browser redirect is not, by itself, proof of payment. The backend must verify provider signatures, verify transaction status server-to-server, confirm the amount/currency/reference and expected beneficiary/order, and apply idempotency so duplicate callbacks cannot create duplicate receipts, commissions or ledger entries.
+A provider callback or browser redirect is not, by itself, proof of payment. The backend must verify provider signatures, verify transaction status server-to-server, confirm the amount/currency/reference and expected beneficiary/order, and apply idempotency so duplicate callbacks cannot create duplicate receipts, commissions or ledger entries. For SchoolPay, the verified amount must equal the parent's selected student-account payment; the provider's actual fee is recorded separately from Paystack's verified response and is charged to the school subaccount, not the parent.
 
 Every payment attempt must retain its internal reference, provider reference, domain, entity/order reference, amount in minor units, currency, status, channel, timestamps and reconciliation metadata. Never trust an amount, role, fee or beneficiary supplied only by the browser.
 
@@ -84,11 +84,11 @@ The ledger must separately represent:
 Daily reconciliation compares GKE transaction records with provider transaction exports/webhooks and provider settlement reports. Exceptions must remain visible until resolved. A transaction is not considered settled merely because it is successful at checkout.
 
 ## 5. Existing commercial rules to preserve
-- SchoolPay GKE service charge: **2%** on eligible assessed school fees, according to the approved SchoolPay policy.
-- School affiliate commission: **5% of GKE service-charge amounts actually received**, paid proportionally as school remittances are received and verified. Where the 50% / 30% / 20% school remittance schedule applies, affiliate commission follows those actual receipts proportionally.
+- SchoolPay GKE service charge: **2% of each actual payment received and verified** against the student's consolidated account, including partial instalments. Unpaid assessments do not earn a charge. The school owes this amount separately; it is not added to parent checkout.
+- School affiliate commission: **5% of GKE service-charge amounts actually received**, paid proportionally as school remittances are received and verified. It is not calculated on student payments or assessed fees. Where the 50% / 30% / 20% school remittance schedule applies, affiliate commission follows those actual receipts proportionally.
 - Artisan registration: **₦5,000 one-time**, not per job.
 - Marketplace and other GKE commissions: configurable by domain and transaction type; do not apply one universal rate to schools, artisans and sellers. Any tiered marketplace rates must be confirmed in the approved commercial schedule before activation.
-- Any fee charged to a payer must be displayed before payment and must not be silently deducted from another party's payable balance.
+- Any fee charged to a payer must be displayed before payment and must not be silently deducted from another party's payable balance. For SchoolPay, the parent checkout amount is unchanged: the school bears Paystack's actual processing fee through its Paystack subaccount, while GKE's 2% remains a separate school obligation.
 
 ## 6. Payment channels and provider abstraction
 The interface may present only the channels enabled for the merchant account and approved by the provider (for example, card, bank transfer, USSD or other supported methods). Channel availability is provider-, account-, country- and transaction-dependent; never promise a channel until verified in the live merchant configuration.
@@ -116,4 +116,4 @@ Enforce access in server-side APIs, not only by hiding interface elements. Log f
 8. Go-live: enable each domain independently only after its acceptance tests and provider approval pass. Preserve a global kill switch for new online collections without deleting historical records.
 
 ## 9. Current implementation boundary
-The existing production work includes a Founder payment reporting endpoint/dashboard and initial Paystack book/publication checkout controls. The latest production health check showed Paystack production secrets missing, provider status under review and Nigeria online checkout disabled. SchoolPay online checkout and full Artisan/Marketplace payment lifecycles have not been verified as implemented. This document defines the complete target scope; it is not evidence that these workflows are already live.
+The existing production work includes a Founder payment reporting endpoint/dashboard and initial Paystack book/publication checkout controls. The latest production health check showed Paystack production secrets missing, provider status under review and Nigeria online checkout disabled. The SchoolPay development branch now contains guardian-authenticated parent checkout, school Paystack subaccount onboarding, school-borne provider fees and receipt-based GKE 2% accounting. These changes are not production-verified or live until the branch passes validation, is deployed, and the required Paystack approvals and production secrets are confirmed. Artisan/Marketplace payment lifecycles have not been verified as implemented. This document defines the complete target scope; it is not evidence that these workflows are already live.

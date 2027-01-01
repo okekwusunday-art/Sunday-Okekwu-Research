@@ -40,7 +40,7 @@ jobs:
           parent_api = Path("functions/api/schoolpay-parent.js").read_text(encoding="utf-8")
           parent_js = Path("assets/js/schoolpay-parent.js").read_text(encoding="utf-8")
           sw = Path("service-worker.js").read_text(encoding="utf-8")
-          required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations", "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules")
+          required = ("gke_schools", "gke_school_users", "gke_school_terms", "gke_school_classes", "gke_school_fee_items", "gke_students", "gke_student_access_codes", "gke_student_guardians", "gke_student_fee_assessments", "gke_school_payment_orders", "gke_school_payment_events", "gke_student_ledger_entries", "gke_school_audit_events", "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments", "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations", "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules", "gke_school_service_charge_earnings")
           assert all(name in health for name in required), "Health check omits SchoolPay tables"
           assert "/schoolpay.html" in sw and "/schoolpay-parent.html" in sw and "/offline.html" in sw, "SchoolPay offline shell is incomplete"
           assert "sp-financial-report" in school_page and "data-report-class" in school_js, "SchoolPay class report is missing"
@@ -60,7 +60,16 @@ jobs:
           assert '!termId||!Number.isSafeInteger(amount)' in school_api and 'id="sp-offline-term" required' in school_page, "New school payment entries must carry an academic term"
           assert 'name="contactEmail"' in school_page and 'contactEmail||a.email' in school_api, "School official contact email must be captured when supplied"
           assert "Additional staff invitations are not yet self-service in this pilot." in school_page, "Pilot staff-onboarding limitation must be disclosed"
-          print("PASS SchoolPay owner, class reports, cash receipt and offline-shell checks")
+          paystack_api = Path("functions/api/paystack.js").read_text(encoding="utf-8")
+          admin_schoolpay = Path("functions/api/admin-schoolpay.js").read_text(encoding="utf-8")
+          founder_schoolpay = Path("assets/js/founder-schoolpay.js").read_text(encoding="utf-8")
+          assert "refreshServiceChargeObligation" not in school_api, "GKE 2% must not be assessed on unpaid fees"
+          assert "gke_school_service_charge_earnings" in school_api and "gke_school_service_charge_earnings" in paystack_api, "Verified-receipt GKE service-charge ledger is missing"
+          assert 'bearer:"subaccount"' in paystack_api and "subaccount:access.provider_recipient_code" in paystack_api, "School must bear Paystack processing fees"
+          assert "percentage_charge:0" in school_api and "owner_authorized_at" in school_api, "School subaccount authorisation and full school settlement are missing"
+          assert "type:\"schoolpay\"" in parent_js and "collectionStatus:activePaystackRoute" in parent_api, "Guardian-authenticated parent checkout is missing"
+          assert "schoolAccounts:schoolAccounts.results||[]" in admin_schoolpay and "data-schoolpay-action" in founder_schoolpay, "Founder Paystack settlement controls are missing"
+          print("PASS SchoolPay receipt-based 2%, school-borne Paystack fees, guardian checkout and founder settlement controls")
           PY
       - name: Enforce founder security regression checks
         run: python3 scripts/security_gate.py
@@ -75,9 +84,9 @@ jobs:
           assert "nodejs_compat" in config.get("compatibility_flags", []), "WebAuthn runtime compatibility flag is missing"
           databases = config.get("d1_databases", [])
           assert any(item.get("binding") == "GKE_DB" and item.get("database_name") == "global-knowledge-exchange" for item in databases), "Production GKE_DB binding is missing or incorrect"
-          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql", "0015_account_phone_verification.sql", "0016_schoolpay_core.sql", "0017_schoolpay_settlement_controls.sql", "0018_schoolpay_parent_access_limits.sql", "0019_schoolpay_term_ledger_reporting.sql", "0020_schoolpay_cash_receipt_details.sql", "0021_founder_passkey_google_mfa.sql", "0022_schoolpay_gke_service_charge_ledger.sql", "0023_schoolpay_affiliate_commission_receipts.sql", "0024_founder_additional_device_passkeys.sql", "0025_schoolpay_instalment_collection_weeks.sql"):
+          for name in ("0001_core.sql", "0002_imported_archive.sql", "0003_owner_publications.sql", "0004_identity_and_support.sql", "0005_affiliate_attribution.sql", "0006_admin_recovery_email.sql", "0007_password_reset_tokens.sql", "0008_account_about_yourself.sql", "0009_platform_commission_setting.sql", "0010_founder_email_verification.sql", "0011_paystack_checkout.sql", "0012_publisher_sales_attribution.sql", "0013_affiliate_commission_setting.sql", "0014_gke_global_network_foundation.sql", "0015_account_phone_verification.sql", "0016_schoolpay_core.sql", "0017_schoolpay_settlement_controls.sql", "0018_schoolpay_parent_access_limits.sql", "0019_schoolpay_term_ledger_reporting.sql", "0020_schoolpay_cash_receipt_details.sql", "0021_founder_passkey_google_mfa.sql", "0022_schoolpay_gke_service_charge_ledger.sql", "0023_schoolpay_affiliate_commission_receipts.sql", "0024_founder_additional_device_passkeys.sql", "0025_schoolpay_instalment_collection_weeks.sql", "0026_schoolpay_class_supplementary_remittances.sql", "0027_chatgpt_publishing_tokens.sql", "0028_api_rate_limits.sql", "0029_ai_operator_identity.sql", "0030_research_infrastructure.sql", "0031_research_review_assignments.sql", "0032_global_business_intelligence.sql", "0033_schoolpay_verified_receipt_fees_and_school_bearer.sql"):
               assert Path("migrations", name).is_file(), f"Missing migration: {name}"
-          print("PASS Cloudflare Pages output, production D1 binding and all twenty-five migrations")
+          print("PASS Cloudflare Pages output, production D1 binding and all thirty-three migrations")
           PY
 
       - name: Verify live production backend
