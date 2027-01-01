@@ -24,7 +24,7 @@ jobs:
         run: python3 scripts/validate_backend.py
       - name: Check JavaScript syntax
         run: |
-          for file in assets/js/*.js functions/api/*.js functions/api/articles/*.js; do
+          for file in assets/js/*.js $(find functions -type f -name '*.js' -print); do
             [ -f "$file" ] || continue
             node --input-type=module --check < "$file"
           done
