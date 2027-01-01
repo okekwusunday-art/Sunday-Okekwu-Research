@@ -151,7 +151,7 @@ document.addEventListener('DOMContentLoaded', () => {
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
           link.textContent = String(source.title || 'Open source');
-          const isGke = /^G\\d+/.test(link.textContent);
+          const isGke = /^G\d+/.test(link.textContent);
           link.setAttribute('aria-label', (isGke ? 'GKE publication: ' : 'External research source: ') + link.textContent);
           sources.append(link);
         });
