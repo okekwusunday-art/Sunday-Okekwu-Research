@@ -13,6 +13,13 @@ GKE's founding research publisher is the **Sunday Okekwu Independent Research Ce
 - [About GKE](https://sunday-okekwu-research.pages.dev/about): platform purpose and institutional information.
 - [Complete public sitemap](https://sunday-okekwu-research.pages.dev/sitemap.xml): canonical public page URLs, including individual research articles.
 
+
+## Machine-readable research discovery
+
+- [Public Research Discovery Catalogue](https://sunday-okekwu-research.pages.dev/api/research-discovery): paginated JSON catalogue of published GKE research and books, with citation fields and Schema.org metadata.
+- The catalogue accepts `limit` (1–100), `offset` and optional `q` search parameters. It only returns publications whose status is published.
+- The catalogue's publication status does not imply peer review, external indexing, DOI registration or independent verification. Check each publication's record and references.
+
 ## Main research domains
 
 - Household financial configuration: income, obligations, liquidity, reserves, debt, protection and long-term resilience.
