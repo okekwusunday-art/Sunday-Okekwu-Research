@@ -57,30 +57,19 @@ export async function onRequest({request,env}){
   }
   if(provider==="ngx"){
    const kind=clean(u.searchParams.get("kind"),20).toLowerCase()||"disclosures";
+   if(kind==="compliance")return json({provider:"Nigerian Exchange (NGX) X-Compliance",retrievedAt:new Date().toISOString(),sourceUrl:"https://www.ngxgroup.com/exchange/trade/investor-protection-education/x-compliance-report/",status:"official_manual_source",documents:[],count:0,methodNote:"The public X-Compliance page is available directly from NGX. Automated retrieval from the public page is currently blocked to GKE's server connection, so GKE does not claim to have imported or checked the current PDF. Open the original NGX page and register the relevant report in the Founder source-verification workflow."});
+   const token=env.NGX_MARKET_DATA_TOKEN;
+   if(!token)return json({error:"The official NGX News API connector is prepared but inactive. NGX requires a subscription and an access token. Add the token as the Cloudflare Pages Production secret NGX_MARKET_DATA_TOKEN only after authorising the subscription."},503);
+   const query=clean(u.searchParams.get("q"),120),target=new URL("https://marketdataapiv3.ngxgroup.com/v3/api/news/newsRT.json");
+   target.searchParams.set("_t",token);
+   if(/^[A-Z0-9]{2,16}$/.test(query))target.searchParams.set("s",query.toUpperCase());
    try{
-    if(kind==="compliance"){
-     const target="https://ngxgroup.com/exchange/trade/investor-protection-education/x-compliance-report/";
-     const response=await fetch(target,{headers:{"accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","user-agent":"Mozilla/5.0 (compatible; GKEResearchBot/1.0; +https://sunday-okekwu-research.pages.dev/)","referer":"https://ngxgroup.com/"}});if(!response.ok)return json({error:"NGX X-Compliance page returned HTTP "+response.status+"."},502);
-     const html=await response.text(),links=[];const re=/<a\b[^>]*href=["']([^"']+\.pdf(?:\?[^"']*)?)["'][^>]*>([\s\S]*?)<\/a>/gi;let m;
-     while((m=re.exec(html))!==null){const href=m[1].startsWith("http")?m[1]:new URL(m[1],target).toString(),title=m[2].replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&#8217;|&#x2019;/g,"’").replace(/\s+/g," ").trim();if(/ngxgroup\.com|doclib\.ngxgroup\.com/i.test(href))links.push({title:title||"NGX X-Compliance document",url:href,sourceType:"stock_exchange"});}
-     return json({provider:"Nigerian Exchange (NGX) X-Compliance",retrievedAt:new Date().toISOString(),sourceUrl:target,count:links.length,documents:links,methodNote:"Official NGX compliance publication. The Exchange states that it does not guarantee accuracy or completeness. Preserve the original PDF and publication date; treat filing status and enforcement entries as exchange-reported information, not GKE's independent legal conclusion."});
-    }
-    const query=clean(u.searchParams.get("q"),160).toLowerCase();
-    if(query.length<2)return json({error:"Enter at least two characters of an NGX-listed company or disclosure title."},400);
-    const target="https://ngxgroup.com/exchange/data/corporate-disclosures/";
-    const response=await fetch(target,{headers:{"accept":"text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8","user-agent":"Mozilla/5.0 (compatible; GKEResearchBot/1.0; +https://sunday-okekwu-research.pages.dev/)","referer":"https://ngxgroup.com/"}});if(!response.ok)return json({error:"NGX corporate disclosures returned HTTP "+response.status+"."},502);
-    const html=await response.text(),rows=[],tr=/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;let m;
-    const decode=s=>s.replace(/<[^>]*>/g," ").replace(/&amp;/g,"&").replace(/&#8217;|&#x2019;/g,"’").replace(/&nbsp;/g," ").replace(/&#\d+;/g," ").replace(/\s+/g," ").trim();
-    while((m=tr.exec(html))!==null){
-     const row=m[1],anchors=[...row.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)];
-     if(anchors.length<2)continue;
-     const company=decode(anchors[0][2]),companyUrl=new URL(anchors[0][1],target).toString(),documentTitle=decode(anchors[1][2]),documentUrl=new URL(anchors[1][1],target).toString();
-     if(!/doclib\.ngxgroup\.com|\.pdf(?:$|\?)/i.test(documentUrl))continue;
-     const cells=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)],submitted=cells.length?decode(cells[cells.length-1][1]):"";
-     if((company+" "+documentTitle).toLowerCase().includes(query))rows.push({company,companyUrl,documentTitle,documentUrl,submittedAt:submitted,sourceType:"stock_exchange"});
-    }
-    return json({provider:"Nigerian Exchange (NGX) official Corporate Disclosures",retrievedAt:new Date().toISOString(),query,sourceUrl:target,count:rows.length,records:rows.slice(0,100),coverageNote:"Live records retrieved from the public NGX Corporate Disclosures page. The source page currently exposes a finite rendered table, so this is not a complete historical archive or a guaranteed real-time API. Verify the issuer and original PDF before recording any financial fact.",methodNote:"NGX hosts issuer-submitted announcements and reports. Hosting by an exchange does not mean the Exchange has independently audited or endorsed every statement in the document."});
-   }catch(error){return json({error:"NGX retrieval failed: "+clean(error?.message||"upstream error",220)},502);}
+    const response=await fetch(target.toString(),{headers:{accept:"application/json"}});
+    if(!response.ok)return json({error:"NGX Market Data API returned HTTP "+response.status+". Confirm that the subscription includes News and Corporate Actions and that the token is valid."},response.status===401||response.status===403?503:502);
+    const raw=await response.json(),items=Array.isArray(raw)?raw:(Array.isArray(raw?.data)?raw.data:Array.isArray(raw?.Data)?raw.Data:[]);
+    const needle=query.toLowerCase(),records=items.filter(x=>!needle||/^[A-Z0-9]{2,16}$/.test(query)||[x.Security,x.Title,x.NewsText,x.Firm].some(v=>String(v||"").toLowerCase().includes(needle))).slice(0,100).map(x=>({newsItem:x.NewsItem??null,security:clean(x.Security,40),type:clean(x.Type,30),title:clean(x.Title,500),url:/^https:\/\//i.test(x.Url||"")?x.Url:"",status:clean(x.Status,30),releaseTime:x.ReleaseTime||null,releaseDate:x.ReleaseDate||null,firm:clean(x.Firm,120),newsText:clean(x.NewsText,5000),sourceType:"stock_exchange"}));
+    return json({provider:"NGX Market Data API · News",retrievedAt:new Date().toISOString(),query,count:records.length,records,sourceUrl:"https://marketdataapiv3.ngxgroup.com/portal/Home/Documentation",methodNote:"Official NGX News API feed. News text is an exchange-distributed disclosure or market notice, not automatically an audited financial statement. Preserve the original notice, issuer, security, release timestamp and document link. Do not convert narrative news into audited financial facts without the underlying financial statement."});
+   }catch{return json({error:"NGX News API could not be reached or returned an unreadable response. Retry later."},502);}
   }
   if(provider==="gdelt"){
    const query=clean(u.searchParams.get("q"),180),timespan=clean(u.searchParams.get("timespan"),8);
