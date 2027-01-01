@@ -30,6 +30,13 @@ MIGRATIONS = [
     ROOT / "migrations/0023_schoolpay_affiliate_commission_receipts.sql",
     ROOT / "migrations/0024_founder_additional_device_passkeys.sql",
     ROOT / "migrations/0025_schoolpay_instalment_collection_weeks.sql",
+    ROOT / "migrations/0026_schoolpay_class_supplementary_remittances.sql",
+    ROOT / "migrations/0027_chatgpt_publishing_tokens.sql",
+    ROOT / "migrations/0028_api_rate_limits.sql",
+    ROOT / "migrations/0029_ai_operator_identity.sql",
+    ROOT / "migrations/0030_research_infrastructure.sql",
+    ROOT / "migrations/0031_research_review_assignments.sql",
+    ROOT / "migrations/0032_global_business_intelligence.sql",
 ]
 
 REQUIRED_TABLES = {
@@ -52,6 +59,7 @@ REQUIRED_TABLES = {
     "gke_school_bank_accounts", "gke_school_settlements", "gke_school_disputes", "gke_school_fee_adjustments",
     "gke_schoolpay_parent_access_limits", "gke_school_service_charge_obligations",
     "gke_school_service_charge_receipts", "gke_affiliate_commissions", "gke_school_service_charge_schedules",
+    "gke_business_entities", "gke_business_sources", "gke_business_financial_reports", "gke_business_intelligence_audit",
 }
 
 def main():
@@ -107,6 +115,10 @@ def main():
         "gke_affiliate_commissions": {"affiliate_account_id", "school_id", "receipt_id", "commission_rate_basis_points", "commission_base_minor", "commission_minor", "commission_status"},
         "gke_school_service_charge_schedules": {"school_id", "term_id", "first_month_week", "second_month_week", "third_month_week", "created_by", "updated_at"},
         "gke_school_settlements": {"school_id", "gross_amount_minor", "net_amount_minor", "settlement_status"},
+        "gke_business_entities": {"id", "legal_name", "country_code", "industry_sector", "lei", "created_by_account_id"},
+        "gke_business_sources": {"id", "entity_id", "source_type", "publisher_name", "document_title", "source_url", "verification_status", "verified_by_account_id"},
+        "gke_business_financial_reports": {"id", "entity_id", "source_id", "metric_code", "metric_label", "value_numeric", "currency_code", "audit_status", "report_status", "published_at_gke"},
+        "gke_business_intelligence_audit": {"id", "actor_account_id", "action", "entity_type", "entity_id", "details_json"},
     }
     for table, expected in expected_columns.items():
         actual = {row[1] for row in db.execute(f"PRAGMA table_info({table})")}
@@ -132,7 +144,8 @@ def main():
         "sales endpoint assurance": "getFounder(ctx)" in sales_admin_source,
         "consolidated payments endpoint assurance": "getFounder(ctx)" in payments_admin_source,
         "browser Google Identity Services": "google.accounts.id.initialize" in founder_ui_source and "google.accounts.id.renderButton" in founder_ui_source,
-        "Founder UI has no mandatory WebAuthn ceremony": "navigator.credentials.get" not in founder_ui_source and "navigator.credentials.create" not in founder_ui_source,
+        "Founder passkey ceremony required before Google sign-in": "navigator.credentials.get({publicKey:preparePublicKey(setup.options,false)})" in founder_ui_source and "founderPasskeyButton" in founder_ui_source and "if(!status.registered)" in founder_ui_source,
+        "Backup passkey registration supported": "navigator.credentials.create({publicKey:preparePublicKey(setup.options,true)})" in founder_ui_source and "founderPasskey-register-verify" not in founder_ui_source,
     }
     failed_security = [name for name, passed in security_requirements.items() if not passed]
     if failed_security:
