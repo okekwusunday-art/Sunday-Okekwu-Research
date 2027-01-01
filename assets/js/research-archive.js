@@ -36,13 +36,13 @@
  function card(a,index,total){
   const article=document.createElement('article');article.className='research-card';
   const stable=String(a.id||a.slug||index).replace(/[^a-zA-Z0-9_-]/g,'-');article.id='research-'+stable;
-  const nav=document.createElement('div');nav.className='archive-reading-navigation';
-  const back=document.createElement('a');back.href='/research.html#published-archive';back.textContent='← Back to research library';nav.append(back);
-  article.append(nav);
-  const date=document.createElement('small');
+  const date=document.createElement('div');date.className='research-record-meta';
   const rawDate=a.originalDate||a.publishedAt||a.createdAt||'';
   const parsedDate=rawDate?new Date(rawDate):null;
-  date.textContent=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)+(a.author?' · '+a.author:'');
+  const dateLabel=(parsedDate&&!Number.isNaN(parsedDate.getTime())?parsedDate.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):rawDate)||'Date not supplied';
+  const datePart=document.createElement('span');datePart.textContent=dateLabel;date.append(datePart);
+  const typePart=document.createElement('span');typePart.textContent=a.source==='publication'?'GKE research publication':'Research archive';date.append(typePart);
+  if(a.author){const authorPart=document.createElement('span');authorPart.textContent=a.author;date.append(authorPart);}
   const title=document.createElement('h3');
   const publicPath=a.source==='publication'?'/publication.html?id='+encodeURIComponent(a.id):((a.sourcePlatform==='wordpress.com'||a.sourcePlatform==='wordpress')&&a.slug?'/research-archive/'+encodeURIComponent(a.slug):(a.slug?'/research-archive/'+encodeURIComponent(a.slug):(typeof a.url==='string'&&/^https?:\/\//i.test(a.url)?a.url:'')));
   if(publicPath){const link=document.createElement('a');link.href=publicPath;link.textContent=a.title||'Untitled research';link.className='archive-article-title';link.setAttribute('aria-label','Read full article: '+(a.title||'Untitled research'));title.append(link);}
@@ -91,7 +91,7 @@
   input.addEventListener('input',()=>{searchTerm=input.value;currentPage=1;render();updateAddress(1);const fresh=root.querySelector('#research-archive-search');if(fresh){fresh.focus();fresh.setSelectionRange(searchTerm.length,searchTerm.length);}});
   search.append(label,input);root.append(search);
   if(!visible.length){const p=document.createElement('p');p.className='archive-empty-state';p.textContent='No articles match this search. Try another keyword or select All research.';root.append(p);return;}
-  slice.forEach((a,i)=>root.append(card(a,start+i,visible.length)));
+  const records=document.createElement('div');records.className='research-record-list';slice.forEach((a,i)=>records.append(card(a,start+i,visible.length)));root.append(records);
   root.append(pagination(currentPage,pages,start+1,Math.min(start+PAGE_SIZE,visible.length),visible.length));
  }
  async function getPage(page){
