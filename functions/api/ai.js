@@ -216,7 +216,7 @@ function providerCitations(provider, payload) {
 
 async function generateWithProvider(provider, env, question, instructions, input, selected) {
   if (provider === "openai") {
-    const apiKey = String(env.OPENAI_API_KEY || "").trim().replace(/^Bearer\\s+/i, "");
+    const apiKey = String(env.OPENAI_API_KEY || "").trim().replace(/^Bearer\s+/i, "");
     const payload = await providerFetch("https://api.openai.com/v1/responses", {
       method: "POST",
       headers: { "authorization": "Bearer " + apiKey, "content-type": "application/json", "accept": "application/json" },
@@ -271,7 +271,7 @@ async function generateWithProvider(provider, env, question, instructions, input
     })
   });
   const answer = (payload.content || []).filter(block => block.type === "text")
-    .map(block => block.text || "").join("\\n\\n").trim();
+    .map(block => block.text || "").join("\n\n").trim();
   return { answer, citations: providerCitations("claude", payload), model, provider: "Anthropic Claude" };
 }
 
