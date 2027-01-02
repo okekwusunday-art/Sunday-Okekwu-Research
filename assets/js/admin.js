@@ -37,7 +37,7 @@ $("affiliateCommissionForm").addEventListener("submit",async e=>{e.preventDefaul
 const bufferToB64url=value=>{const bytes=new Uint8Array(value);let raw="";for(const byte of bytes)raw+=String.fromCharCode(byte);return btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");};
 const preparePublicKey=(options,registration)=>{const publicKey={...options,challenge:b64urlToBuffer(options.challenge)};if(registration){publicKey.user={...options.user,id:b64urlToBuffer(options.user.id)};publicKey.excludeCredentials=(options.excludeCredentials||[]).map(item=>({...item,id:b64urlToBuffer(item.id)}));}else if(Array.isArray(options.allowCredentials)&&options.allowCredentials.length){publicKey.allowCredentials=options.allowCredentials.map(item=>({...item,id:b64urlToBuffer(item.id)}));}else{delete publicKey.allowCredentials;}return publicKey;};
 const serializeCredential=credential=>{const response={clientDataJSON:bufferToB64url(credential.response.clientDataJSON)};const transports=credential.response.getTransports?.()||[];if(transports.length)response.transports=transports;if(credential.response.attestationObject)response.attestationObject=bufferToB64url(credential.response.attestationObject);if(credential.response.authenticatorData)response.authenticatorData=bufferToB64url(credential.response.authenticatorData);if(credential.response.signature)response.signature=bufferToB64url(credential.response.signature);if(credential.response.userHandle)response.userHandle=bufferToB64url(credential.response.userHandle);return {id:credential.id,rawId:bufferToB64url(credential.rawId),type:credential.type,response,clientExtensionResults:credential.getClientExtensionResults(),authenticatorAttachment:credential.authenticatorAttachment};};
-async function initializeGoogle(){
+async function initializeGoogle(recoverPasskey=false){
  const config=await api("/api/auth?action=google-config");
  if(!config.clientId||!config.nonce)throw Error("Google sign-in configuration is incomplete. Check the Cloudflare Production Google Client ID.");
  await new Promise((resolve,reject)=>{if(window.google&&google.accounts&&google.accounts.id){resolve();return;}const script=document.createElement("script");script.src="https://accounts.google.com/gsi/client";script.async=true;script.defer=true;script.onload=resolve;script.onerror=()=>reject(Error("Google sign-in could not load. Check your internet connection."));document.head.appendChild(script);});
@@ -45,7 +45,7 @@ async function initializeGoogle(){
  google.accounts.id.initialize({client_id:config.clientId,nonce:config.nonce,callback:async response=>{
   const loginPanel=$("loginPanel"),message=loginPanel&&!loginPanel.hidden?$("loginMessage"):$("bootstrapMessage");
   if(message)message.textContent="Verifying your authorised Google identity…";
-  try{await api("/api/auth?action=google-credential","POST",{credential:response.credential,nonce:config.nonce});if(message)message.textContent="Google identity verified. Opening Founder Control Centre…";location.reload();}
+  try{const result=await api("/api/auth?action=google-credential","POST",{credential:response.credential,nonce:config.nonce,recoverPasskey});if(recoverPasskey){if(!window.PublicKeyCredential||!navigator.credentials?.create)throw Error("This browser cannot register a passkey. Use Chrome with Windows Hello enabled.");message.textContent="Google verified. Create your replacement Windows Hello passkey…";const credential=await navigator.credentials.create({publicKey:preparePublicKey(result.options,true)});if(!credential)throw Error("Passkey registration was cancelled. Start recovery again.");const saved=await api("/api/auth?action=founder-passkey-register-verify","POST",{credential:serializeCredential(credential)});message.textContent=saved.message||"Replacement passkey registered. Reloading Founder sign-in…";setTimeout(()=>location.reload(),900);return;}if(message)message.textContent="Google identity verified. Opening Founder Control Centre…";location.reload();}
   catch(error){if(message)message.textContent=error.message;}
  }});
  const opts={theme:"outline",size:"large",shape:"rectangular",text:"continue_with",width:320};
@@ -53,6 +53,13 @@ async function initializeGoogle(){
  if(loginTarget&&!loginTarget.hidden)google.accounts.id.renderButton(loginTarget,opts);
  if(!bootstrapTarget&&!loginTarget)throw Error("The Google sign-in area is missing from the Founder page. Please refresh and try again.");
 }
+async function beginFounderRecovery(){
+ const button=$("founderPasskeyRecoveryButton"),message=$("passkeyMessage");
+ button.disabled=true;message.textContent="Verify your authorised Founder Google account to register a replacement passkey."; 
+ try{$("googleLoginButton").hidden=false;await initializeGoogle(true);}
+ catch(error){message.textContent=error.message;button.disabled=false;}
+}
+$("founderPasskeyRecoveryButton").addEventListener("click",beginFounderRecovery);
 async function beginFounderPasskey(){
  const button=$("founderPasskeyButton"),message=$("passkeyMessage");button.disabled=true;message.textContent="Preparing your registered Founder passkey…";
  try{
@@ -91,5 +98,6 @@ $("logoutButton").addEventListener("click",async()=>{await api("/api/auth?action
   const status=await api("/api/auth?action=founder-passkey-status");
   if(!status.registered){$("passkeyMessage").textContent="No Founder passkey is registered. Google-only Founder access is disabled; secure recovery is required.";return;}
   $("founderPasskeyButton").hidden=false;
+  $("founderPasskeyRecoveryButton").hidden=false;
  }
 }).catch(e=>{const login=$("loginMessage"),bootstrap=$("bootstrapMessage");if(login)login.textContent=e.message;if(bootstrap)bootstrap.textContent=e.message;});})();
