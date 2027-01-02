@@ -147,7 +147,8 @@ def main():
         "sales endpoint assurance": "getFounder(ctx)" in sales_admin_source,
         "consolidated payments endpoint assurance": "getFounder(ctx)" in payments_admin_source,
         "browser Google Identity Services": "google.accounts.id.initialize" in founder_ui_source and "google.accounts.id.renderButton" in founder_ui_source,
-        "Founder passkey ceremony prefers a device or synced-phone authenticator before Google sign-in": 'publicKey.hints=["client-device","hybrid"]' in founder_ui_source and "navigator.credentials.get({publicKey})" in founder_ui_source and "founderPasskeyButton" in founder_ui_source and "if(!status.registered)" in founder_ui_source,
+        "Founder passkey ceremony supports available authenticators before Google sign-in": 'publicKey.timeout=120000' in founder_ui_source and 'publicKey.hints=["client-device","hybrid"]' not in founder_ui_source and "navigator.credentials.get({publicKey})" in founder_ui_source and "founderPasskeyButton" in founder_ui_source and "if(!status.registered)" in founder_ui_source,
+        "Founder recovery permits a replacement authenticator without excluding the old credential": "makeRegistration(ctx,account,{recovery:true})" in auth_source and "excludeCredentials:recovery?[]:" in auth_source,
         "Backup passkey registration supported": "navigator.credentials.create({publicKey:preparePublicKey(setup.options,true)})" in founder_ui_source and "founder-passkey-register-verify" in founder_ui_source,
     }
     failed_security = [name for name, passed in security_requirements.items() if not passed]
