@@ -6,6 +6,15 @@ const digest=async s=>{const b=await crypto.subtle.digest("SHA-256",enc.encode(s
 const cookie=r=>(r.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith("gke_session="))?.slice(12)||"";
 const clean=(v,n=120)=>String(v??"").trim().slice(0,n);
 const id=()=>crypto.randomUUID();
+async function decryptSchoolAccount(value,secret,schoolId){
+ const raw=Uint8Array.from(atob(secret.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-secret.length%4)%4)),x=>x.charCodeAt(0));
+ if(raw.length!==32)throw new Error("Invalid encryption key.");
+ const encoded=String(value||""),bytes=Uint8Array.from(atob(encoded.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-encoded.length%4)%4)),x=>x.charCodeAt(0));
+ const key=await crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["decrypt"]);
+ const plain=await crypto.subtle.decrypt({name:"AES-GCM",iv:bytes.slice(0,12),additionalData:enc.encode(schoolId)},key,bytes.slice(12));
+ return new TextDecoder().decode(plain);
+}
+
 async function currentAccount(ctx){
  const token=cookie(ctx.request);if(!token)return null;
  const hash=await digest(token);
@@ -61,8 +70,11 @@ export async function onRequest(ctx){
  const totals={};
  for(const row of ledgerTotals.results||[]){const net=Number(row.balance_minor||0);totals[row.currency]={assessedMinor:Number(row.assessed_minor||0),paidAndCreditedMinor:Number(row.credited_minor||0),balanceMinor:Math.max(0,net),creditBalanceMinor:Math.max(0,-net)};}
  const activePaystackRoute=await env.GKE_DB.prepare("SELECT ba.id FROM gke_schools s JOIN gke_school_bank_accounts ba ON ba.school_id=s.id WHERE s.id=? AND s.verification_status='verified' AND s.operating_status='active' AND ba.provider_name='paystack' AND ba.is_active=1 AND ba.verification_status='verified' AND ba.paystack_subaccount_status='verified' AND ba.provider_recipient_code IS NOT NULL LIMIT 1").bind(access.school_id).first();
+ const directTransferRow=await env.GKE_DB.prepare("SELECT bank_name,encrypted_account_reference,account_name,currency,verification_status FROM gke_school_payment_accounts WHERE school_id=? AND account_purpose='direct_transfer' ORDER BY created_at DESC LIMIT 1").bind(access.school_id).first();
+ let directTransferAccount=null;
+ if(directTransferRow?.verification_status==="verified"&&env.GKE_SCHOOLPAY_ENCRYPTION_KEY){try{directTransferAccount={bankName:directTransferRow.bank_name,accountName:directTransferRow.account_name,accountNumber:await decryptSchoolAccount(directTransferRow.encrypted_account_reference,String(env.GKE_SCHOOLPAY_ENCRYPTION_KEY),access.school_id),currency:directTransferRow.currency,studentPaymentReference:code};}catch{}}
  const eventId=id();
  await env.GKE_DB.prepare("INSERT INTO gke_school_audit_events(id,school_id,actor_account_id,event_type,entity_type,entity_id,metadata_json) VALUES(?,?,?,'parent_statement_accessed','student',?,?)").bind(eventId,access.school_id,account.id,access.student_id,JSON.stringify({accessMethod:"verified_guardian_account"})).run();
  const ledgerRows=ledger.results||[],ledgerHasMore=ledgerRows.length>250;
- return json({ok:true,student:{firstName:access.first_name,lastName:access.last_name,otherNames:access.other_names,className:access.class_name,campusName:access.campus_name,status:access.student_status},school:{name:access.school_name,schoolCode:access.school_code},terms:terms.results||[],termBalances:(termBalances.results||[]).map(x=>({...x,balance_minor:Math.max(0,Number(x.balance_minor||0))})),assessments:assessments.results||[],ledger:ledgerRows.slice(0,250),totals,ledgerOffset,ledgerHasMore,collectionStatus:activePaystackRoute?"enabled":"not_enabled",message:activePaystackRoute?"School-approved online collection is available. The parent pays the exact amount selected; the school bears Paystack's actual processing fee and GKE's 2% remains separate.":"This is a read-only statement until the school completes GKE verification and its Paystack subaccount is provider-verified."});
+ return json({ok:true,student:{firstName:access.first_name,lastName:access.last_name,otherNames:access.other_names,className:access.class_name,campusName:access.campus_name,status:access.student_status},school:{name:access.school_name,schoolCode:access.school_code},terms:terms.results||[],termBalances:(termBalances.results||[]).map(x=>({...x,balance_minor:Math.max(0,Number(x.balance_minor||0))})),assessments:assessments.results||[],ledger:ledgerRows.slice(0,250),totals,ledgerOffset,ledgerHasMore,collectionStatus:activePaystackRoute?"enabled":"not_enabled",directTransferAccount,message:activePaystackRoute?"School-approved online collection is available. The parent pays the exact amount selected; the school bears Paystack's actual processing fee and GKE's 2% remains separate.":"This is a read-only statement until the school completes GKE verification and its Paystack subaccount is provider-verified."});
 }
