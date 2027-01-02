@@ -353,8 +353,9 @@ if(bulkForm)bulkForm.addEventListener("submit",async e=>{
  function update(){
   let passed=0;
   required.forEach(name=>{const ok=validField(name),row=panel.querySelector('[data-check="'+name+'"]');if(!row)return;row.classList.toggle("is-valid",ok);row.classList.toggle("is-invalid",!!form.elements[name].value&&!ok);row.querySelector(".sp-check-icon").textContent=ok?"✓":(form.elements[name].value?"!":"○");if(ok)passed++;});
-  const consent=form.elements.registrationConsent?.checked===true && form.elements.agreementAcceptance?.checked===true,consentRow=panel.querySelector('[data-check="registrationConsent"]');
-  if(consentRow){consentRow.classList.toggle("is-valid",consent);consentRow.querySelector(".sp-check-icon").textContent=consent?"✓":"○";}
+  const registrationConsent=form.elements.registrationConsent?.checked===true,agreementConsent=form.elements.agreementAcceptance?.checked===true,consent=registrationConsent&&agreementConsent,consentRow=panel.querySelector('[data-check="registrationConsent"]'),agreementRow=panel.querySelector('[data-check="agreementAcceptance"]');
+  if(consentRow){consentRow.classList.toggle("is-valid",registrationConsent);consentRow.querySelector(".sp-check-icon").textContent=registrationConsent?"✓":"○";}
+  if(agreementRow){agreementRow.classList.toggle("is-valid",agreementConsent);agreementRow.querySelector(".sp-check-icon").textContent=agreementConsent?"✓":"○";}
   const summary=document.querySelector("#sp-registration-completion"),complete=passed===required.length&&consent;
   summary.textContent=complete?"✓ Required details and owner consent are complete. External verification is still required.":passed+" of "+required.length+" required details passed; "+(consent?"owner consent supplied.":"final owner consent is still required.");
   summary.className=complete?"sp-registration-complete":"sp-registration-pending";
