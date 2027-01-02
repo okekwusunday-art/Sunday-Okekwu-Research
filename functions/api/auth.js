@@ -135,6 +135,7 @@ if(action==="founder-passkey-register-verify"){
  const flowId=readCookie(request,founderFlowCookie),credential=b.credential;
  if(!flowId||!credential)return json({error:"The registration session has expired. Start again with Google."},400);
  const flow=await env.GKE_DB.prepare("SELECT * FROM founder_auth_flows WHERE id=? AND purpose='register' AND consumed_at IS NULL AND expires_at>strftime('%Y-%m-%dT%H:%M:%fZ','now')").bind(flowId).first();
+ if(flow?.registration_mode==="recovery"&&readCookie(request,founderFlowCookie)!==flowId)return json({error:"Founder recovery verification expired. Verify Google again."},403);
  if(!flow)return json({error:"The passkey registration challenge expired. Start again."},403);
  if(flow.registration_mode==="additional"){const current=await session(ctx);if(!current||Number(current.founder_mfa_verified)!==1||current.id!==flow.account_id||!current.roles.some(r=>["owner","administrator"].includes(r)))return json({error:"Your verified Founder session is required to add another passkey. Sign in again and restart registration."},403);}
  let verification;try{verification=await verifyRegistrationResponse({response:credential,expectedChallenge:flow.challenge,expectedOrigin:flow.origin,expectedRPID:flow.rp_id,requireUserVerification:true});}catch{return json({error:"This device passkey could not be registered. Check that Windows Hello is set up on this laptop, then try again."},403);}
@@ -142,7 +143,7 @@ if(action==="founder-passkey-register-verify"){
  const c=verification.registrationInfo.credential;
  try{await env.GKE_DB.prepare("INSERT INTO founder_passkeys(id,account_id,credential_id,credential_public_key,sign_count,transports,device_type,backed_up) VALUES(?,?,?,?,?,?,?,?)").bind(id(),flow.account_id,c.id,b64(c.publicKey),Number(c.counter||0),JSON.stringify(c.transports||[]),String(verification.registrationInfo.credentialDeviceType||"unknown"),verification.registrationInfo.credentialBackedUp?1:0).run();}catch{return json({error:"This passkey may already be registered. Return to sign-in and try it."},409);}
  await env.GKE_DB.prepare("UPDATE founder_auth_flows SET consumed_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND consumed_at IS NULL").bind(flowId).run();
- return json({ok:true,message:"Android passkey registered. Your next sign-in will require this passkey followed by Google."},200,{"set-cookie":clearFlowCookie});
+ return json({ok:true,message:"Replacement device passkey registered. Your next sign-in will require this passkey followed by Google."},200,{"set-cookie":clearFlowCookie});
 }
 if(action==="google-credential"){
  const credential=String(b.credential||""),nonce=String(b.nonce||""),cookieNonce=readCookie(request,"gke_google_nonce");
@@ -167,6 +168,11 @@ if(action==="google-credential"){
  if(account.auth_subject!=="google:"+identity.sub)await env.GKE_DB.prepare("UPDATE accounts SET auth_subject=?,email_verified_at=COALESCE(email_verified_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").bind("google:"+identity.sub,account.id).run();
  const adminRole=await env.GKE_DB.prepare("SELECT 1 AS ok FROM account_roles WHERE account_id=? AND role IN ('owner','administrator') LIMIT 1").bind(account.id).first();
  if(!adminRole)return json({error:"This Google account is not authorised for Founder Control Centre access."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
+ if(b.recoverPasskey===true){
+  const setup=await makeRegistration(ctx,account);
+  await env.GKE_DB.prepare("UPDATE founder_auth_flows SET registration_mode='recovery' WHERE id=? AND purpose='register'").bind(setup.flowId).run();
+  return json({ok:true,recovery:true,options:setup.options,message:"Google identity verified. Register a replacement device passkey to complete recovery."},200,{"set-cookie":[flowCookie(setup.flowId),"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"]});
+ }
  const passkeyCount=await env.GKE_DB.prepare("SELECT COUNT(*) AS n FROM founder_passkeys WHERE account_id=?").bind(account.id).first();
  if(Number(passkeyCount?.n||0)<1)return json({error:"No Founder passkey is registered. Google-only Founder access is disabled; secure passkey recovery is required."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
  if(!await consumePasskeyVerification(ctx,account.id))return json({error:"Verify the registered Founder passkey before continuing with Google sign-in. The passkey check expires after five minutes."},403,{"set-cookie":"gke_google_nonce=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0"});
