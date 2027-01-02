@@ -58,6 +58,7 @@
  <div id="sp-gke-beneficiary-details" class="sp-section" aria-live="polite"><strong>GKE-designated receiving account</strong><p class="sp-muted">The approved receiving account is supplied securely by GKE to authorised school owners and administrators. If the account details are not visible here, do not transfer; contact GKE support for confirmation.</p></div>
  <form id="sp-gke-remittance-form" class="sp-form">
   <label>Academic term<select id="sp-gke-remittance-term" name="termId" required><option value="">Choose term</option></select></label>
+  <label>Allocate payment to instalment<select id="sp-gke-remittance-instalment" name="instalmentNumber" required><option value="">Choose instalment</option><option value="1">Instalment 1 · 50%</option><option value="2">Instalment 2 · 30%</option><option value="3">Instalment 3 · 20%</option></select></label>
   <label>Supplementary amount transferred to GKE (NGN)<input name="amountNaira" type="number" min="0.01" step="0.01" required placeholder="Enter the additional amount paid"></label>
   <label>Allocate this supplementary payment to<select id="sp-gke-remittance-class" name="classId"><option value="">School-wide / not allocated to a class</option></select></label>
   <label>Bank / payment reference<input name="payerReference" maxlength="120" required></label>
@@ -84,6 +85,11 @@
   <label>Third month · 20% collection week<select id="sp-third-month-week" name="thirdMonthWeek" required><option value="">Select week</option><option value="1">Week 1</option><option value="2">Week 2</option><option value="3">Week 3</option><option value="4">Week 4</option><option value="5">Week 5</option></select></label>
   <button class="sp-btn" type="submit">Save collection-week plan</button>
  </form>
+ <div class="sp-form" style="margin-top:14px;padding:16px;border:1px solid var(--sp-line);border-radius:9px;background:#fbf8f0">
+  <label style="display:flex;grid-template-columns:auto 1fr;align-items:start;gap:10px"><input id="sp-gke-owner-accept" type="checkbox" style="width:18px;min-height:18px;margin-top:2px"><span>I, as the registered school owner, accept the separate GKE service-charge obligation calculated at 2% of actual verified student payments and its settlement allocation of 50%, 30% and 20%. I understand that I make manual transfers to GKE; no automatic debit is authorised and no GKE charge is added to parent invoices.</span></label>
+  <button class="sp-btn" id="sp-gke-accept-button" type="button" disabled>Record owner acceptance</button>
+  <p id="sp-gke-accept-status" class="sp-note">Save the collection-week plan first. Only the registered school owner can accept these terms.</p>
+ </div>
  <p class="sp-note">The 50% / 30% / 20% allocation applies to the school's separate GKE service-charge obligation earned from actual verified student payments. The selected weeks record a proposed settlement schedule only; they do not create parent payment deadlines, trigger an automatic debit or authorise a bank transaction. The actual transfer dates and method must be agreed with GKE. Only funds independently confirmed as received by GKE reduce the obligation.</p>
 </div>
 <h3>Initial intake and reconciliation</h3>
