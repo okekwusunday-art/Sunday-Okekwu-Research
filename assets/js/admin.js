@@ -58,7 +58,7 @@ async function beginFounderPasskey(){
  try{
   if(!window.PublicKeyCredential||!navigator.credentials?.get)throw Error("This browser does not support passkey sign-in. Open GKE in an up-to-date Chrome browser on your registered device.");
   const setup=await api("/api/auth?action=founder-passkey-options");
-  const credential=await navigator.credentials.get({publicKey:preparePublicKey(setup.options,false)});
+  const publicKey=preparePublicKey(setup.options,false);publicKey.hints=["client-device","hybrid"];const credential=await navigator.credentials.get({publicKey});
   if(!credential)throw Error("Passkey verification was cancelled. Try again.");
   const result=await api("/api/auth?action=founder-passkey-verify","POST",{credential:serializeCredential(credential)});
   message.textContent=result.message||"Passkey verified. Continue with Google.";
