@@ -41,6 +41,30 @@ CREATE TABLE IF NOT EXISTS gke_school_service_charge_allocations (
 CREATE INDEX IF NOT EXISTS idx_gke_service_charge_allocations_instalment
   ON gke_school_service_charge_allocations(instalment_id);
 
+-- Backfill any existing scheduled terms and verified-receipt earnings without inventing allocations.
+INSERT INTO gke_school_service_charge_instalments
+  (id,school_id,term_id,currency,instalment_number,percentage_basis_points,target_minor)
+SELECT lower(hex(randomblob(16))),school_id,term_id,currency,1,5000,CAST(ROUND(SUM(service_charge_minor)*0.50) AS INTEGER)
+FROM gke_school_service_charge_earnings
+WHERE EXISTS(SELECT 1 FROM gke_school_service_charge_schedules s WHERE s.school_id=gke_school_service_charge_earnings.school_id AND s.term_id=gke_school_service_charge_earnings.term_id)
+GROUP BY school_id,term_id,currency
+ON CONFLICT(school_id,term_id,currency,instalment_number) DO UPDATE SET target_minor=excluded.target_minor;
+INSERT INTO gke_school_service_charge_instalments
+  (id,school_id,term_id,currency,instalment_number,percentage_basis_points,target_minor)
+SELECT lower(hex(randomblob(16))),school_id,term_id,currency,2,3000,CAST(ROUND(SUM(service_charge_minor)*0.30) AS INTEGER)
+FROM gke_school_service_charge_earnings
+WHERE EXISTS(SELECT 1 FROM gke_school_service_charge_schedules s WHERE s.school_id=gke_school_service_charge_earnings.school_id AND s.term_id=gke_school_service_charge_earnings.term_id)
+GROUP BY school_id,term_id,currency
+ON CONFLICT(school_id,term_id,currency,instalment_number) DO UPDATE SET target_minor=excluded.target_minor;
+INSERT INTO gke_school_service_charge_instalments
+  (id,school_id,term_id,currency,instalment_number,percentage_basis_points,target_minor)
+SELECT lower(hex(randomblob(16))),school_id,term_id,currency,3,2000,
+  SUM(service_charge_minor)-CAST(ROUND(SUM(service_charge_minor)*0.50) AS INTEGER)-CAST(ROUND(SUM(service_charge_minor)*0.30) AS INTEGER)
+FROM gke_school_service_charge_earnings
+WHERE EXISTS(SELECT 1 FROM gke_school_service_charge_schedules s WHERE s.school_id=gke_school_service_charge_earnings.school_id AND s.term_id=gke_school_service_charge_earnings.term_id)
+GROUP BY school_id,term_id,currency
+ON CONFLICT(school_id,term_id,currency,instalment_number) DO UPDATE SET target_minor=excluded.target_minor;
+
 -- New verified student receipts change the total obligation. Keep the three target amounts current.
 CREATE TRIGGER IF NOT EXISTS trg_gke_service_charge_earnings_instalments
 AFTER INSERT ON gke_school_service_charge_earnings
